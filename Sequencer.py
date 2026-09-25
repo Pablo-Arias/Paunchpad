@@ -69,6 +69,7 @@ class DrumSequencerComponent(Component):
     clear_button = ButtonControl(color='Action.Delete', pressed_color='Action.DeletePressed')
     duplicate_button = ButtonControl(color='Action.Duplicate', pressed_color='Action.DuplicatePressed')
     shift_button = ButtonControl(color='DefaultButton.Off', pressed_color='DefaultButton.Off')
+    play_button = ButtonControl()
 
     def __init__(self, target_track_index=0, *a, **k):
         super(DrumSequencerComponent, self).__init__(*a, **k)
@@ -91,6 +92,7 @@ class DrumSequencerComponent(Component):
         self._playhead_step = None
         self._armed_track = None
         self.__on_tracks_changed.subject = self.song
+        self.__on_song_is_playing_changed.subject = self.song
         self._update_target_track()
 
     # --- Enabling -------------------------------------------------------
@@ -215,6 +217,7 @@ class DrumSequencerComponent(Component):
             self.__on_playing_position_changed.subject = clip
             self.__on_loop_changed.subject = clip
             self.__on_clip_color_changed.subject = clip
+            self.__on_clip_playing_status_changed.subject = clip
             self._selected_step = None
         self._refresh_notes()
 
@@ -232,6 +235,13 @@ class DrumSequencerComponent(Component):
 
     @listens('playing_position')
     def __on_playing_position_changed(self):
+        self._update_playhead()
+
+    @listens('playing_status')
+    def __on_clip_playing_status_changed(self):
+        self._update_playhead()
+
+    def _update_playhead(self):
         step = self._current_playhead_step()
         if step != self._playhead_step:
             self._playhead_step = step
@@ -288,6 +298,8 @@ class DrumSequencerComponent(Component):
             return False
         slot.create_clip(NUM_STEPS * self.step_length)
         self._update_clip()
+        if self.song.is_playing:
+            slot.fire()
         return liveobj_valid(self._clip)
 
     def _add_notes(self, step, pitches):
@@ -523,6 +535,22 @@ class DrumSequencerComponent(Component):
         if slot.has_clip and not self.shift_button.is_pressed:
             slot.fire()
 
+    @play_button.pressed
+    def play_button(self, _):
+        # Like the LPP MK3: Play starts the sequencer, i.e. launches the selected pattern.
+        if self.song.is_playing:
+            self.song.stop_playing()
+            return
+        slot = self._pattern_slot()
+        if slot is not None and slot.has_clip:
+            slot.fire()
+        else:
+            self.song.start_playing()
+
+    @listens('is_playing')
+    def __on_song_is_playing_changed(self):
+        self._update_leds()
+
     @duplicate_button.released
     def duplicate_button(self, _):
         self._duplicate_source = None
@@ -584,6 +612,7 @@ class DrumSequencerComponent(Component):
         self.down_button.enabled = self._base_note > 0
         self.right_button.enabled = self._base_note < MAX_BASE_NOTE
         self.left_button.enabled = self._base_note > 0
+        self.play_button.color = 'Transport.PlayOn' if self.song.is_playing else 'Transport.PlayOff'
 
     def _pad_color(self, row, col, track_color):
         role = self._pad_role(row, col)
@@ -616,9 +645,8 @@ class DrumSequencerComponent(Component):
                 return GATE
         if self._view in (VELOCITY, PROBABILITY) and step == self._selected_step:
             return pulse(track_color) if notes else Rgb.WHITE_HALF
-        if not notes:
-            return BLACK
-        return track_color if self._selected_note in self._step_pitches(step) else DIM
+        # Only the selected sound's steps are shown: select a sound, then place it.
+        return track_color if self._selected_note in self._step_pitches(step) else BLACK
 
     def _play_pad_color(self, note, track_color):
         if note is None:
@@ -631,7 +659,7 @@ class DrumSequencerComponent(Component):
             return WHITE
         rack = self._drum_rack
         if rack is not None and not rack.drum_pads[note].chains:
-            return DIM
+            return BLACK
         return track_color
 
     def _setting_color(self, row, col):

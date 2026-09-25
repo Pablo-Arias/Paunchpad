@@ -34,7 +34,8 @@ check('step pad keeps its note', pads[0][0]._msg_identifier == 81, pads[0][0]._m
 check('pattern = slot 1 clip', seq._clip is T0.clip_slots[0].clip)
 check('Steps view button lit', led.get('cc', 79).get(0) == 3, led.get('cc', 79))
 check('selected pad (36) white', led.get('note', 11).get(0) == 3, led.get('note', 11))
-check('empty drum pad dim (note 44 = row5 col0)', led.get('note', 31).get(0) == 1, led.get('note', 31))
+check('empty drum pad unlit (note 44 = row5 col0)', led.get('note', 31).get(0) == 0, led.get('note', 31))
+check('right 4x4 (empty pads 52-67) unlit', all(led.get('note', pad(r, c)).get(0) == 0 for r in range(4, 8) for c in range(4, 8)))
 
 tap(cs, 'note', step_pad(0))
 check('tap step 1 adds C1 at 0.0', notes() == [(0.0, 36)], notes())
@@ -46,6 +47,10 @@ tap(cs, 'note', pad(7, 2))
 check('pad 3 selects note 38', seq._selected_note == 38 and rack.view.selected_drum_pad is rack.drum_pads[38])
 tap(cs, 'note', step_pad(4))
 check('tap step 5 adds 38 at 1.0', notes() == [(1.0, 38)], notes())
+tap(cs, 'note', pad(7, 0))
+check('other sound selected: step 5 hidden', led.get('note', step_pad(4)).get(0) == 0, led.get('note', step_pad(4)))
+tap(cs, 'note', pad(7, 2))
+check('its sound selected again: step 5 shown', led.get('note', step_pad(4)).get(0) not in (0, 3), led.get('note', step_pad(4)))
 
 press(cs, 'note', pad(7, 0)); tap(cs, 'note', step_pad(8)); release(cs, 'note', pad(7, 0))
 check('hold pad 36 + step 9 adds 36 at 2.0', (2.0, 36) in notes(), notes())
@@ -68,6 +73,13 @@ press(cs, 'cc', 50); tap(cs, 'note', step_pad(4)); tap(cs, 'note', step_pad(12))
 check('Duplicate step 5 -> 13 and 14', (3.0, 38) in notes() and (3.25, 38) in notes(), notes())
 
 clip = T0.clip_slots[0].clip
+fired = T0.clip_slots[0].fired
+tap(cs, 'cc', 20)
+check('Play in sequencer launches the selected pattern', T0.clip_slots[0].fired == fired + 1)
+song.is_playing = True
+check('Play LED green while playing', led.get('cc', 20).get(0) == 21, led.get('cc', 20))
+tap(cs, 'cc', 20)
+check('Play again stops Live', song.is_playing is False)
 clip.is_playing = True; clip.playing_position = 0.5
 check('playhead white on step 3', led.get('note', step_pad(2)).get(0) == 3, led.get('note', step_pad(2)))
 clip.playing_position = 0.75
@@ -126,7 +138,10 @@ check('Clear pattern 4 deletes clip', not T0.clip_slots[3].has_clip)
 tap(cs, 'note', pad(0, 5))
 check('empty pattern 6 selected', seq._pattern_index == 5 and seq._clip is None)
 tap(cs, 'cc', 79)
+song.is_playing = True
 tap(cs, 'note', step_pad(0))
+check('new pattern clip is launched when Live is playing', T0.clip_slots[5].has_clip and T0.clip_slots[5].clip.fired == 1)
+song.is_playing = False
 check('adding a step creates a 2-bar clip in slot 6', T0.clip_slots[5].has_clip and T0.clip_slots[5].clip.loop_end == 8.0 and notes(T0.clip_slots[5].clip) == [(0.0, 36)],
       notes(T0.clip_slots[5].clip) if T0.clip_slots[5].has_clip else None)
 
@@ -136,7 +151,7 @@ check('Session button -> session mode', cs._main_modes.selected_mode == 'session
 check('Track 1 implicit arm released', T0.implicit_arm is False)
 check('pads restored to programmer notes', all(pads[r][cc]._msg_identifier == pad(r, cc) for r in range(8) for cc in range(8)))
 check('pad forwarding restored', pads[7][0].script_forwarding == ScriptForwarding.exclusive, pads[7][0].script_forwarding)
-check('session pad LED back (T0 slot1 clip)', led.get('note', 81).get(0) not in (0, None), led.get('note', 81))
+check('session pad LED back (T0 slot1 clip)', any(led.get('note', 81).values()), led.get('note', 81))
 f = T0.clip_slots[1].fired
 tap(cs, 'note', 71)
 check('session pads launch clips again', T0.clip_slots[1].fired == f + 1)

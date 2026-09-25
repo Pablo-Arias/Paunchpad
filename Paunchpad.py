@@ -323,7 +323,8 @@ class Paunchpad(ControlSurface):
                 right_button='right_button',
                 clear_button='clear_button',
                 duplicate_button='duplicate_button',
-                shift_button='shift_button'))
+                shift_button='shift_button',
+                play_button='play_button'))
 
     def _create_main_modes(self):
         # Top row mode buttons, as on the stock firmware: Session and Sequencer.
