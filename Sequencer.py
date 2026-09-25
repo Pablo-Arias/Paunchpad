@@ -70,7 +70,8 @@ PROBABILITY_COLOR = Rgb.PURPLE.midi_value
 MUTATION_COLOR = Rgb.AQUA.midi_value
 MUTED_PAD = Rgb.RED.midi_value
 # Print to Clip isn't needed (steps are written straight into clips), so it's
-# the mute modifier: hold it and tap a drum pad to mute/unmute that sound.
+# the mute button: tap it to mute/unmute the selected sound, or hold it and
+# tap drum pads to mute/unmute those.
 MUTE_BUTTON_COLOR = Rgb.RED_HALF.midi_value
 DECREASE_COLOR = Rgb.BLUE.midi_value
 INCREASE_COLOR = Rgb.RED.midi_value
@@ -159,6 +160,7 @@ class DrumSequencerComponent(Component):
         self._pattern_index = 0
         self._page = 0
         self._record_mode = False
+        self._mute_combo_used = False
         self._sync_rates = {}
         self._steps = {}
         self._held_steps = []
@@ -643,6 +645,7 @@ class DrumSequencerComponent(Component):
             return
         if self.view_buttons[PRINT_TO_CLIP].is_pressed:
             self._toggle_mute(note)
+            self._mute_combo_used = True
             return
         if self._held_steps and self._view == STEPS:
             step = self._held_steps[0]
@@ -915,11 +918,19 @@ class DrumSequencerComponent(Component):
 
     @view_buttons.pressed
     def view_buttons(self, button):
-        if button.index in AVAILABLE_VIEWS:
+        if button.index == PRINT_TO_CLIP:
+            self._mute_combo_used = False
+        elif button.index in AVAILABLE_VIEWS:
             self._view = button.index
             self._reset_interaction()
             self._update_pad_modes()
             self._update_leds()
+
+    @view_buttons.released
+    def view_buttons(self, button):
+        # A tap on its own (no pads pressed meanwhile) mutes/unmutes the selected sound.
+        if button.index == PRINT_TO_CLIP and not self._mute_combo_used:
+            self._toggle_mute(self._selected_note)
 
     def _move_base_note(self, delta):
         self._base_note = clamp(self._base_note + delta, 0, MAX_BASE_NOTE)

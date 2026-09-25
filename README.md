@@ -55,7 +55,7 @@ This list is updated as the project moves forward.
 | Sound controls (bottom-right 4×4): blue −/red + pads for the selected sound's first 4 blue-hand parameters, speed depends on velocity (soft = slow, hard = fast), tap = nudge, hold = continuous | 🧪 |
 | Selecting a sound moves Live's blue hand to its device; selecting a pad in Live syncs back | 🧪 |
 | Selecting a sound on the Launchpad shows its device in Live (selects Track 1, opens the Drum Rack chain and the device view) | 🧪 |
-| Mute sounds: hold Print to Clip + tap a drum pad (Drum Rack pad mute). Muted pads are red, still light green when their notes play, and pulse red when selected | 🧪 |
+| Mute sounds: tap Print to Clip = mute/unmute the selected sound; hold Print to Clip + tap drum pads = mute/unmute those (Drum Rack pad mute). Muted pads are red, still light green when their notes play, and pulse red when selected | 🧪 |
 | Play area plays sound on Track 1 in record mode (track armed automatically while Record is on) | ✅ |
 | Record off: play-area pads are silent and only select the sound | 🧪 |
 | Select a sound, then tap steps to place or remove it (grid shows only the selected sound) | ✅ |
@@ -177,7 +177,8 @@ Press **Sequencer** to enter and **Session** to leave. The sequencer edits Track
 | Hold step + press a later step | Gate length (green). Press the same end step again to reset to 1 step |
 | Clear + step | Clear the step |
 | Clear + pad | Remove that sound from the whole pattern |
-| Print to Clip + pad | Mute / unmute that sound (the Drum Rack pad's mute) |
+| Print to Clip (tap) | Mute / unmute the selected sound (the Drum Rack pad's mute) |
+| Print to Clip + pad | Mute / unmute that sound |
 | Duplicate + step, then other steps | Copy the step (keep Duplicate held to paste several times) |
 | ↑ ↓ | Previous / next bank of 16 drum pads |
 | ← → | Shift the drum pads by 4 notes (one row) |
@@ -199,7 +200,7 @@ Press **Sequencer** to enter and **Session** to leave. The sequencer edits Track
 | 5 Probability | Edit one sound on one step (see below). Slider levels = 12.5%, 25% … 100% (first row full = 50%, both rows = 100%) |
 | 6 Mutation | Edit one sound on one step (see below). Level 1 = no mutation … level 8 = each hit plays up to 100 velocity softer, at random (Live 12's velocity range on the note). Unlike the LPP, it varies dynamics, not which note plays: Live notes have no pitch randomisation |
 | 7 Micro Steps | Not implemented |
-| 8 Print to Clip | **Mute button** (lit dim red): hold it and tap a drum pad to mute/unmute that sound. Printing isn't needed, because steps are written straight into Live clips |
+| 8 Print to Clip | **Mute button** (lit dim red): tap it to mute/unmute the **selected** sound (one-handed), or hold it and tap drum pads to mute/unmute those. A tap acts on release, and only if no pad was pressed while holding. Printing isn't needed, because steps are written straight into Live clips |
 
 **Velocity, Probability and Mutation views** (per sound, per step):
 ```
@@ -313,7 +314,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 ```
 cd tests
 /opt/local/bin/python3.11 test_session.py     # session mode: 78 checks
-/opt/local/bin/python3.11 test_sequencer.py   # sequencer: 174 checks
+/opt/local/bin/python3.11 test_sequencer.py   # sequencer: 177 checks
 ```
 
 Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE_APP` if Live isn't in `/Applications/Ableton Live 12 Suite.app`. The tests don't replace trying it on the device: real timing and audio only happen in Live.
@@ -357,3 +358,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `8803c96` | Mutation view (Live 12 velocity range); velocity slider in the track colour |
 | `9816fc5` | Selecting a sound shows its device in Live's device view |
 | `6c3dd09` | Mute sounds with Print to Clip + pad; muted pads red, still light when played |
+| next | Tapping Print to Clip mutes/unmutes the selected sound |

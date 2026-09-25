@@ -455,8 +455,15 @@ check('unmuted selected pad back to white', led.get('note', pad(7, 2)).get(0) ==
 rack.drum_pads[37].mute = True
 check('muting a pad in Live shows red on the Launchpad', led.get('note', pad(7, 1)).get(0) == 5, led.get('note', pad(7, 1)))
 rack.drum_pads[37].mute = False
+tap(cs, 'note', pad(7, 3))                       # select 39
 tap(cs, 'cc', 19)
-check('Print to Clip alone does not change the view', seq._view == 1)
+check('tapping Print to Clip alone mutes the selected sound', rack.drum_pads[39].mute is True and seq._view == 1)
+check('...shown pulsing red (selected + muted)', led.get('note', pad(7, 3)).get(2) == 5, led.get('note', pad(7, 3)))
+tap(cs, 'cc', 19)
+check('tapping it again unmutes it', rack.drum_pads[39].mute is False)
+press(cs, 'cc', 19); tap(cs, 'note', pad(7, 1)); release(cs, 'cc', 19)
+check('hold + pad still mutes only that pad, not the selected one', rack.drum_pads[37].mute is True and rack.drum_pads[39].mute is False)
+press(cs, 'cc', 19); tap(cs, 'note', pad(7, 1)); release(cs, 'cc', 19)
 
 # Leaving
 tap(cs, 'cc', 93)
