@@ -9,7 +9,8 @@ from novation.colors import CLIP_COLOR_TABLE, RGB_COLOR_TABLE, Pulse, Rgb
 from novation.util import find_nearest_color, get_midi_color_value_for_track
 
 WIDTH = 8
-NUM_STEPS = 32
+NUM_STEPS = 32  # steps per page, as on the LPP MK3
+MAX_PAGES = 16
 NUM_PATTERNS = 8
 STEP_ROWS = (0, 1, 2, 3)
 SETTINGS_ROWS = (4, 5)
@@ -53,14 +54,29 @@ def pad_note(row, col):
     return (8 - row) * 10 + col + 1
 
 
+class VelocityPlayableControl(PlayableControl):
+    """PlayableControl that remembers the velocity of the last press."""
+
+    class State(PlayableControl.State):
+        velocity = DEFAULT_VELOCITY
+
+        def _on_value(self, value, *a, **k):
+            if value:
+                self.velocity = value
+            super(VelocityPlayableControl.State, self)._on_value(value, *a, **k)
+
+
 class DrumSequencerComponent(Component):
     """
     A Launchpad Pro MK3 style drum step sequencer editing MIDI clips of one
-    Live track. Top half: 32 steps. Bottom half: play area of two 4x4 drum
-    grids, played through note translation so the pads sound on the track.
-    Patterns are the track's first eight clip slots.
+    Live track. Top half: 32 steps (a page; longer loops have several pages
+    and the view follows the playhead). Bottom half: play area of two 4x4
+    drum grids, played through note translation so the pads sound on the
+    track. Patterns are the track's first eight clip slots. With Record on,
+    pads played while the pattern runs are recorded to the nearest step;
+    with Record off, pads select the sound to place on the steps.
     """
-    matrix = control_matrix(PlayableControl)
+    matrix = control_matrix(VelocityPlayableControl)
     view_buttons = control_list(ButtonControl, control_count=8)
     up_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
     down_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
@@ -70,6 +86,9 @@ class DrumSequencerComponent(Component):
     duplicate_button = ButtonControl(color='Action.Duplicate', pressed_color='Action.DuplicatePressed')
     shift_button = ButtonControl(color='DefaultButton.Off', pressed_color='DefaultButton.Off')
     play_button = ButtonControl()
+    record_button = ButtonControl()
+    prev_page_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
+    next_page_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
 
     def __init__(self, target_track_index=0, *a, **k):
         super(DrumSequencerComponent, self).__init__(*a, **k)
@@ -81,6 +100,8 @@ class DrumSequencerComponent(Component):
         self._base_note = DEFAULT_BASE_NOTE
         self._selected_note = DEFAULT_BASE_NOTE
         self._pattern_index = 0
+        self._page = 0
+        self._record_mode = False
         self._sync_rates = {}
         self._steps = {}
         self._held_steps = []
@@ -216,9 +237,11 @@ class DrumSequencerComponent(Component):
             self.__on_notes_changed.subject = clip
             self.__on_playing_position_changed.subject = clip
             self.__on_loop_changed.subject = clip
+            self.__on_loop_start_changed.subject = clip
             self.__on_clip_color_changed.subject = clip
             self.__on_clip_playing_status_changed.subject = clip
             self._selected_step = None
+            self._page = 0
         self._refresh_notes()
 
     @listens('notes')
@@ -227,6 +250,10 @@ class DrumSequencerComponent(Component):
 
     @listens('loop_end')
     def __on_loop_changed(self):
+        self._refresh_notes()
+
+    @listens('loop_start')
+    def __on_loop_start_changed(self):
         self._refresh_notes()
 
     @listens('color')
@@ -244,7 +271,11 @@ class DrumSequencerComponent(Component):
     def _update_playhead(self):
         step = self._current_playhead_step()
         if step != self._playhead_step:
+            previous = self._playhead_step
             self._playhead_step = step
+            # Follow the playhead to the next page, unless another page is being looked at.
+            if step is not None and (previous is None or previous // NUM_STEPS == self._page):
+                self._page = step // NUM_STEPS
             self._update_leds()
 
     def _current_playhead_step(self):
@@ -264,10 +295,17 @@ class DrumSequencerComponent(Component):
         return self._clip.loop_start if liveobj_valid(self._clip) else 0.0
 
     def _num_steps(self):
+        """Steps in the clip loop (all pages)."""
         if not liveobj_valid(self._clip):
             return NUM_STEPS
         steps = int(round((self._clip.loop_end - self._clip.loop_start) / self.step_length))
-        return clamp(steps, 1, NUM_STEPS)
+        return clamp(steps, 1, NUM_STEPS * MAX_PAGES)
+
+    def _num_pages(self):
+        return (self._num_steps() + NUM_STEPS - 1) // NUM_STEPS
+
+    def _pad_step(self, row, col):
+        return self._page * NUM_STEPS + row * WIDTH + col
 
     def _step_time(self, step):
         return self._pattern_start() + step * self.step_length
@@ -277,13 +315,16 @@ class DrumSequencerComponent(Component):
     def _refresh_notes(self):
         steps = defaultdict(list)
         clip = self._clip
+        # Up to the end of the last page, so notes past the loop end still show in Pattern Settings.
+        shown_steps = self._num_pages() * NUM_STEPS
         if liveobj_valid(clip):
-            length = NUM_STEPS * self.step_length
+            length = shown_steps * self.step_length
             for note in clip.get_notes_extended(0, 128, self._pattern_start(), length):
                 step = int((note.start_time - self._pattern_start()) / self.step_length + TIME_EPSILON)
-                if 0 <= step < NUM_STEPS:
+                if 0 <= step < shown_steps:
                     steps[step].append(note)
         self._steps = steps
+        self._page = clamp(self._page, 0, self._num_pages() - 1)
         self._playhead_step = self._current_playhead_step()
         self._update_leds()
 
@@ -302,17 +343,19 @@ class DrumSequencerComponent(Component):
             slot.fire()
         return liveobj_valid(self._clip)
 
-    def _add_notes(self, step, pitches):
+    def _add_notes(self, step, pitches, velocity=None):
         if not pitches or not self._ensure_clip():
             return
         existing = self._steps.get(step, [])
         template = existing[0] if existing else None
+        if velocity is None:
+            velocity = template.velocity if template else DEFAULT_VELOCITY
         specs = tuple(
             Live.Clip.MidiNoteSpecification(
                 pitch=pitch,
                 start_time=self._step_time(step),
                 duration=template.duration if template else self.step_length,
-                velocity=template.velocity if template else DEFAULT_VELOCITY,
+                velocity=velocity,
                 probability=template.probability if template else 1.0,
                 mute=False)
             for pitch in pitches)
@@ -402,9 +445,9 @@ class DrumSequencerComponent(Component):
         row, col = button.coordinate
         role = self._pad_role(row, col)
         if role == 'step':
-            self._on_step_pressed(row * WIDTH + col)
+            self._on_step_pressed(self._pad_step(row, col))
         elif role == 'play':
-            self._on_play_pad_pressed(self._play_note(row, col))
+            self._on_play_pad_pressed(self._play_note(row, col), button.velocity)
         elif role == 'setting':
             self._on_setting_pressed(row, col)
         elif role == 'pattern':
@@ -416,7 +459,7 @@ class DrumSequencerComponent(Component):
         row, col = button.coordinate
         role = self._pad_role(row, col)
         if role == 'step':
-            self._on_step_released(row * WIDTH + col)
+            self._on_step_released(self._pad_step(row, col))
         elif role == 'play':
             note = self._play_note(row, col)
             if note in self._held_notes:
@@ -426,7 +469,7 @@ class DrumSequencerComponent(Component):
     def _on_step_pressed(self, step):
         if self._view == PATTERN_SETTINGS:
             if liveobj_valid(self._clip):
-                end = self._step_time(step + 1)
+                end = self._step_time(step + 1)  # step is absolute, so later pages work too
                 self._clip.loop_end = end
                 self._clip.end_marker = end
             return
@@ -468,7 +511,7 @@ class DrumSequencerComponent(Component):
         self._pending_removal.discard(step)
         self._edited_steps.discard(step)
 
-    def _on_play_pad_pressed(self, note):
+    def _on_play_pad_pressed(self, note, velocity):
         if note is None:
             return
         if self._held_steps and self._view == STEPS:
@@ -479,9 +522,24 @@ class DrumSequencerComponent(Component):
         if self.clear_button.is_pressed:
             self._remove_pitch_everywhere(note)
         self._held_notes.append(note)
-        self._select_note(note)
+        if self._record_mode:
+            self._record_note(note, velocity)
+        else:
+            self._select_note(note)
+
+    def _record_note(self, note, velocity):
+        # Quantize to the nearest step, so hits slightly early still land on the beat.
+        clip = self._clip
+        if not liveobj_valid(clip) or not clip.is_playing:
+            return
+        position = (clip.playing_position - clip.loop_start) / self.step_length
+        step = int(round(position)) % self._num_steps()
+        if note not in self._step_pitches(step):
+            self._add_notes(step, [note], velocity=float(velocity))
 
     def _select_note(self, note):
+        if note == self._selected_note:
+            return
         self._selected_note = note
         rack = self._drum_rack
         if rack is not None:
@@ -551,6 +609,24 @@ class DrumSequencerComponent(Component):
     def __on_song_is_playing_changed(self):
         self._update_leds()
 
+    @record_button.pressed
+    def record_button(self, _):
+        self._record_mode = not self._record_mode
+        self._update_leds()
+
+    @prev_page_button.pressed
+    def prev_page_button(self, _):
+        self._set_page(self._page - 1)
+
+    @next_page_button.pressed
+    def next_page_button(self, _):
+        self._set_page(self._page + 1)
+
+    def _set_page(self, page):
+        self._page = clamp(page, 0, self._num_pages() - 1)
+        self._reset_interaction()
+        self._update_leds()
+
     @duplicate_button.released
     def duplicate_button(self, _):
         self._duplicate_source = None
@@ -613,11 +689,14 @@ class DrumSequencerComponent(Component):
         self.right_button.enabled = self._base_note < MAX_BASE_NOTE
         self.left_button.enabled = self._base_note > 0
         self.play_button.color = 'Transport.PlayOn' if self.song.is_playing else 'Transport.PlayOff'
+        self.record_button.color = 'Recording.On' if self._record_mode else 'Recording.Off'
+        self.prev_page_button.enabled = self._page > 0
+        self.next_page_button.enabled = self._page < self._num_pages() - 1
 
     def _pad_color(self, row, col, track_color):
         role = self._pad_role(row, col)
         if role == 'step':
-            return self._step_color(row * WIDTH + col, track_color)
+            return self._step_color(self._pad_step(row, col), track_color)
         if role == 'play':
             return self._play_pad_color(self._play_note(row, col), track_color)
         if role == 'setting':

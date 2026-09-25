@@ -145,6 +145,53 @@ song.is_playing = False
 check('adding a step creates a 2-bar clip in slot 6', T0.clip_slots[5].has_clip and T0.clip_slots[5].clip.loop_end == 8.0 and notes(T0.clip_slots[5].clip) == [(0.0, 36)],
       notes(T0.clip_slots[5].clip) if T0.clip_slots[5].has_clip else None)
 
+# Loop length changes in Live, pages
+tap(cs, 'cc', 89); tap(cs, 'note', pad(0, 0)); tap(cs, 'cc', 79)
+clip = T0.clip_slots[0].clip
+tap(cs, 'note', pad(7, 2))  # select 38
+clip.loop_end = 2.0
+check('loop shortened in Live -> steps 9+ unlit', led.get('note', step_pad(12)).get(0) == 0 and seq._num_steps() == 8, seq._num_steps())
+clip.loop_end = 16.0
+check('loop lengthened to 4 bars -> 64 steps, 2 pages', seq._num_steps() == 64 and seq._num_pages() == 2)
+press(cs, 'cc', 90); tap(cs, 'cc', 92); release(cs, 'cc', 90)
+check('Shift+Right -> page 2', seq._page == 1)
+tap(cs, 'note', step_pad(0))
+check('tap on page 2 adds at beat 8', (8.0, 38) in notes(), notes())
+press(cs, 'cc', 90); tap(cs, 'cc', 91); release(cs, 'cc', 90)
+check('Shift+Left -> page 1', seq._page == 0)
+check('Shift+Right did not move drum area', pads[7][0]._msg_identifier == 36)
+clip.is_playing = True
+clip.playing_position = 7.75
+clip.playing_position = 8.0
+check('page follows playhead into page 2', seq._page == 1 and led.get('note', step_pad(0)).get(0) == 3, (seq._page, led.get('note', step_pad(0))))
+press(cs, 'cc', 90); tap(cs, 'cc', 91); release(cs, 'cc', 90)
+clip.playing_position = 8.25
+check('manual page choice not overridden while playhead elsewhere', seq._page == 0)
+clip.loop_start = 4.0
+check('loop start moved -> steps re-read from new start', seq._pattern_start() == 4.0 and seq._num_steps() == 48)
+clip.loop_start = 0.0
+
+# Record mode
+before = notes()
+tap(cs, 'cc', 10)
+check('Record toggles record mode, LED red', seq._record_mode and led.get('cc', 10).get(0) == 5, led.get('cc', 10))
+check('Record in sequencer does not start session record', not song.session_record)
+clip.playing_position = 1.1  # just after step 5 (beat 1.0)
+press(cs, 'note', pad(7, 1), 90); release(cs, 'note', pad(7, 1))
+rec = [n for n in clip._notes if n.pitch == 37]
+check('record: pad 37 lands on nearest step (beat 1.0) with velocity 90', [(n.start_time, n.velocity) for n in rec] == [(1.0, 90.0)], rec)
+check('record mode does not change selected sound', seq._selected_note == 38)
+clip.playing_position = 15.9  # nearest step wraps to 0
+press(cs, 'note', pad(7, 0), 70); release(cs, 'note', pad(7, 0))
+check('record near loop end wraps to step 1', (0.0, 36) in notes(), notes())
+clip.is_playing = False
+press(cs, 'note', pad(7, 3)); release(cs, 'note', pad(7, 3))
+check('record when not playing adds nothing', not [n for n in clip._notes if n.pitch == 39])
+tap(cs, 'cc', 10)
+tap(cs, 'note', pad(7, 3))
+check('Record off: pad selects sound again', seq._selected_note == 39 and not seq._record_mode)
+clip.loop_end = 4.0
+
 # Leaving
 tap(cs, 'cc', 93)
 check('Session button -> session mode', cs._main_modes.selected_mode == 'session')
