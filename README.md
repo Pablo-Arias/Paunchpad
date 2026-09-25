@@ -498,4 +498,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `89a3802` | Choosing a page by hand pins the view (both sequencers); the playing page or a new playback follows again |
 | `ffa35dd` | Pattern Settings: rate row light blue (was peach like the steps), loop changes go through one helper and are logged |
 | `3902458` | README: loop length / rate table, pages (follow and pin), scales, octaves and the blue root row |
-| next | Melodic Pattern Settings: root note (piano) and scale (16 Novation scales) on the Launchpad, shown in Live's status bar; note range shown on Up/Down |
+| `c038228` | Melodic Pattern Settings: root note (piano) and scale (16 Novation scales) on the Launchpad, shown in Live's status bar; note range shown on Up/Down |
