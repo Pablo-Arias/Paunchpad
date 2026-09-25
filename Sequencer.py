@@ -17,6 +17,9 @@ SETTINGS_ROWS = (4, 5)
 DEFAULT_BASE_NOTE = 36
 MAX_BASE_NOTE = 96
 DEFAULT_VELOCITY = 100
+# Play-area notes are translated onto their own MIDI channel (9), so a drum
+# note never collides with the programmer-mode note of another pad.
+PLAY_CHANNEL = 8
 TIME_EPSILON = 1e-4
 
 # Pattern sync rates in beats, in LPP MK3 order: 1/4, 1/4T, 1/8, 1/8T, 1/16, 1/16T, 1/32, 1/32T
@@ -433,10 +436,11 @@ class DrumSequencerComponent(Component):
             if note is not None:
                 button.set_mode(PlayableControl.Mode.playable_and_listenable)
                 button.identifier = note
+                button.channel = PLAY_CHANNEL
             else:
                 button.set_mode(PlayableControl.Mode.listenable)
                 button.identifier = pad_note(row, col)
-            button.channel = 0
+                button.channel = 0
 
     # --- Pads -----------------------------------------------------------
 

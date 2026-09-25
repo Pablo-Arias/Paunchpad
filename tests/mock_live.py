@@ -328,7 +328,9 @@ class CInstance(object):
     def send_midi(self, msg): self.sent.append(tuple(msg))
     def log_message(self, msg): self.messages.append(msg)
     def show_message(self, msg): self.messages.append('SHOW: ' + msg)
-    def request_rebuild_midi_map(self): pass
+    needs_rebuild = False
+
+    def request_rebuild_midi_map(self): self.needs_rebuild = True
     def set_session_highlight(self, *a): self.highlight = a
     def set_pad_translation(self, *a): pass
     def set_feedback_channels(self, *a): pass

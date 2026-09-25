@@ -28,7 +28,7 @@ check('Sequencer button -> sequencer mode', cs._main_modes.selected_mode == 'seq
 check('Sequencer LED on, Session LED dim', led.get('cc', 97).get(0) == 3 and led.get('cc', 93).get(0) == 1, (led.get('cc', 97), led.get('cc', 93)))
 check('Track 1 implicitly armed', T0.implicit_arm is True)
 e = pads[7][0]
-check('play pad (bottom-left) translated to note 36', e._msg_identifier == 36, e._msg_identifier)
+check('play pad (bottom-left) translated to note 36, channel 9', e._msg_identifier == 36 and e._msg_channel == 8, (e._msg_identifier, e._msg_channel))
 check('play pad forwarding non-consuming', e.script_forwarding == ScriptForwarding.non_consuming, e.script_forwarding)
 check('step pad keeps its note', pads[0][0]._msg_identifier == 81, pads[0][0]._msg_identifier)
 check('pattern = slot 1 clip', seq._clip is T0.clip_slots[0].clip)
@@ -192,11 +192,27 @@ tap(cs, 'note', pad(7, 3))
 check('Record off: pad selects sound again', seq._selected_note == 39 and not seq._record_mode)
 clip.loop_end = 4.0
 
+# Every step pad reaches the step grid (regression: drum-note collisions)
+tap(cs, 'cc', 69)
+for r in range(4):
+    for col in range(8):
+        tap(cs, 'note', pad(r, col))
+        expected = (r * 8 + col + 1) * seq.step_length
+        if clip.loop_end != expected:
+            break
+check('pattern settings: all 32 step pads set the end point', clip.loop_end == 8.0, clip.loop_end)
+H.rebuild(cs)
+reachable = set(id(v) for v in cs._forwarding_registry.values())
+missing = [e.name for row in pads for e in row if id(e) not in reachable]
+check('all 64 pads reachable in the MIDI map', not missing, missing)
+tap(cs, 'cc', 79)
+clip.loop_end = 4.0
+
 # Leaving
 tap(cs, 'cc', 93)
 check('Session button -> session mode', cs._main_modes.selected_mode == 'session')
 check('Track 1 implicit arm released', T0.implicit_arm is False)
-check('pads restored to programmer notes', all(pads[r][cc]._msg_identifier == pad(r, cc) for r in range(8) for cc in range(8)))
+check('pads restored to programmer notes', all(pads[r][cc]._msg_identifier == pad(r, cc) and pads[r][cc]._msg_channel == 0 for r in range(8) for cc in range(8)))
 check('pad forwarding restored', pads[7][0].script_forwarding == ScriptForwarding.exclusive, pads[7][0].script_forwarding)
 check('session pad LED back (T0 slot1 clip)', any(led.get('note', 81).values()), led.get('note', 81))
 f = T0.clip_slots[1].fired
