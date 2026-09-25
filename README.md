@@ -358,4 +358,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `8803c96` | Mutation view (Live 12 velocity range); velocity slider in the track colour |
 | `9816fc5` | Selecting a sound shows its device in Live's device view |
 | `6c3dd09` | Mute sounds with Print to Clip + pad; muted pads red, still light when played |
-| next | Tapping Print to Clip mutes/unmutes the selected sound |
+| `9d42e34` | Tapping Print to Clip mutes/unmutes the selected sound |
