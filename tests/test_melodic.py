@@ -31,7 +31,8 @@ check('rows = C major from C3 (bottom) up', mel._row_pitches() == [60, 62, 64, 6
 check('root row (bottom note row) dim blue', [cell(6, cc) for cc in range(8)] == [43] * 8, [cell(6, cc) for cc in range(8)])
 check('other rows unlit', all(cell(r, cc) == 0 for r in range(6) for cc in range(8)))
 check('loop row: 1 bar at 1/16 = 2 pages (shown white, other dim)', [cell(7, cc) for cc in range(8)] == [3, 1] + [0] * 6, [cell(7, cc) for cc in range(8)])
-check('resolution buttons: 1/16 selected', led.get('cc', 49).get(0) == 3 and led.get('cc', 89).get(0) == 1)
+check('right column: Steps selected, Patterns/Settings available, rest off', [led.get('cc', cc).get(0) for cc in (89, 79, 69, 59, 49, 39, 29, 19)] == [1, 3, 1, 0, 0, 0, 0, 0],
+      [led.get('cc', cc).get(0) for cc in (89, 79, 69, 59, 49, 39, 29, 19)])
 check('pads are script-only (not translated)', all(e._msg_identifier == pad(r, cc) for r, row in enumerate(cs._elements.pads_raw) for cc, e in enumerate(row)))
 
 tap(cs, 'note', pad(6, 0))
@@ -86,10 +87,44 @@ check('hold loop pad 1 + press 2: loop = 2 pages (2 beats... 4 beats)', (clip.lo
 check('loop row shows 2 pages', [cell(7, cc) for cc in range(8)] == [3, 1] + [0] * 6, [cell(7, cc) for cc in range(8)])
 clip.loop_end = 16.0
 
+# Pattern Settings (3rd button, CC 69): LPP MK3 logic, as in the drum sequencer
 tap(cs, 'cc', 69)
-check('resolution 1/8 (3rd scene button)', mel.step_length == 0.5 and led.get('cc', 69).get(0) == 3)
-check('4 bars at 1/8 = 32 steps = 4 pages', mel._num_pages() == 4, mel._num_pages())
-tap(cs, 'cc', 49)
+check('Pattern Settings view', mel._view == 2 and led.get('cc', 69).get(0) == 3)
+check('32 steps in the loop (4 bars) shown peach', all(cell(r, cc) == 12 for r in range(4) for cc in range(8)))
+check('rate row: 1/16 white, others peach', [cell(4, cc) for cc in range(8)] == [12] * 4 + [3] + [12] * 3, [cell(4, cc) for cc in range(8)])
+check('rows 6-8 unlit', all(cell(r, cc) == 0 for r in range(5, 8) for cc in range(8)))
+tap(cs, 'note', pad(1, 7))
+check('tap step 16 -> loop end 4 beats', clip.loop_end == 4.0, clip.loop_end)
+check('steps past the end: unlit, dim red where notes are', cell(2, 0) == 0 and cell(0, 0) == 12 and [cell(r, cc) for r in (2, 3) for cc in range(8)].count(7) == 1,
+      [cell(r, cc) for r in (2, 3) for cc in range(8)])
+tap(cs, 'note', pad(4, 2))
+check('rate 1/8: step 0.5 beat, keeps 16 steps (loop 8 beats)', mel.step_length == 0.5 and clip.loop_end == 8.0, (mel.step_length, clip.loop_end))
+tap(cs, 'note', pad(4, 4))
+check('back to 1/16: loop 4 beats', mel.step_length == 0.25 and clip.loop_end == 4.0)
+tap(cs, 'note', pad(3, 7))
+check('tap step 32 -> 2 bars', clip.loop_end == 8.0)
+clip.loop_end = 16.0
+
+# Patterns (1st button, CC 89): the selected track's first 8 slots
+tap(cs, 'cc', 89)
+check('Patterns view', mel._view == 0)
+row0 = [led.get('note', pad(0, cc)) for cc in range(8)]
+check('selected pattern (slot 4) pulses', row0[3].get(2) not in (None, 0), row0[3])
+check('slots with clips lit, empty ones off', row0[0].get(0) not in (None, 0) and row0[5].get(0) == 0, row0)
+f0 = T2.clip_slots[0].fired
+tap(cs, 'note', pad(0, 0))
+check('tap pattern 1: selects it (highlighted slot) and launches it', song.view.highlighted_clip_slot is T2.clip_slots[0]
+      and mel._clip is T2.clip_slots[0].clip and T2.clip_slots[0].fired == f0 + 1)
+f4 = slot.fired
+press(cs, 'cc', 90); tap(cs, 'note', pad(0, 3)); release(cs, 'cc', 90)
+check('Shift + pattern 4: selects without launching', mel._slot is slot and slot.fired == f4, (mel._slot is slot, f4, slot.fired))
+press(cs, 'cc', 50); tap(cs, 'note', pad(0, 3)); tap(cs, 'note', pad(0, 6)); release(cs, 'cc', 50)
+check('Duplicate pattern 4 -> 7', T2.clip_slots[6].has_clip and len(T2.clip_slots[6].clip._notes) == len(clip._notes))
+press(cs, 'cc', 60); tap(cs, 'note', pad(0, 6)); release(cs, 'cc', 60)
+check('Clear pattern 7 deletes it', not T2.clip_slots[6].has_clip)
+check('other rows unlit in Patterns', all(cell(r, cc) == 0 for r in range(1, 8) for cc in range(8)))
+tap(cs, 'cc', 79)
+check('Steps view back: note grid', mel._view == 1 and cell(6, 1) == 43)
 
 tap(cs, 'note', pad(6, 2))
 clip.is_playing = True

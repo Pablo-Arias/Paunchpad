@@ -87,7 +87,7 @@ This list is updated as the project moves forward.
 | Tap to add/remove a note · hold a note + press a later pad in its row = longer note · Clear + pad deletes | 🧪 |
 | Up/Down = one scale note · Shift+Up/Down = one octave · Left/Right = page | 🧪 |
 | Bottom row = loop selector (one pad per 8-step page): tap = show page, hold + press = loop those pages | 🧪 |
-| Scene buttons = step resolution 1/4 … 1/32T | 🧪 |
+| Right column as in the drum sequencer (LPP MK3): 1 Patterns (the selected track's first 8 slots: select/launch, Shift = select only, Clear/Duplicate), 2 Steps, 3 Pattern Settings (32 steps = loop end, rate row 1/4 … 1/32T keeping the step count) | 🧪 |
 | Green playhead column (white over notes), view follows the playhead · Play launches/stops the clip | 🧪 |
 
 ### Planned
@@ -258,7 +258,7 @@ rows 1–7   seven notes of Live's scale, highest at the top      ← Up/Down: o
            columns = 8 steps of the page shown                   ← Left/Right: page
 row 8      loop selector: one pad per page of 8 steps
            (white = page shown, green = page playing, dim = in the loop)
-scene buttons (top to bottom): 1/4 1/4T 1/8 1/8T 1/16 1/16T 1/32 1/32T
+right column: 1 Patterns · 2 Steps (this grid) · 3 Pattern Settings   (same as the drum sequencer)
 ```
 
 | Control | Action |
@@ -268,7 +268,9 @@ scene buttons (top to bottom): 1/4 1/4T 1/8 1/8T 1/16 1/16T 1/32 1/32T
 | Clear + pad | Delete the note |
 | Loop pad (tap) | Show that page |
 | Hold a loop pad + press another | Loop those pages (the clip's loop changes in Live) |
-| Scene buttons | Step resolution |
+| Right column 1: **Patterns** | Row 1 = the selected track's first 8 clip slots. Tap to select (it becomes Live's highlighted slot) and launch; Shift + tap selects only. Clear + pattern deletes it; Duplicate + pattern, then another, copies it. The selected pattern pulses, playing ones are green |
+| Right column 2: **Steps** | The note grid above |
+| Right column 3: **Pattern Settings** | Rows 1–4 = 32 steps: tap one to set the **loop end** (steps in the loop peach, notes past the end dim red). Row 5 = **rate** 1/4, 1/4T, 1/8, 1/8T, 1/16, 1/16T, 1/32, 1/32T; changing it keeps the number of steps, as on the LPP MK3. Loops over 32 steps: Left/Right move through the pages, and the 32 shown are the ones around the current page |
 | Play | Launch the clip (starts Live) or stop |
 
 - **Adding the first note:** if the slot is empty, a 1-bar clip is created, and launched if Live is playing.
@@ -359,7 +361,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 cd tests
 /opt/local/bin/python3.11 test_session.py     # session mode: 78 checks
 /opt/local/bin/python3.11 test_sequencer.py   # drum sequencer: 202 checks
-/opt/local/bin/python3.11 test_melodic.py     # melodic sequencer: 49 checks
+/opt/local/bin/python3.11 test_melodic.py     # melodic sequencer: 65 checks
 ```
 
 Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE_APP` if Live isn't in `/Applications/Ableton Live 12 Suite.app`. The tests don't replace trying it on the device: real timing and audio only happen in Live.
@@ -411,3 +413,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `296b426` | Push-style melodic step sequencer on the Projects button |
 | `b61b96a` | Fix crash at load: no listener for Song.View.highlighted_clip_slot in Live; follow detail clip + poll. Mock Song.View now only allows Live's real listeners |
 | `0b27183` | `__init__.py` unloads all package modules on load (new files like Melodic.py were never reloaded) |
+| next | Melodic sequencer: Patterns / Steps / Pattern Settings on the right column, as in the drum sequencer |

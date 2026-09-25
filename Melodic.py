@@ -7,7 +7,9 @@ from ableton.v2.control_surface.control import ButtonControl, control_list, cont
 from novation.colors import Rgb
 from novation.util import get_midi_color_value_for_track
 
-from .Sequencer import DEFAULT_SYNC_RATE, SYNC_RATES, TIME_EPSILON, pad_note
+from .Sequencer import (
+    DEFAULT_SYNC_RATE, NUM_PATTERNS, OUT_OF_RANGE_NOTES, PATTERNS, PATTERN_SETTINGS, PEACH, STEPS, SYNC_RATES,
+    TIME_EPSILON, color_for_live_color, pulse)
 
 WIDTH = 8
 NOTE_ROWS = 7                 # rows 0-6: pitches, top row = highest
@@ -30,8 +32,12 @@ PLAYHEAD_NOTE = WHITE
 PAGE_IN_LOOP = DIM
 PAGE_SHOWN = WHITE
 PAGE_PLAYING = Rgb.GREEN.midi_value
-RESOLUTION_SELECTED = WHITE
-RESOLUTION_OTHER = DIM
+# Right column, as in the drum sequencer (LPP MK3 labels): Patterns, Steps,
+# Pattern Settings. The others aren't used in melodic mode yet.
+AVAILABLE_VIEWS = (PATTERNS, STEPS, PATTERN_SETTINGS)
+SETTINGS_STEP_ROWS = (0, 1, 2, 3)   # Pattern Settings: 32 steps to set the loop end
+SETTINGS_STEPS = 32
+SYNC_RATE_ROW = 4                   # Pattern Settings: step rate 1/4 ... 1/32T
 
 
 class MelodicSequencerComponent(Component):
@@ -41,10 +47,12 @@ class MelodicSequencerComponent(Component):
 
     Rows 1-7: seven consecutive notes of Live's scale (chromatic when Scale mode
     is off), lowest at the bottom; columns: 8 steps. Row 8: loop selector, one
-    pad per page of 8 steps. Scene launch buttons: step resolution.
+    pad per page of 8 steps. Scene launch buttons: Patterns / Steps / Pattern
+    Settings views, as in the drum sequencer. Patterns are the selected track's
+    first eight clip slots.
     """
     matrix = control_matrix(ButtonControl)
-    resolution_buttons = control_list(ButtonControl, control_count=len(SYNC_RATES))
+    view_buttons = control_list(ButtonControl, control_count=8)
     up_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
     down_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
     left_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
@@ -52,6 +60,7 @@ class MelodicSequencerComponent(Component):
     octave_up_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
     octave_down_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
     clear_button = ButtonControl(color='Action.Delete', pressed_color='Action.DeletePressed')
+    duplicate_button = ButtonControl(color='Action.Duplicate', pressed_color='Action.DuplicatePressed')
     shift_button = ButtonControl(color='DefaultButton.Off', pressed_color='DefaultButton.Off')
     play_button = ButtonControl()
 
@@ -61,6 +70,8 @@ class MelodicSequencerComponent(Component):
         self._slot = None
         self._clip = None
         self._resolution = DEFAULT_SYNC_RATE
+        self._view = STEPS
+        self._duplicate_source = None
         self._row_offset = None       # index into the scale notes of the bottom row
         self._page = 0
         self._notes = []              # notes in the loop: (start step, length in steps, note)
@@ -305,7 +316,15 @@ class MelodicSequencerComponent(Component):
     @matrix.pressed
     def matrix(self, button):
         row, col = button.coordinate
-        if row == LOOP_ROW:
+        if self._view == PATTERNS:
+            if row == 0:
+                self._on_pattern_pressed(col)
+        elif self._view == PATTERN_SETTINGS:
+            if row in SETTINGS_STEP_ROWS:
+                self._set_loop_end(self._settings_step(row, col))
+            elif row == SYNC_RATE_ROW:
+                self._set_sync_rate(col)
+        elif row == LOOP_ROW:
             self._on_loop_pad_pressed(col)
         else:
             self._on_cell_pressed(self._cell_step(col), self._pitch_for_row(row))
@@ -314,6 +333,8 @@ class MelodicSequencerComponent(Component):
     @matrix.released
     def matrix(self, button):
         row, col = button.coordinate
+        if self._view != STEPS:
+            return
         if row == LOOP_ROW:
             if col in self._held_loop_pads:
                 self._held_loop_pads.remove(col)
@@ -385,13 +406,80 @@ class MelodicSequencerComponent(Component):
         self._page = 0
         self._refresh_notes()
 
-    # --- Buttons ----------------------------------------------------------
+    # --- Patterns and Pattern Settings (LPP MK3 logic) ----------------------
 
-    @resolution_buttons.pressed
-    def resolution_buttons(self, button):
-        self._resolution = button.index
+    def _pattern_slots(self):
+        return list(self._track.clip_slots)[:NUM_PATTERNS] if liveobj_valid(self._track) else []
+
+    def _on_pattern_pressed(self, index):
+        slots = self._pattern_slots()
+        if index >= len(slots):
+            return
+        slot = slots[index]
+        if self.clear_button.is_pressed:
+            if slot.has_clip:
+                slot.delete_clip()
+            return
+        if self.duplicate_button.is_pressed:
+            if self._duplicate_source is None:
+                if slot.has_clip:
+                    self._duplicate_source = index
+            elif self._duplicate_source != index:
+                slots[self._duplicate_source].duplicate_clip_to(slot)
+            return
+        # Select the pattern (it becomes Live's highlighted slot) and launch it; Shift: select only.
+        self.song.view.highlighted_clip_slot = slot
+        self._update_target()
+        if slot.has_clip and not self.shift_button.is_pressed:
+            slot.fire()
+
+    @duplicate_button.released
+    def duplicate_button(self, _):
+        self._duplicate_source = None
+
+    def _settings_window(self):
+        """First step of the 32 shown in Pattern Settings: the window holding the page shown."""
+        return self._page * STEPS_PER_PAGE // SETTINGS_STEPS * SETTINGS_STEPS
+
+    def _settings_step(self, row, col):
+        return self._settings_window() + row * WIDTH + col
+
+    def _set_loop_end(self, step):
+        clip = self._clip
+        if liveobj_valid(clip):
+            end = self._step_time(step + 1)
+            if end > clip.end_marker:
+                clip.end_marker = end
+                clip.loop_end = end
+            else:
+                clip.loop_end = end
+                clip.end_marker = end
+
+    def _set_sync_rate(self, index):
+        # Like the LPP MK3: the pattern keeps its number of steps at the new rate.
+        clip = self._clip
+        num_steps = self._num_steps()
+        self._resolution = index
+        if liveobj_valid(clip):
+            end = clip.loop_start + num_steps * self.step_length
+            if end > clip.loop_end:
+                clip.loop_end = end
+                clip.end_marker = end
+            else:
+                clip.end_marker = end
+                clip.loop_end = end
         self._page = 0
         self._refresh_notes()
+
+    # --- Buttons ----------------------------------------------------------
+
+    @view_buttons.pressed
+    def view_buttons(self, button):
+        if button.index in AVAILABLE_VIEWS:
+            self._view = button.index
+            self._held_cells, self._held_loop_pads = [], []
+            self._edited_cells, self._pending_removal = set(), set()
+            self._update_leds()
 
     def _scroll_rows(self, delta):
         self._row_pitches()
@@ -462,20 +550,71 @@ class MelodicSequencerComponent(Component):
             return
         track_color = self._track_color()
         root = self._root_note()
+        self._steps_beyond_loop = self._note_steps_beyond_loop() if self._view == PATTERN_SETTINGS else set()
         for button in self.matrix:
             row, col = button.coordinate
-            color = self._loop_pad_color(col) if row == LOOP_ROW else self._cell_color(row, col, track_color, root)
+            color = self._pad_color(row, col, track_color, root)
             if self._pad_colors.get((row, col)) != color:
                 self._pad_colors[(row, col)] = color
                 button.color = color
-        for button in self.resolution_buttons:
-            button.color = RESOLUTION_SELECTED if button.index == self._resolution else RESOLUTION_OTHER
+        for button in self.view_buttons:
+            if button.index == self._view:
+                button.color = WHITE
+            else:
+                button.color = DIM if button.index in AVAILABLE_VIEWS else BLACK
         notes = self._scale_notes()
         self.up_button.enabled = self._row_offset is not None and self._row_offset < len(notes) - NOTE_ROWS
         self.down_button.enabled = bool(self._row_offset)
         self.left_button.enabled = self._page > 0
         self.right_button.enabled = self._page < self._num_pages() - 1
         self.play_button.color = 'Transport.PlayOn' if self.song.is_playing else 'Transport.PlayOff'
+
+    def _pad_color(self, row, col, track_color, root):
+        if self._view == PATTERNS:
+            return self._pattern_color(col) if row == 0 else BLACK
+        if self._view == PATTERN_SETTINGS:
+            if row in SETTINGS_STEP_ROWS:
+                return self._settings_step_color(self._settings_step(row, col))
+            if row == SYNC_RATE_ROW and self._track is not None:
+                return WHITE if col == self._resolution else PEACH
+            return BLACK
+        if row == LOOP_ROW:
+            return self._loop_pad_color(col)
+        return self._cell_color(row, col, track_color, root)
+
+    def _pattern_color(self, index):
+        slots = self._pattern_slots()
+        if index >= len(slots):
+            return BLACK
+        slot = slots[index]
+        selected = slot == self._slot
+        if not slot.has_clip:
+            return pulse(DIM) if selected else BLACK
+        clip = slot.clip
+        if clip.is_triggered and not clip.is_playing:
+            return Rgb.GREEN_BLINK
+        color = color_for_live_color(clip.color)
+        if selected:
+            return pulse(color)
+        return Rgb.GREEN if clip.is_playing else color
+
+    def _settings_step_color(self, step):
+        if self._track is None:
+            return BLACK
+        if step < self._num_steps():
+            return PLAYHEAD_NOTE if step == self._playhead_step else PEACH
+        return OUT_OF_RANGE_NOTES if step in self._steps_beyond_loop else BLACK
+
+    def _note_steps_beyond_loop(self):
+        """Steps (in the Pattern Settings window) holding notes past the loop end."""
+        clip = self._clip
+        if not liveobj_valid(clip):
+            return set()
+        window_end = self._step_time(self._settings_window() + SETTINGS_STEPS)
+        if window_end <= clip.loop_end:
+            return set()
+        notes = clip.get_notes_extended(0, 128, clip.loop_end, window_end - clip.loop_end)
+        return set(int((n.start_time - self._loop_start()) / self.step_length + TIME_EPSILON) for n in notes)
 
     def _cell_color(self, row, col, track_color, root):
         if self._track is None:

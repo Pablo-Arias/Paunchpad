@@ -345,7 +345,7 @@ class Paunchpad(ControlSurface):
             is_enabled=False,
             layer=Layer(
                 matrix='clip_launch_matrix',
-                resolution_buttons='scene_launch_buttons',
+                view_buttons='scene_launch_buttons',
                 up_button='up_button',
                 down_button='down_button',
                 octave_up_button='up_button_with_shift',
@@ -353,6 +353,7 @@ class Paunchpad(ControlSurface):
                 left_button='left_button',
                 right_button='right_button',
                 clear_button='clear_button',
+                duplicate_button='duplicate_button',
                 shift_button='shift_button',
                 play_button='play_button'))
 
