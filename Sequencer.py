@@ -1,5 +1,6 @@
 from __future__ import absolute_import, print_function, unicode_literals
 from collections import defaultdict
+from functools import lru_cache
 import logging
 import time
 import Live
@@ -43,10 +44,10 @@ DEFAULT_SYNC_RATE = 4
 # Views, indexed like the sequencer labels on the scene launch buttons (top to bottom).
 PATTERNS, STEPS, PATTERN_SETTINGS, VELOCITY, PROBABILITY, MUTATION, MICRO_STEPS, PRINT_TO_CLIP = range(8)
 AVAILABLE_VIEWS = (PATTERNS, STEPS, PATTERN_SETTINGS, VELOCITY, PROBABILITY)
-# Views editing one sound on one step with a slider: the top two rows of the
-# lower-left 4x4 (first row = levels 1-4, second row = 5-8).
+# Views editing one sound on one step with a slider: the two rows of the
+# lower-right 4x4 below the sound controls (first row = levels 1-4, second = 5-8).
 NOTE_VIEWS = (VELOCITY, PROBABILITY)
-SLIDER_ROWS = (4, 5)
+SLIDER_ROWS = (6, 7)
 SLIDER_LEVELS = 8
 
 BLACK = Rgb.BLACK.midi_value
@@ -71,12 +72,17 @@ def color_for_live_color(live_color):
     return color if color is not None else find_nearest_color(RGB_COLOR_TABLE, live_color)
 
 
+# Cached, so the same animated colour is the same object and isn't resent:
+# resending a flashing/pulsing colour restarts (and effectively freezes) it.
+@lru_cache(maxsize=None)
 def pulse(value):
     return Pulse(color1=Rgb.BLACK, color2=Color(value))
 
 
-def blink(value):
-    return Blink(color1=Rgb.BLACK, color2=Color(value))
+@lru_cache(maxsize=None)
+def blink(value, other=BLACK):
+    """Flashes between `other` and `value`."""
+    return Blink(color1=Color(other), color2=Color(value))
 
 
 def pad_note(row, col):
@@ -128,6 +134,7 @@ class DrumSequencerComponent(Component):
         self._device_provider = device_provider
         self._clock = clock
         self._ramps = {}
+        self._pad_colors = {}
         self._logged_controls = None
         self._ramp_task = self._tasks.add(task.loop(task.sequence(task.wait(RAMP_INTERVAL), task.run(self._tick_ramps))))
         self._ramp_task.kill()
@@ -198,6 +205,7 @@ class DrumSequencerComponent(Component):
             if element is not None:
                 element.reset_state()
         self.matrix.set_control_element(matrix)
+        self._pad_colors = {}
         self._update_pad_modes()
         self._update_leds()
 
@@ -493,9 +501,9 @@ class DrumSequencerComponent(Component):
         if row in SETTINGS_ROWS and self._view == PATTERN_SETTINGS:
             return 'setting'
         if col in CONTROL_COLUMNS:
+            if row in SLIDER_ROWS and self._view in NOTE_VIEWS:
+                return 'slider'
             return 'control'
-        if row in SLIDER_ROWS and self._view in NOTE_VIEWS:
-            return 'slider'
         return 'play'
 
     def _play_note(self, row, col):
@@ -728,7 +736,7 @@ class DrumSequencerComponent(Component):
     # --- Per sound, per step sliders (Velocity / Probability) ---------------
 
     def _slider_level(self, row, col):
-        return (row - SLIDER_ROWS[0]) * 4 + col + 1
+        return (row - SLIDER_ROWS[0]) * 4 + (col - CONTROL_COLUMNS[0]) + 1
 
     def _selected_step_note(self):
         """The selected sound's note on the selected step, if there is one."""
@@ -876,6 +884,7 @@ class DrumSequencerComponent(Component):
 
     def update(self):
         super(DrumSequencerComponent, self).update()
+        self._pad_colors = {}
         self._update_pad_modes()
         self._update_leds()
 
@@ -885,7 +894,11 @@ class DrumSequencerComponent(Component):
         track_color = self._track_color()
         for button in self.matrix:
             row, col = button.coordinate
-            button.color = self._pad_color(row, col, track_color)
+            color = self._pad_color(row, col, track_color)
+            # Only send changes, so flashing/pulsing pads keep animating.
+            if self._pad_colors.get((row, col)) != color:
+                self._pad_colors[(row, col)] = color
+                button.color = color
         for button in self.view_buttons:
             if button.index == self._view:
                 button.color = WHITE
@@ -942,8 +955,8 @@ class DrumSequencerComponent(Component):
             if first < step < first + self._gate_length(first):
                 return GATE
         if self._view in NOTE_VIEWS and step == self._selected_step:
-            # The selected step flashes: in the track colour if the selected sound is on it.
-            return blink(track_color if self._selected_note in self._step_pitches(step) else DIM)
+            # The selected step flashes white, over the track colour if the selected sound is on it.
+            return blink(WHITE, track_color if self._selected_note in self._step_pitches(step) else BLACK)
         # Only the selected sound's steps are shown: select a sound, then place it.
         return track_color if self._selected_note in self._step_pitches(step) else BLACK
 

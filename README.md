@@ -68,9 +68,9 @@ This list is updated as the project moves forward.
 | Record button: record mode (pads sound and record to the nearest step with their velocity) or select mode (pads silent, select only) | 🧪 |
 | Patterns view: select/launch · Shift + pattern selects without launching · Clear/Duplicate patterns | 🧪 |
 | Pattern Settings view: sync rate (1/4 … 1/32T) and pattern end point | 🧪 |
-| Velocity view: per sound and per step, 8-level slider (16 … 127) on the top two rows of the lower-left 4×4 | 🧪 |
+| Velocity view: per sound and per step, 8-level slider (16 … 127) on the lower-right, below the sound controls | 🧪 |
 | Probability view: per sound and per step, 8-level slider (12.5–100%, first row full = 50%), using Live 12 note probability | 🧪 |
-| In Velocity/Probability: tap steps to select (selected step flashes), bottom two rows still select sounds, sound controls stay available | 🧪 |
+| In Velocity/Probability: tap steps to select (the selected step flashes white), all 16 drum pads still select sounds, sound controls stay above the slider | 🧪 |
 | Play-area notes sent on MIDI channel 9, so they never collide with pad notes | 🧪 |
 
 ### Planned
@@ -196,13 +196,14 @@ Press **Sequencer** to enter and **Session** to leave. The sequencer edits Track
 
 **Velocity and Probability views** (per sound, per step):
 ```
-top 4 rows:        steps. Tap to select one (it flashes). Tapping doesn't add or remove notes here
-lower-left 4×4:    row 1  slider 1  2  3  4    (first row full = 50% / velocity 64)
-                   row 2  slider 5  6  7  8    (both rows full = 100% / velocity 127)
-                   rows 3–4: drum pads (the lowest 8 of the bank). Tap to select the sound
-lower-right 4×4:   sound controls, as in Steps view
+top 4 rows:        steps. Tap to select one: it flashes white (over the track colour if the
+                   selected sound is on it). Tapping doesn't add or remove notes here
+lower-left 4×4:    drum pads, as in Steps view. Tap to select the sound
+lower-right 4×4:   rows 1–2  sound controls (blue −, red +), as in Steps view
+                   row 3     slider 1  2  3  4    (first row full = 50% / velocity 64)
+                   row 4     slider 5  6  7  8    (both rows full = 100% / velocity 127)
 ```
-The slider shows and sets the value of the **selected sound's note on the selected step**. Other sounds on the same step keep their own values. If the selected sound isn't on the selected step, the slider is dark and does nothing. Left/Right shift the drum pads by one row to reach the other sounds.
+The slider shows and sets the value of the **selected sound's note on the selected step**. Other sounds on the same step keep their own values. If the selected sound isn't on the selected step, the slider is dark and does nothing.
 
 **Sound controls:**
 - The control pads act on the **selected sound's device**: the first device in that pad's chain, for example its Simpler. They use that device's first 4 blue-hand parameters. For Simpler those are Filter Freq, Filter Res, S Start and S Length; for Sampler, Filter Freq, Filter Res, Fe < Env and Fe Decay. If a device's standard parameter names aren't found, its first 4 parameters are used.
@@ -268,6 +269,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
   - Each held control pad runs a `ParameterRamp`. A press moves the parameter by `speed × 0.03 s` straight away, then keeps moving it at `speed` (fraction of the range per second) while held. Speed goes exponentially from 0.04/s (velocity 1) to 0.6/s (velocity 127), so soft hits give fine control. Live's regular script updates only come every ~100 ms, which felt steppy, so held pads are driven by a 15 ms `Live.Base.Timer` (the same timer Ableton's Push 2 and Move scripts use), and even the hardest hit moves under 1% per tick. Change `MIN_SPEED`, `MAX_SPEED` and `TAP_TIME` in `ParameterControl.py` to adjust the feel. Stepped (quantized) parameters move one value per press and repeat every 0.4–0.08 s while held.
   - The parameters are Live's "best of" bank for the device (`_Generic.Devices.best_of_parameter_bank`), the same 8 a generic controller gets under the blue hand. Devices without a definition use their first parameters, as do devices whose bank names aren't found (for example renamed Drum Rack macros).
   - The target is the selected pad's chain device, looked up directly. Setting `song.appointed_device` isn't enough on its own: Live's device tracking keeps the blue hand on a Drum Rack with macro mappings.
+- **LED updates:** a pad is only sent a colour when its colour changes. Resending a flashing or pulsing colour restarts the animation, so a selected step used to stop flashing whenever the playhead moved. The animated colours are cached objects, so the same colour is recognised as unchanged.
 - **Pad feedback:** each time the playhead moves to a new step, the script works out which sounds are playing (notes that started on that step or earlier and are still within their gate length) and lights their pads green.
 - **Leaving the sequencer** returns every pad to its programmer-mode note.
 
@@ -301,7 +303,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 ```
 cd tests
 /opt/local/bin/python3.11 test_session.py     # session mode: 70 checks
-/opt/local/bin/python3.11 test_sequencer.py   # sequencer: 136 checks
+/opt/local/bin/python3.11 test_sequencer.py   # sequencer: 141 checks
 ```
 
 Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE_APP` if Live isn't in `/Applications/Ableton Live 12 Suite.app`. The tests don't replace trying it on the device: real timing and audio only happen in Live.
@@ -339,3 +341,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `0fa00cf` | Finer sound controls: slower ramps (3–50 s full range) and smaller taps |
 | `6dbbf51` | Velocity/Probability per sound and per step, with an 8-pad slider on the lower-left 4×4 |
 | `d603915` | Smoother, faster sound controls: 15 ms timer, sweeps 1.7–25 s |
+| next | Selected step flashes reliably (no resends); Velocity/Probability slider moved to the lower-right, below the sound controls |

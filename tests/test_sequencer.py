@@ -110,50 +110,69 @@ def on_step5(pitch, attr): return [getattr(n, attr) for n in clip._notes if n.st
 track_color = led.get('note', pad(7, 1)).get(0)
 
 # Velocity view (scene button 4 = CC 59)
+def slider(level):   # lower-right, rows below the sound controls: row 7 = levels 1-4, row 8 = 5-8
+    return pad(6 + (level - 1) // 4, 4 + (level - 1) % 4)
+def slider_leds(): return [led.get('note', slider(l)).get(0) for l in range(1, 9)]
 tap(cs, 'cc', 59)
 check('velocity view', seq._view == 3)
-check('slider pads not translated', pads[4][0]._msg_identifier == pad(4, 0), pads[4][0]._msg_identifier)
+check('slider pads not translated', pads[6][4]._msg_identifier == pad(6, 4), pads[6][4]._msg_identifier)
+tap(cs, 'note', pad(4, 2))
+check('all 4 rows of the lower-left still select sounds (top row -> 50)', seq._selected_note == 50, seq._selected_note)
 tap(cs, 'note', pad(7, 2))
-check('bottom two rows still select sounds (38)', seq._selected_note == 38)
 tap(cs, 'note', step_pad(4))
 check('selecting a step does not toggle notes', (1.0, 38) in notes() and (1.0, 36) in notes(), notes())
 st = led.get('note', step_pad(4))
-check('selected step flashes in the track colour', st.get(0) == 0 and st.get(1) == track_color, st)
-tap(cs, 'note', pad(4, 1))
+check('selected step flashes white over the track colour', st.get(0) == track_color and st.get(1) == 3, st)
+sent_before = [m for m in c.sent if m[1] == step_pad(4) and (m[0] & 0xF0) == 0x90]
+clip.is_playing = True
+for pos in (0.0, 0.25, 0.5, 0.75, 1.5, 1.75):
+    clip.playing_position = pos
+sent_after = [m for m in c.sent if m[1] == step_pad(4) and (m[0] & 0xF0) == 0x90]
+check('flashing step not resent while the playhead moves over other steps', len(sent_after) == len(sent_before),
+      sent_after[len(sent_before):])
+clip.playing_position = 1.0
+check('playhead over the selected step shows white', led.get('note', step_pad(4)).get(0) == 3)
+clip.playing_position = 1.25
+clip.is_playing = False
+check('back to flashing after the playhead passed', led.get('note', step_pad(4)).get(1) == 3)
+tap(cs, 'note', slider(2))
 check('slider level 2 -> velocity 32 for sound 38 only', on_step5(38, 'velocity') == 32.0 and on_step5(36, 'velocity') == 100.0,
       (on_step5(38, 'velocity'), on_step5(36, 'velocity')))
-lit = [led.get('note', pad(r, c)).get(0) for r in (4, 5) for c in range(4)]
-check('slider shows 2 of 8 lit', lit == [37, 37, 0, 0, 0, 0, 0, 0], lit)
-tap(cs, 'note', pad(5, 3))
+check('slider shows 2 of 8 lit', slider_leds() == [37, 37, 0, 0, 0, 0, 0, 0], slider_leds())
+tap(cs, 'note', slider(8))
 check('slider level 8 (both rows) -> velocity 127', on_step5(38, 'velocity') == 127.0)
 tap(cs, 'note', pad(7, 0))
-lit = [led.get('note', pad(r, c)).get(0) for r in (4, 5) for c in range(4)]
-check('selecting sound 36 shows its own velocity (100 -> 6 of 8)', lit == [37] * 6 + [0, 0], lit)
-tap(cs, 'note', pad(4, 0))
+check('selecting sound 36 shows its own velocity (100 -> 6 of 8)', slider_leds() == [37] * 6 + [0, 0], slider_leds())
+tap(cs, 'note', slider(1))
 check('slider pads do not select sounds', seq._selected_note == 36)
-check('sound controls visible in velocity view', led.get('note', pad(4, 4)).get(0) == 41, led.get('note', pad(4, 4)))
+check('sound controls still above the slider', [led.get('note', pad(4, c)).get(0) for c in range(4, 8)] == [41, 5, 41, 5])
+tap(cs, 'cc', 59)
+tap(cs, 'note', pad(7, 0))
 tap(cs, 'note', pad(6, 1))
-check('sound without a note on the step: slider dark', all(led.get('note', pad(r, c)).get(0) == 0 for r in (4, 5) for c in range(4)))
+check('sound without a note on the step: slider dark', slider_leds() == [0] * 8, slider_leds())
 v_before = [n.velocity for n in clip._notes]
-tap(cs, 'note', pad(4, 3))
+tap(cs, 'note', slider(4))
 check('...and the slider changes nothing', [n.velocity for n in clip._notes] == v_before)
 
 # Probability view (CC 49)
 tap(cs, 'cc', 49)
 tap(cs, 'note', pad(7, 2)); tap(cs, 'note', step_pad(4))
-tap(cs, 'note', pad(4, 3))
-check('first row full -> 50% for sound 38, sound 36 stays 100%', on_step5(38, 'probability') == 0.5 and on_step5(36, 'probability') == 1.0,
+tap(cs, 'note', slider(4))
+check('first slider row full -> 50% for sound 38, sound 36 stays 100%', on_step5(38, 'probability') == 0.5 and on_step5(36, 'probability') == 1.0,
       (on_step5(38, 'probability'), on_step5(36, 'probability')))
-lit = [led.get('note', pad(r, c)).get(0) for r in (4, 5) for c in range(4)]
-check('probability slider: first row lit', lit == [53] * 4 + [0] * 4, lit)
-tap(cs, 'note', pad(5, 3))
+check('probability slider: first row lit', slider_leds() == [53] * 4 + [0] * 4, slider_leds())
+tap(cs, 'note', slider(8))
 check('both rows full -> 100%', on_step5(38, 'probability') == 1.0)
-tap(cs, 'note', pad(4, 0))
+tap(cs, 'note', slider(1))
 check('one pad -> 12.5%', on_step5(38, 'probability') == 0.125)
-tap(cs, 'note', pad(7, 0)); tap(cs, 'note', pad(4, 1))
+tap(cs, 'note', pad(7, 0)); tap(cs, 'note', slider(2))
 check('select sound 36 on the same step -> 25% for 36 only', on_step5(36, 'probability') == 0.25 and on_step5(38, 'probability') == 0.125)
 tap(cs, 'note', step_pad(12))
-check('another step: sound 36 not there -> slider dark', all(led.get('note', pad(r, c)).get(0) == 0 for r in (4, 5) for c in range(4)))
+check('another step: sound 36 not there -> slider dark', slider_leds() == [0] * 8)
+st = led.get('note', step_pad(12))
+check('selected step without the sound flashes white over black', st.get(0) == 0 and st.get(1) == 3, st)
+tap(cs, 'cc', 79)
+check('Steps view: lower-right rows 3-4 unlit again', [led.get('note', pad(r, c)).get(0) for r in (6, 7) for c in range(4, 8)] == [0] * 8)
 tap(cs, 'note', pad(7, 2))
 
 # Pattern settings (CC 69)
