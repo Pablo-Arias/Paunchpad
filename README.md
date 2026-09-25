@@ -579,4 +579,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `85370da` | Melodic: Duplicate + loop pads copies a page, Clear + loop pad erases one |
 | `42e7153` | Drum: Micro Steps view (6 positions per step, per sound); Shift + Micro Steps resets all sends |
 | `835f115` | Live setup: two drum sequencers (Note, Chord) and three melodic sequencers (Custom, Sequencer, Projects), each with its own default track |
-| next | Faders: velocity-sensitive glide and 4 micro values per pad, as on the Launchpad X / Pro MK3 |
+| `cb6967a` | Faders: velocity-sensitive glide and 4 micro values per pad, as on the Launchpad X / Pro MK3 |
