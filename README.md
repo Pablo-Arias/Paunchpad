@@ -512,4 +512,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `ffa35dd` | Pattern Settings: rate row light blue (was peach like the steps), loop changes go through one helper and are logged |
 | `3902458` | README: loop length / rate table, pages (follow and pin), scales, octaves and the blue root row |
 | `c038228` | Melodic Pattern Settings: root note (piano) and scale (16 Novation scales) on the Launchpad, shown in Live's status bar; note range shown on Up/Down |
-| next | Track lock: each sequencer keeps its own track; set by selecting a MIDI track while it's shown |
+| `594ea03` | Track lock: each sequencer keeps its own track; set by selecting a MIDI track while it's shown |
