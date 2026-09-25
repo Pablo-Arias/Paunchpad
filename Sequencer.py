@@ -43,6 +43,11 @@ PLAY_CHANNEL = 8
 # Each uses its own channel (10-13): all four play the same note, and Live can
 # only route one pad per note/channel to the script (same for the drum pads).
 REPEAT_ROW = 7
+# Throw pads: the row above, one per Drum Rack return chain (1-4). Holding one
+# sends the selected sound to that return chain; releasing restores the send.
+# Shift + pad latches it on (and off). Route the Drum Rack's return chains to
+# the Set's returns ("Audio To") to throw single sounds into Return A-D.
+THROW_ROW = 6
 REPEAT_RATES = (0.5, 1.0 / 3, 0.25, 0.125)
 REPEAT_FIRST_CHANNEL = 9
 # While repeating, Live's Note Repeat takes the velocity of repeated notes from
@@ -88,6 +93,7 @@ MUTED_ACTIVE = Rgb.RED.midi_value
 MUTED_STEP = Rgb.RED.midi_value
 REPEAT_COLOR = Rgb.ORANGE.midi_value
 REPEAT_HELD_COLOR = WHITE
+THROW_HELD_COLOR = WHITE
 # Print to Clip isn't needed (steps are written straight into clips), so it's
 # the mute button: tap it to mute/unmute the selected sound, or hold it and
 # tap drum pads to mute/unmute those.
@@ -181,6 +187,8 @@ class DrumSequencerComponent(Component):
         self._locked_track = None
         self._note_repeat = note_repeat
         self._held_repeat_pads = []
+        self._throws = {}             # held throw pad (row, col) -> (send parameter, value to restore)
+        self._latched_sends = {}      # latched send parameter -> value to restore when unlatched
         self._clock = clock
         self._ramps = {}
         self._pad_colors = {}
@@ -236,6 +244,7 @@ class DrumSequencerComponent(Component):
             self._stop_ramps()
             self._held_repeat_pads = []
             self._update_note_repeat()
+            self._end_all_throws()
             self._update_flash_timer()
 
     def _arm_track(self):
@@ -611,6 +620,8 @@ class DrumSequencerComponent(Component):
                 return 'slider'
             if row == REPEAT_ROW:
                 return 'repeat'
+            if row == THROW_ROW:
+                return 'throw'
             return 'control'
         return 'play'
 
@@ -670,6 +681,11 @@ class DrumSequencerComponent(Component):
         elif role == 'repeat':
             self._held_repeat_pads.append(col)
             self._update_note_repeat()
+        elif role == 'throw':
+            if self.shift_button.is_pressed:
+                self._toggle_latched_throw(col, button.velocity)
+            else:
+                self._start_throw(row, col, button.velocity)
         self._update_leds()
 
     @matrix.released
@@ -685,6 +701,7 @@ class DrumSequencerComponent(Component):
         if col in self._held_repeat_pads and row == REPEAT_ROW:
             self._held_repeat_pads.remove(col)
             self._update_note_repeat()
+        self._end_throw(row, col)
         self._ramps.pop((row, col), None)
         if not self._ramps:
             self._ramp_task.kill()
@@ -773,6 +790,71 @@ class DrumSequencerComponent(Component):
             note_repeat.enabled = True
         else:
             note_repeat.enabled = False
+
+    # --- Throw pads (send the selected sound to a Drum Rack return chain) ----
+
+    def _selected_chain(self):
+        rack = self._drum_rack
+        pad = rack.drum_pads[self._selected_note] if rack is not None else None
+        return pad.chains[0] if liveobj_valid(pad) and pad.chains else None
+
+    def _throw_send(self, col):
+        """The selected sound's send to return chain `col` (1-4), if the rack has that return chain."""
+        index = col - CONTROL_COLUMNS[0]
+        chain = self._selected_chain()
+        sends = list(chain.mixer_device.sends) if liveobj_valid(chain) else []
+        return sends[index] if index < len(sends) else None
+
+    def _throw_level(self, send, velocity):
+        # Soft hit = half the send range, hard hit = full.
+        return send.min + (send.max - send.min) * (0.5 + 0.5 * (clamp(velocity, 1, 127) - 1) / 126.0)
+
+    def _explain_throw_setup(self, col):
+        self._show_message('Paunchpad: add return chain %d to the Drum Rack (and route its Audio To to a Set '
+                           'return) to throw sounds there' % (col - CONTROL_COLUMNS[0] + 1))
+
+    def _start_throw(self, row, col, velocity):
+        send = self._throw_send(col)
+        if not liveobj_valid(send):
+            self._explain_throw_setup(col)
+            return
+        self._throws[(row, col)] = (send, send.value)
+        send.value = self._throw_level(send, velocity)
+
+    def _end_throw(self, row, col):
+        throw = self._throws.pop((row, col), None)
+        if throw is not None:
+            send, value = throw
+            if liveobj_valid(send):
+                send.value = value
+
+    def _end_all_throws(self):
+        for pad in list(self._throws):
+            self._end_throw(*pad)
+
+    def _toggle_latched_throw(self, col, velocity):
+        # Shift + throw pad: the send stays on until Shift + pad again.
+        send = self._throw_send(col)
+        if not liveobj_valid(send):
+            self._explain_throw_setup(col)
+            return
+        if send in self._latched_sends:
+            send.value = self._latched_sends.pop(send)
+        else:
+            self._latched_sends[send] = send.value
+            send.value = self._throw_level(send, velocity)
+
+    def _throw_color(self, row, col):
+        if (row, col) in self._throws:
+            return THROW_HELD_COLOR
+        rack = self._drum_rack
+        index = col - CONTROL_COLUMNS[0]
+        return_chains = list(rack.return_chains) if rack is not None else []
+        send = self._throw_send(col)
+        if index >= len(return_chains) or send is None:
+            return BLACK
+        color = color_for_live_color(return_chains[index].color)
+        return pulse(color) if send in self._latched_sends else color
 
     def _toggle_mute(self, note):
         # Mutes the Drum Rack pad itself: silent at once, shown in Live, steps kept.
@@ -1133,6 +1215,8 @@ class DrumSequencerComponent(Component):
             return self._control_color(row, col)
         if role == 'repeat':
             return REPEAT_HELD_COLOR if col in self._held_repeat_pads else REPEAT_COLOR
+        if role == 'throw':
+            return self._throw_color(row, col)
         return BLACK
 
     def _control_color(self, row, col):

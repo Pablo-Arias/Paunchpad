@@ -36,7 +36,7 @@ check('pattern = slot 1 clip', seq._clip is T0.clip_slots[0].clip)
 check('Steps view button lit', led.get('cc', 79).get(0) == 3, led.get('cc', 79))
 check('selected pad (36) white', led.get('note', 11).get(0) == 3, led.get('note', 11))
 check('empty drum pad unlit (note 44 = row5 col0)', led.get('note', 31).get(0) == 0, led.get('note', 31))
-check('control area row 3 unlit, row 4 = orange repeat pads', [led.get('note', pad(r, c)).get(0) for r in (6, 7) for c in range(4, 8)] == [0] * 4 + [9] * 4,
+check('row 3 = throw pads (2 return chains: their colours, rest off), row 4 = orange repeat pads', [led.get('note', pad(r, c)).get(0) for r in (6, 7) for c in range(4, 8)] == [21, 96, 0, 0] + [9] * 4,
       [led.get('note', pad(r, c)).get(0) for r in (6, 7) for c in range(4, 8)])
 
 tap(cs, 'note', step_pad(0))
@@ -212,7 +212,7 @@ M.Clip.defer_notes = False
 clip.flush_notes()
 tap(cs, 'cc', 79)
 check('leaving the slider views stops the flash timer', not flash.running)
-check('Steps view: slider gone, repeat pads back', [led.get('note', pad(r, c)).get(0) for r in (6, 7) for c in range(4, 8)] == [0] * 4 + [9] * 4)
+check('Steps view: slider gone, throw + repeat pads back', [led.get('note', pad(r, c)).get(0) for r in (6, 7) for c in range(4, 8)] == [21, 96, 0, 0] + [9] * 4)
 tap(cs, 'note', pad(7, 2))
 
 # Pattern settings (CC 69)
@@ -546,6 +546,42 @@ check('back in the drum sequencer: still Track 4, and Live selects it', seq._tra
 song.view.selected_track = T0
 check('...and selecting Track 1 there locks back', seq._track is T0)
 tap(cs, 'note', pad(7, 2))
+
+# Throw pads (row 3 of the lower-right): send the selected sound to a Drum Rack return chain
+tap(cs, 'note', pad(7, 2))                                        # select 38
+send1 = rack.drum_pads[38].chains[0].mixer_device.sends[0]
+send2 = rack.drum_pads[38].chains[0].mixer_device.sends[1]
+send1.value = 0.1
+press(cs, 'note', pad(6, 4), 127)
+check('hold throw 1 (hard): the selected sound\'s send 1 goes full', send1.value == 1.0, send1.value)
+check('held throw pad lights white', led.get('note', pad(6, 4)).get(0) == 3)
+check('other sounds untouched', rack.drum_pads[36].chains[0].mixer_device.sends[0].value == 0.0)
+release(cs, 'note', pad(6, 4))
+check('release: send 1 back to where it was', send1.value == 0.1, send1.value)
+press(cs, 'note', pad(6, 5), 1)
+check('soft hit on throw 2: half the send', abs(send2.value - 0.5) < 1e-9, send2.value)
+tap(cs, 'note', pad(7, 0))                                        # change sound while holding
+release(cs, 'note', pad(6, 5))
+check('changing sound mid-throw still restores the right send', send2.value == 0.0, send2.value)
+tap(cs, 'note', pad(7, 2))
+press(cs, 'cc', 90); tap(cs, 'note', pad(6, 5), ); release(cs, 'cc', 90)
+check('Shift + throw 2: latched on (full)', send2.value == 1.0, send2.value)
+st = led.get('note', pad(6, 5))
+check('latched throw pad pulses in the return colour', st.get(0) == 0 and st.get(2) == 96, st)
+tap(cs, 'note', pad(6, 5))
+check('a plain throw on a latched send restores the latched level after', send2.value == 1.0)
+tap(cs, 'note', pad(7, 0))
+check('another sound: its throw pad is not latched', led.get('note', pad(6, 5)).get(0) == 96)
+tap(cs, 'note', pad(7, 2))
+press(cs, 'cc', 90); tap(cs, 'note', pad(6, 5)); release(cs, 'cc', 90)
+check('Shift + throw 2 again: unlatched, back to before', send2.value == 0.0 and led.get('note', pad(6, 5)).get(0) == 96, send2.value)
+c.messages.clear()
+tap(cs, 'note', pad(6, 6))
+check('throw 3 without a 3rd return chain: unlit, and Live explains the setup',
+      led.get('note', pad(6, 6)).get(0) == 0 and 'return chain 3' in c.messages[-1], c.messages[-1:])
+press(cs, 'note', pad(6, 4)); tap(cs, 'cc', 93)
+check('leaving the sequencer mid-throw restores the send', send1.value == 0.1, send1.value)
+release(cs, 'note', pad(6, 4)); tap(cs, 'cc', 97); tap(cs, 'note', pad(7, 2))
 
 # Leaving
 tap(cs, 'cc', 93)

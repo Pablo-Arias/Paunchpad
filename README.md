@@ -57,6 +57,7 @@ This list is updated as the project moves forward.
 | Selecting a sound moves Live's blue hand to its device; selecting a pad in Live syncs back | 🧪 |
 | Selecting a sound on the Launchpad shows its device in Live (selects Track 1, opens the Drum Rack chain and the device view) | 🧪 |
 | Note repeat pads (bottom row of the lower-right, orange): hold to play the selected sound repeated at 1/8, 1/8T, 1/16, 1/32 (Live's Note Repeat) | 🧪 |
+| Throw pads (row above the orange pads): hold to send the selected sound to Drum Rack return chain 1–4 (routed to the Set's returns), release restores the send; Shift + pad latches it on/off | 🧪 |
 | Repeat velocity follows pad pressure in real time (Live's Note Repeat aftertouch ramp; Launchpad aftertouch must be Polyphonic) | 🧪 |
 | Mute sounds: tap Print to Clip = mute/unmute the selected sound; hold Print to Clip + tap drum pads = mute/unmute those (Drum Rack pad mute). Muted pads are dim red, flash bright red when pressed or played (never green), pulse red when selected, and the muted sound's steps are red | 🧪 |
 | Play area plays sound on Track 1 in record mode (Track 1 is armed automatically while in the sequencer) | ✅ |
@@ -182,7 +183,7 @@ Press **Sequencer** to enter and **Session** to leave. The sequencer edits the c
 ├──── drum pads (bottom-left) ──┬── sound controls (bottom-right) ──┤ (Mutation)
 │ C1+12 C1+13 C1+14 C1+15       │ P1 −  P1 +  P2 −  P2 +            │ (Micro Steps)
 │ C1+8  …                       │ P3 −  P3 +  P4 −  P4 +            │ (Print to Clip)
-│ C1+4  …                       │  (unused)                         │
+│ C1+4  …                       │ ret1  ret2  ret3  ret4  (throw)   │
 │ C1    C1+1  C1+2  C1+3        │ 1/8   1/8T  1/16  1/32  (repeat)  │
 └───────────────────────────────┴───────────────────────────────────┘
 ```
@@ -203,6 +204,7 @@ Press **Sequencer** to enter and **Session** to leave. The sequencer edits the c
 | ← → | Shift the drum pads by 4 notes (one row) |
 | Shift + ← → | Previous / next page (loops longer than 32 steps) |
 | Blue pad (−) / red pad (+), bottom-right | Lower / raise one of the selected sound's first 4 blue-hand parameters (P1–P4 in the diagram). Tap = small nudge, hold = keeps moving. The harder you hit, the faster: soft ≈ 25 s for the full range, hard ≈ 1.7 s. A tap moves 0.1% (soft) to about 2% (hard). Holding sweeps smoothly (about 66 updates a second). On/off and switch-type parameters step one value at a time. The pad turns white while held |
+| Throw pads (row 3 of the lower-right) | **Hold** to send the **selected sound** to Drum Rack return chain 1, 2, 3 or 4 (and so to the Set return it's routed to): soft hit = half the send, hard hit = full. **Release** puts the send back where it was. **Shift + pad** latches the send on (the pad pulses); Shift + pad again turns it off. Lit in each return chain's colour, white while held; unlit when the rack has no such return chain. See [Throw pads](#throw-pads) for the setup |
 | Orange pads (bottom row, lower-right) | Note repeat: hold to play the **selected sound** repeated at 1/8, 1/8T, 1/16 or 1/32, in time with Live's tempo (Live's Note Repeat, as on Push). Holding two: the last pressed rate wins. White while held. **Press harder or softer while holding** to change the velocity of the repeated notes (after the first 150 ms, the pressure takes over from how hard you hit). Not in Velocity/Probability/Mutation, where that row is the slider |
 | **Play** | Launch the selected pattern (starts Live). Press again to stop |
 | **Record** | Toggle record mode (red). In record mode pads sound, and pads played while the pattern runs go on the nearest step with their velocity. Record off = select mode: pads are silent |
@@ -232,6 +234,26 @@ lower-right 4×4:   rows 1–2  sound controls (blue −, red +), as in Steps vi
                    row 4     slider 5  6  7  8    (both rows full = 100% / velocity 127 / max mutation)
 ```
 The slider shows and sets the value of the **selected sound's note on the selected step**. Other sounds on the same step keep their own values. If the selected sound isn't on the selected step, the slider is dark and does nothing. Slider colours: velocity in the track colour (as on the LPP MK3), probability purple, mutation aqua.
+
+#### Throw pads
+
+The 4 pads above the orange repeat pads send the **selected sound** into a return, like a dub "throw". A Drum Rack's sounds can't send to the Set's returns directly, but a Drum Rack has its own **return chains**, and those can be routed to the Set's returns. Set it up once per kit:
+
+1. In the Drum Rack, show the chain list and its **return chains** section (at the bottom).
+2. Create up to 4 return chains, for example by dropping an Utility into that section.
+3. In each return chain's mixer, set **Audio To** to **Return A**, **B**, **C** and **D** (or wherever you want).
+
+Then, with a sound selected:
+
+| Pad | Action |
+|---|---|
+| Hold throw pad 1–4 | The selected sound's send to that return chain goes up (soft hit = half, hard hit = full); releasing puts it back exactly where it was |
+| Shift + throw pad | Latch the send on: it stays up, and the pad pulses. Shift + pad again puts it back |
+
+- Latches are per sound: selecting another sound shows that sound's latches.
+- Leaving the sequencer ends held throws (restoring the sends); latched ones stay on.
+- A throw pad is unlit when the Drum Rack doesn't have that return chain. Pressing it shows the setup hint in Live's status bar.
+- The row is the slider in the Velocity/Probability/Mutation views, so throws work in Steps, Patterns and Pattern Settings.
 
 **Sound controls:**
 - The control pads act on the **selected sound's device**: the first device in that pad's chain, for example its Simpler. They use that device's first 4 blue-hand parameters. For Simpler those are Filter Freq, Filter Res, S Start and S Length; for Sampler, Filter Freq, Filter Res, Fe < Env and Fe Decay. If a device's standard parameter names aren't found, its first 4 parameters are used.
@@ -423,6 +445,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 - **Note refresh:** after every edit the script re-reads the pattern's notes itself instead of waiting for Live's notes notification, so the slider and steps update immediately.
 - **LED updates:** a pad is only sent a colour when its colour changes. Resending a flashing or pulsing colour restarts the animation, so a selected step used to stop flashing whenever the playhead moved. The animated colours are cached objects, so the same colour is recognised as unchanged.
 - **Repeat velocity from pressure:** while repeating, the script sets Live's Note Repeat `aftertouch_ramp_start` / `aftertouch_ramp_length` (150 / 150 ms; Ableton's Move script uses 300 / 250). Live then takes the repeated notes' velocity from the pad's polyphonic aftertouch. Scripts can't read aftertouch themselves, so this relies on Live translating the pad's aftertouch along with its note, as it does for Push's drum pads. The constants are `AFTERTOUCH_RAMP_START` / `AFTERTOUCH_RAMP_LENGTH` in `Sequencer.py`.
+- **Throw pads:** they set the selected pad's chain send (`chain.mixer_device.sends[i]`, which feeds the Drum Rack's return chain `i`). The value before the throw (or latch) is remembered with the send parameter itself, so it's restored correctly even if you select another sound in between.
 - **Note repeat pads:** each is a *playable and listenable* pad translated to the selected sound's note, on its own channel (10–13). Four pads on one note/channel would leave only one reachable in Live's MIDI map. While one is held, the script turns on Live's Note Repeat (`c_instance.note_repeat`, as Push does) at that pad's rate (0.5, 1/3, 0.25, 0.125 beats), and turns it off on release. Changing the selected sound retargets them.
 - **Pad feedback:** each time the playhead moves to a new step, the script works out which sounds are playing (notes that started on that step or earlier and are still within their gate length) and lights their pads green.
 - **Leaving the sequencer** returns every pad to its programmer-mode note.
@@ -458,7 +481,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 ```
 cd tests
 /opt/local/bin/python3.11 test_session.py     # session mode: 78 checks
-/opt/local/bin/python3.11 test_sequencer.py   # drum sequencer: 215 checks
+/opt/local/bin/python3.11 test_sequencer.py   # drum sequencer: 228 checks
 /opt/local/bin/python3.11 test_melodic.py     # melodic sequencer: 114 checks
 ```
 
@@ -522,3 +545,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `c704b89` | Repeat velocity follows pad pressure (Live's Note Repeat aftertouch ramp) |
 | `f021785` | Fix notes stretching / not removable: a pad's release now ends the cell it pressed, and the view never changes page under a held pad |
 | `80a5540` | Melodic: Up/Down = octave (Shift = note), hold a note + Up/Down moves it, tap a loop pad pins the page (tap again to follow) |
+| next | Throw pads: hold to send the selected sound to Drum Rack return chain 1–4 (Shift = latch) |

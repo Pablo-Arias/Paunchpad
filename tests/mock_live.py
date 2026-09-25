@@ -243,9 +243,14 @@ class Simpler(LiveObj):
 
 
 class Chain(LiveObj):
+    NUM_RETURN_CHAINS = 2   # sends each drum chain has (one per rack return chain)
+
     def __init__(self, pad):
         super(Chain, self).__init__(canonical_parent=pad, name=pad.name, color=0xFF0000, mute=False, solo=False)
         self.devices = (Simpler(self, 'Simpler %d' % pad.note),)
+        self.mixer_device = LiveObj(canonical_parent=self)
+        self.mixer_device.sends = tuple(Parameter('Send %d' % (i + 1), 0.0, parent=self.mixer_device)
+                                        for i in range(Chain.NUM_RETURN_CHAINS))
 
 
 class DrumPad(LiveObj):
@@ -268,6 +273,8 @@ class DrumRack(Device):
                             is_showing_chain_devices=False,
                             selected_chain=self.drum_pads[36].chains[0] if self.drum_pads[36].chains else None)
         self.chains = tuple(c for p in self.drum_pads for c in p.chains)
+        self.return_chains = tuple(LiveObj(name='Return %d' % (i + 1), color=(0x00FF00, 0xFFA500)[i], canonical_parent=self)
+                                   for i in range(Chain.NUM_RETURN_CHAINS))
         self.visible_drum_pads = self.drum_pads[36:52]
 
 
