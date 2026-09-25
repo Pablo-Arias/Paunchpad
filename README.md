@@ -517,4 +517,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `c038228` | Melodic Pattern Settings: root note (piano) and scale (16 Novation scales) on the Launchpad, shown in Live's status bar; note range shown on Up/Down |
 | `594ea03` | Track lock: each sequencer keeps its own track; set by selecting a MIDI track while it's shown |
 | `c704b89` | Repeat velocity follows pad pressure (Live's Note Repeat aftertouch ramp) |
-| next | Fix notes stretching / not removable: a pad's release now ends the cell it pressed, and the view never changes page under a held pad |
+| `f021785` | Fix notes stretching / not removable: a pad's release now ends the cell it pressed, and the view never changes page under a held pad |
