@@ -1,223 +1,307 @@
 from __future__ import absolute_import, print_function, unicode_literals
 import logging
+from contextlib import contextmanager
+from functools import partial
+from ableton.v2.base import const, inject, task
 from ableton.v2.control_surface import ControlSurface, Layer
-from ableton.v2.control_surface.components import SessionComponent, SessionRingComponent, MixerComponent, ClipSlotComponent, SceneComponent
-from ableton.v2.control_surface.mode import ModesComponent, AddLayerMode, LatchingBehaviour
-from ableton.v2.base import task
+from ableton.v2.control_surface.components import (
+    BackgroundComponent, SessionOverviewComponent, SessionRecordingComponent, SessionRingComponent,
+    UndoRedoComponent)
+from ableton.v2.control_surface.components.mixer import SimpleTrackAssigner
+from ableton.v2.control_surface.mode import AddLayerMode, ModesComponent, MomentaryBehaviour, ReenterBehaviour
+from novation.colors import CLIP_COLOR_TABLE, RGB_COLOR_TABLE
+from novation.fixed_length import FixedLengthComponent, FixedLengthSetting
+from novation.fixed_length_recording import FixedLengthRecording
+from novation.quantization import QuantizationComponent
+from novation.session_navigation import SessionNavigationComponent
+from novation.simple_device import SimpleDeviceParameterComponent
+from novation.simple_device_navigation import SimpleDeviceNavigationComponent
+from Launchpad_Pro_MK3.channel_strip import ChannelStripComponent
+from Launchpad_Pro_MK3.session import SessionComponent
+from Launchpad_Pro_MK3.transport import TransportComponent
 
-from .Elements import Elements
-from .Skin import make_skin
+from .Elements import Elements, SESSION_HEIGHT, SESSION_WIDTH
+from .Mixer import MixerComponent
+from .Skin import skin
 
 logger = logging.getLogger(__name__)
 
-SYSEX_STANDALONE_MODE = (240, 0, 32, 41, 2, 14, 14, 0, 247)
-SYSEX_PROGRAMMER_MODE = (240, 0, 32, 41, 2, 14, 14, 1, 247)
+SYSEX_HEADER = (240, 0, 32, 41, 2, 14)
+SYSEX_PROGRAMMER_MODE = SYSEX_HEADER + (14, 1, 247)
+SYSEX_LIVE_MODE = SYSEX_HEADER + (14, 0, 247)
+PROGRAMMER_MODE_DELAY = 0.3
 
-LIVE_COLOR_TO_NOVATION = {
-    0: 5, 1: 9, 2: 13, 3: 17, 4: 21, 5: 25, 6: 29, 7: 33, 8: 37, 9: 41,
-    10: 45, 11: 49, 12: 53, 13: 57, 14: 61, 15: 65, 16: 69, 17: 73, 18: 77, 19: 81,
-    20: 85, 21: 89, 22: 93, 23: 97, 24: 101, 25: 105, 26: 109, 27: 113, 28: 117, 29: 121,
-    # Map the rest to generic bright colors to avoid dim/invisible states
-    30: 5, 31: 9, 32: 13, 33: 17, 34: 21, 35: 25, 36: 29, 37: 33, 38: 37, 39: 41,
-    40: 45, 41: 49, 42: 53, 43: 57, 44: 61, 45: 65, 46: 69, 47: 73, 48: 77, 49: 81,
-    50: 85, 51: 89, 52: 93, 53: 97, 54: 101, 55: 105, 56: 109, 57: 113, 58: 117, 59: 121,
-    60: 5, 61: 9, 62: 13, 63: 17, 64: 21, 65: 25, 66: 29, 67: 33, 68: 37, 69: 41
-}
-
-from ableton.v2.control_surface.elements import Color
-
-class CustomClipSlotComponent(ClipSlotComponent):
-    def _color_value(self, slot_or_clip):
-        try:
-            if self.has_clip() and hasattr(slot_or_clip.clip, 'color_index'):
-                return Color(LIVE_COLOR_TO_NOVATION.get(slot_or_clip.clip.color_index, 122))
-            elif hasattr(slot_or_clip, 'color_index'):
-                return Color(LIVE_COLOR_TO_NOVATION.get(slot_or_clip.color_index, 0))
-        except Exception:
-            pass
-        try:
-            return super(CustomClipSlotComponent, self)._color_value(slot_or_clip)
-        except AttributeError:
-            return 'Session.ClipEmpty'
-
-    @property
-    def color(self):
-        try:
-            if self.has_clip() and hasattr(self._clip_slot.clip, 'color_index'):
-                return Color(LIVE_COLOR_TO_NOVATION.get(self._clip_slot.clip.color_index, 122))
-            elif hasattr(self._clip_slot, 'color_index'):
-                return Color(LIVE_COLOR_TO_NOVATION.get(self._clip_slot.color_index, 0))
-        except Exception:
-            pass
-        try:
-            return super(CustomClipSlotComponent, self).color
-        except AttributeError:
-            return 'Session.ClipEmpty'
-
-class CustomSceneComponent(SceneComponent):
-    clip_slot_component_type = CustomClipSlotComponent
-    
-    def _create_clip_slot(self):
-        return self.clip_slot_component_type()
-
-class CustomSessionComponent(SessionComponent):
-    scene_component_type = CustomSceneComponent
 
 class Paunchpad(ControlSurface):
-    def __init__(self, c_instance, *a, **k):
-        super(Paunchpad, self).__init__(c_instance, *a, **k)
-        logger.info("Paunchpad V2 Native: Booting up...")
+    """
+    Launchpad Pro MK3 in programmer mode, recreating the stock Session mode:
+    clip launching, overview, mixer modes on the bottom row, software faders
+    on the grid, and the Shift functions of the stock script.
+    """
 
-        
-        # 2. Setup Skin and Elements
+    def __init__(self, *a, **k):
+        super(Paunchpad, self).__init__(*a, **k)
+        self._element_injector = inject(element_container=const(None)).everywhere()
         with self.component_guard():
-            self._skin = make_skin()
-            self._elements = Elements(self._skin)
-            
-            # 3. Create Session Component
-            self._create_session()
-            
-            self._create_mixer()
-            
-            # 4. Create Modes (Foundation for Sequencer later)
-            self._create_modes()
+            self._elements = Elements(skin)
+        self._element_injector = inject(element_container=const(self._elements)).everywhere()
+        with self.component_guard():
+            self._create_components()
+        logger.info('Paunchpad: loaded')
 
-    def _create_session(self):
-        self._session_ring = SessionRingComponent(num_tracks=8, num_scenes=8, name='Session_Ring')
-        self._session = CustomSessionComponent(session_ring=self._session_ring, name='Session')
-        
-        from ableton.v2.control_surface.components import SessionNavigationComponent
-        self._session_navigation = SessionNavigationComponent(session_ring=self._session_ring, name='Session_Navigation')
-        
-    def _create_mixer(self):
-        self._mixer = MixerComponent(tracks_provider=self._session_ring, name='Mixer')
-        
-    def _create_modes(self):
-        self._modes = ModesComponent(name='Modes')
-        self._modes.default_behaviour = LatchingBehaviour()
-        
-        track_selects = self._elements.track_select_buttons
-        
-        # Layers
-        session_layer = Layer(
-            clip_launch_buttons=self._elements.matrix,
-            scene_launch_buttons=self._elements.scene_launch_buttons
-        )
-        
-        session_layer_no_matrix = Layer(
-            scene_launch_buttons=self._elements.scene_launch_buttons
-        )
+    @contextmanager
+    def _component_guard(self):
+        with super(Paunchpad, self)._component_guard():
+            with self._element_injector:
+                yield
 
-        navigation_layer = Layer(
-            up_button=self._elements.up_button,
-            down_button=self._elements.down_button,
-            left_button=self._elements.left_button,
-            right_button=self._elements.right_button
-        )
-        
-        mixer_base_layer = Layer(
-            track_select_buttons=track_selects
-        )
-        
-        mixer_volume_layer = Layer(volume_controls=self._elements.volume_sliders)
-        mixer_pan_layer = Layer(pan_controls=self._elements.pan_sliders)
-        mixer_sends_layer = Layer(send_controls=self._elements.send_sliders)
-
-        base_session = [
-            AddLayerMode(self._session, session_layer),
-            AddLayerMode(self._session_navigation, navigation_layer),
-            AddLayerMode(self._mixer, mixer_base_layer)
-        ]
-        
-        base_session_no_matrix = [
-            AddLayerMode(self._session, session_layer_no_matrix),
-            AddLayerMode(self._session_navigation, navigation_layer),
-            AddLayerMode(self._mixer, mixer_base_layer)
-        ]
-        
-        # Add Modes
-        self._modes.add_mode('session', base_session)
-        
-        self._modes.add_mode('mute', base_session + [
-            AddLayerMode(self._mixer, Layer(mute_buttons=track_selects))
-        ])
-        
-        self._modes.add_mode('solo', base_session + [
-            AddLayerMode(self._mixer, Layer(solo_buttons=track_selects))
-        ])
-        
-        self._modes.add_mode('arm', base_session + [
-            AddLayerMode(self._mixer, Layer(arm_buttons=track_selects))
-        ])
-        
-        self._modes.add_mode('stop', base_session + [
-            AddLayerMode(self._session, Layer(stop_track_clip_buttons=track_selects))
-        ])
-        
-        self._modes.add_mode('volume', base_session_no_matrix + [
-            AddLayerMode(self._mixer, mixer_volume_layer)
-        ])
-        
-        self._modes.add_mode('pan', base_session_no_matrix + [
-            AddLayerMode(self._mixer, mixer_pan_layer)
-        ])
-        
-        self._modes.add_mode('sends', base_session_no_matrix + [
-            AddLayerMode(self._mixer, mixer_sends_layer)
-        ])
-        
-        # Set default mode
-        self._modes.selected_mode = 'session'
-        
-        # Bind Mode Buttons Manually to control specific colors
-        self._mode_buttons_map = {
-            'arm': (self._elements.record_arm_button, 5), # Red
-            'session': (self._elements.track_select_button, 122), # White
-            'mute': (self._elements.mute_button, 13), # Yellow
-            'solo': (self._elements.solo_button, 45), # Blue
-            'volume': (self._elements.volume_button, 21), # Green
-            'pan': (self._elements.pan_button, 9), # Orange
-            'sends': (self._elements.sends_button, 57), # Purple
-            'stop': (self._elements.stop_clip_button, 5) # Red
-        }
-        
-        for mode_name, (btn, color) in self._mode_buttons_map.items():
-            btn.add_value_listener(lambda v, m=mode_name: self._on_mode_button_pressed(v, m))
-            
-        self._modes.add_selected_mode_listener(self._update_mode_button_colors)
-        
-    def _on_mode_button_pressed(self, value, mode_name):
-        if value > 0:
-            if self._modes.selected_mode == mode_name and mode_name != 'session':
-                self._modes.selected_mode = 'session'
-            else:
-                self._modes.selected_mode = mode_name
-
-    def _update_mode_button_colors(self, *a, **k):
-        selected = self._modes.selected_mode
-        for mode_name, (btn, color) in self._mode_buttons_map.items():
-            if mode_name == selected:
-                btn.send_value(color)
-            else:
-                btn.send_value(0)
+    # --- Programmer mode -------------------------------------------------
 
     def port_settings_changed(self):
         super(Paunchpad, self).port_settings_changed()
-        logger.info("Paunchpad V2 Native: Port settings changed, scheduling SysEx!")
         self._tasks.add(task.sequence(
-            task.wait(0.5),
-            task.run(self._send_programmer_sysex)
-        ))
-        
-    def _send_programmer_sysex(self):
-        logger.info("Paunchpad V2 Native: Sending SysEx now!")
-        self._send_midi(SYSEX_STANDALONE_MODE)
-        self._send_midi(SYSEX_PROGRAMMER_MODE)
+            task.wait(PROGRAMMER_MODE_DELAY), task.run(self._enter_programmer_mode)))
 
-    def receive_midi_chunk(self, midi_chunk):
-        logger.info("Paunchpad MIDI Chunk: " + str(midi_chunk))
-        super(Paunchpad, self).receive_midi_chunk(midi_chunk)
+    def _enter_programmer_mode(self):
+        self._send_midi(SYSEX_PROGRAMMER_MODE)
+        # Switching layout clears the LEDs, so redraw everything afterwards.
+        self.refresh_state()
 
     def disconnect(self):
-        self._send_midi(SYSEX_STANDALONE_MODE)
+        self._send_midi(SYSEX_LIVE_MODE)
         super(Paunchpad, self).disconnect()
+
+    # --- Components ------------------------------------------------------
+
+    def _create_components(self):
+        self._create_background()
+        self._create_quantization()
+        self._create_fixed_length()
+        with inject(
+                fixed_length_recording=const(self._fixed_length_recording),
+                quantization_component=const(self._quantization)).everywhere():
+            self._create_session()
+        self._create_session_navigation()
+        self._create_session_overview()
+        self._create_session_recording()
+        self._create_mixer()
+        self._create_transport()
+        self._create_undo_redo()
+        self._create_device_components()
+        self._create_session_modes()
+        self._create_mixer_modes()
+
+    def _create_background(self):
+        # Swallows buttons that have no function (and Shift combos with none),
+        # so they stay dark and don't fall through to the unshifted function.
+        self._background = BackgroundComponent(
+            name='Background',
+            is_enabled=False,
+            add_nop_listeners=True,
+            layer=Layer(
+                clear_button='clear_button',
+                duplicate_button='duplicate_button',
+                quantize_button='quantize_button',
+                scene_launch_buttons='scene_launch_buttons',
+                note_mode_button='note_mode_button',
+                chord_mode_button='chord_mode_button',
+                custom_mode_button='custom_mode_button',
+                sequencer_mode_button='sequencer_mode_button',
+                projects_button='projects_button',
+                priority=-1) + Layer(
+                track_select_buttons_with_shift='track_select_buttons_with_shift',
+                up_button_with_shift='up_button_with_shift',
+                down_button_with_shift='down_button_with_shift',
+                left_button_with_shift='left_button_with_shift',
+                right_button_with_shift='right_button_with_shift',
+                clear_button_with_shift='clear_button_with_shift',
+                fixed_length_button_with_shift='fixed_length_button_with_shift',
+                volume_button_with_shift='volume_button_with_shift',
+                pan_button_with_shift='pan_button_with_shift',
+                device_button_with_shift='device_button_with_shift',
+                stop_clip_button_with_shift='stop_clip_button_with_shift'))
+        self._background.set_enabled(True)
+
+    def _create_quantization(self):
+        self._quantization = QuantizationComponent(
+            name='Quantization',
+            is_enabled=False,
+            layer=Layer(quantization_toggle_button='quantize_button_with_shift'))
+        self._quantization.set_enabled(True)
+
+    def _create_fixed_length(self):
+        self._fixed_length_setting = FixedLengthSetting()
+        self._fixed_length_recording = FixedLengthRecording(
+            song=self.song, fixed_length_setting=self._fixed_length_setting)
+        self._fixed_length = FixedLengthComponent(
+            fixed_length_setting=self._fixed_length_setting,
+            name='Fixed_Length',
+            is_enabled=False,
+            layer=Layer(fixed_length_button='fixed_length_button'))
+        self._fixed_length.settings_component.layer = Layer(length_option_buttons='track_select_buttons')
+        self._fixed_length.set_enabled(True)
+
+    def _create_session(self):
+        self._session_ring = SessionRingComponent(
+            name='Session_Ring', num_tracks=SESSION_WIDTH, num_scenes=SESSION_HEIGHT)
+        # Shift / Clear / Duplicate / Quantize held + pad: select / delete /
+        # duplicate / quantize the clip. Shift+Duplicate held + pad: double loop.
+        self._session = SessionComponent(
+            name='Session',
+            session_ring=self._session_ring,
+            is_enabled=False,
+            layer=Layer(
+                clip_launch_buttons='clip_launch_matrix',
+                scene_launch_buttons='scene_launch_buttons',
+                managed_select_button='shift_button',
+                managed_delete_button='clear_button',
+                managed_duplicate_button='duplicate_button',
+                managed_quantize_button='quantize_button',
+                managed_double_button='duplicate_button_with_shift'))
+        self._session.set_rgb_mode(CLIP_COLOR_TABLE, RGB_COLOR_TABLE)
+        self._session.set_enabled(True)
+
+    def _create_session_navigation(self):
+        self._session_navigation = SessionNavigationComponent(
+            name='Session_Navigation',
+            session_ring=self._session_ring,
+            is_enabled=False,
+            layer=Layer(
+                up_button='up_button',
+                down_button='down_button',
+                left_button='left_button',
+                right_button='right_button'))
+        self._session_navigation.set_enabled(True)
+
+    def _create_session_overview(self):
+        self._session_overview = SessionOverviewComponent(
+            name='Session_Overview',
+            is_enabled=False,
+            session_ring=self._session_ring,
+            enable_skinning=True,
+            layer=Layer(button_matrix='clip_launch_matrix'))
+
+    def _create_session_recording(self):
+        self._session_recording = SessionRecordingComponent(
+            name='Session_Recording',
+            is_enabled=False,
+            layer=Layer(record_button='record_button'))
+        self._session_recording.set_enabled(True)
+
+    def _create_mixer(self):
+        self._mixer = MixerComponent(
+            name='Mixer',
+            auto_name=True,
+            tracks_provider=self._session_ring,
+            track_assigner=SimpleTrackAssigner(),
+            invert_mute_feedback=True,
+            channel_strip_component_type=ChannelStripComponent)
+
+    def _create_transport(self):
+        self._transport = TransportComponent(
+            name='Transport',
+            is_enabled=False,
+            layer=Layer(
+                play_button='play_button',
+                continue_playing_button='play_button_with_shift',
+                metronome_button='solo_button_with_shift',
+                capture_midi_button='record_button_with_shift',
+                tap_tempo_button='sends_button_with_shift'))
+        self._transport.tap_tempo_button.color = 'Transport.TapTempo'
+        self._transport.set_enabled(True)
+
+    def _create_undo_redo(self):
+        self._undo_redo = UndoRedoComponent(
+            name='Undo_Redo',
+            is_enabled=False,
+            layer=Layer(undo_button='record_arm_button_with_shift', redo_button='mute_button_with_shift'))
+        self._undo_redo.undo_button.color = 'Action.Undo'
+        self._undo_redo.undo_button.pressed_color = 'Action.UndoPressed'
+        self._undo_redo.redo_button.color = 'Action.Redo'
+        self._undo_redo.redo_button.pressed_color = 'Action.RedoPressed'
+        self._undo_redo.set_enabled(True)
+
+    def _create_device_components(self):
+        self._device_parameters = SimpleDeviceParameterComponent(
+            name='Device_Parameters',
+            device_bank_registry=self._device_bank_registry,
+            toggle_lock=self.toggle_lock,
+            use_parameter_banks=True)
+        self._device_navigation = SimpleDeviceNavigationComponent(name='Device_Navigation')
+
+    def _create_session_modes(self):
+        # Hold Session to show the session overview (pads jump the ring, arrows page by 8).
+        self._session_modes = ModesComponent(
+            name='Session_Modes',
+            is_enabled=False,
+            enable_skinning=True,
+            layer=Layer(overview_button='session_mode_button'))
+        self._session_modes.add_mode('launch', None)
+        self._session_modes.add_mode(
+            'overview',
+            (self._session_overview,
+             AddLayerMode(self._session_navigation, Layer(
+                 page_up_button='up_button',
+                 page_down_button='down_button',
+                 page_left_button='left_button',
+                 page_right_button='right_button'))),
+            behaviour=MomentaryBehaviour())
+        self._session_modes.selected_mode = 'launch'
+        self._session_modes.set_enabled(True)
+
+    def _create_mixer_modes(self):
+        # Bottom row selects what the track buttons (arm/mute/solo/stop) or the
+        # grid (volume/pan/sends/device faders) do. Pressing the lit mode
+        # button again returns to track selection.
+        self._mixer_modes = ModesComponent(
+            name='Mixer_Modes',
+            is_enabled=False,
+            enable_skinning=True,
+            layer=Layer(
+                arm_button='record_arm_button',
+                mute_button='mute_button',
+                solo_button='solo_button',
+                volume_button='volume_button',
+                pan_button='pan_button',
+                sends_button='sends_button',
+                device_button='device_button',
+                stop_button='stop_clip_button'))
+        back_to_track_select = ReenterBehaviour(
+            on_reenter=partial(setattr, self._mixer_modes, 'selected_mode', 'track_select'))
+        track_select = AddLayerMode(self._mixer, Layer(track_select_buttons='track_select_buttons'))
+
+        self._mixer_modes.add_mode('track_select', track_select)
+        for name, component in (('arm', self._mixer),
+                                ('mute', self._mixer),
+                                ('solo', self._mixer),
+                                ('stop', self._session)):
+            control = 'stop_track_clip_buttons' if name == 'stop' else '{}_buttons'.format(name)
+            self._mixer_modes.add_mode(
+                name,
+                AddLayerMode(component, Layer(**{control: 'track_select_buttons'})),
+                behaviour=back_to_track_select)
+
+        self._mixer_modes.add_mode(
+            'volume',
+            (track_select, AddLayerMode(self._mixer, Layer(volume_controls='volume_faders'))),
+            behaviour=back_to_track_select)
+        self._mixer_modes.add_mode(
+            'pan',
+            (track_select, AddLayerMode(self._mixer, Layer(pan_controls='pan_faders'))),
+            behaviour=back_to_track_select)
+        self._mixer_modes.add_mode(
+            'sends',
+            (track_select, AddLayerMode(self._mixer, Layer(
+                send_controls='send_faders', send_select_buttons='scene_launch_buttons'))),
+            behaviour=back_to_track_select)
+        self._mixer_modes.add_mode(
+            'device',
+            (track_select,
+             AddLayerMode(self._background, Layer(up_button='up_button', down_button='down_button')),
+             AddLayerMode(self._device_navigation, Layer(prev_button='left_button', next_button='right_button')),
+             AddLayerMode(self._device_parameters, Layer(
+                 parameter_controls='device_faders', bank_select_buttons='scene_launch_buttons'))),
+            behaviour=back_to_track_select)
+
+        self._mixer_modes.selected_mode = 'track_select'
+        self._mixer_modes.set_enabled(True)
