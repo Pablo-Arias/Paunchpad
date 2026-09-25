@@ -55,6 +55,9 @@ class Fallback(object):
 
 
 class LiveObj(object):
+    # None = any property is listenable; otherwise only these (as in Live's API).
+    LISTENABLE = None
+
     def __init__(self, **props):
         object.__setattr__(self, '_listeners', defaultdict(list))
         for k, v in props.items():
@@ -65,6 +68,8 @@ class LiveObj(object):
             raise AttributeError(name)
         if name.startswith('add_') and name.endswith('_listener'):
             prop = name[4:-9]
+            if self.LISTENABLE is not None and prop not in self.LISTENABLE:
+                raise AttributeError('%s has no listenable property %r (not in the Live API)' % (type(self).__name__, prop))
             return lambda f: self._listeners[prop].append(f)
         if name.startswith('remove_') and name.endswith('_listener'):
             prop = name[7:-9]
@@ -326,7 +331,7 @@ class Song(LiveObj):
         self.scenes = tuple(Scene(self, i) for i in range(num_scenes))
         for scene in self.scenes:
             object.__setattr__(scene, 'clip_slots', tuple(t.clip_slots[scene.index] for t in self.tracks))
-        self.view = LiveObj(selected_track=self.tracks[0], selected_scene=self.scenes[0],
+        self.view = SongView(selected_track=self.tracks[0], selected_scene=self.scenes[0],
                             highlighted_clip_slot=self.tracks[0].clip_slots[0], detail_clip=None,
                             selected_parameter=None, selected_chain=None, follow_song=False,
                             draw_mode=True, canonical_parent=self, selected_device=None)
@@ -354,6 +359,12 @@ class Song(LiveObj):
     def create_scene(self, i): self.log.append('create_scene %d' % i)
     def trigger_session_record(self, *a): self.log.append('trigger_session_record')
     def is_cue_point_selected(self): return False
+
+
+class SongView(LiveObj):
+    # Song.View listeners in Live 12's API (there is no highlighted_clip_slot listener).
+    LISTENABLE = {'detail_clip', 'draw_mode', 'follow_song', 'selected_chain', 'selected_parameter',
+                  'selected_scene', 'selected_track'}
 
 
 class Application(LiveObj):

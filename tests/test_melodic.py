@@ -19,6 +19,9 @@ slot = T2.clip_slots[3]
 song.view.selected_track = T2
 song.view.highlighted_clip_slot = slot
 mel = cs._melodic
+def poll():
+    for _ in range(4):
+        cs._task_group.update(0.1)
 track_color = None
 
 tap(cs, 'cc', 98)
@@ -103,12 +106,21 @@ tap(cs, 'cc', 20)
 check('Play launches the clip', slot.fired == f + 1)
 
 song.view.highlighted_clip_slot = T2.clip_slots[0]
-check('selecting another slot edits its clip', mel._clip is T2.clip_slots[0].clip)
+poll()
+check('selecting another slot edits its clip (found by polling)', mel._clip is T2.clip_slots[0].clip)
+song.view.highlighted_clip_slot = T2.clip_slots[4]
+check('...not before the poll', mel._clip is T2.clip_slots[0].clip)
+poll()
+check('selecting an empty slot: nothing to edit until a note is added', mel._slot is T2.clip_slots[4] and mel._clip is None)
+song.view.highlighted_clip_slot = T2.clip_slots[1]
+song.view.detail_clip = T2.clip_slots[1].clip
+check('selecting a clip in Live updates at once (detail clip listener)', mel._clip is T2.clip_slots[1].clip)
 audio = song.tracks[5]
 object.__setattr__(audio, 'has_midi_input', False)
 song.view.selected_track = audio
 check('audio track selected: grid dark', all(cell(r, cc) == 0 for r in range(8) for cc in range(8)))
 song.view.selected_track = T2; song.view.highlighted_clip_slot = slot
+poll()
 
 H.rebuild(cs)
 reachable = set(id(v) for v in cs._forwarding_registry.values())

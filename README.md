@@ -274,6 +274,7 @@ scene buttons (top to bottom): 1/4 1/4T 1/8 1/8T 1/16 1/16T 1/32 1/32T
 - **Adding the first note:** if the slot is empty, a 1-bar clip is created, and launched if Live is playing.
 - **Rows:** the bottom row starts on the root note from C3 up, following Live's key and scale (Live 12 Scale settings).
 - **Playhead:** a green column (white over notes). The view follows it to the next page, unless you're looking at another page.
+- **Following the selected slot:** Live has no listener for the highlighted clip slot, so the sequencer follows the detail clip (instant when you click a clip) and checks the selected slot every 0.2 s (for empty slots).
 
 ## How it works
 
@@ -358,7 +359,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 cd tests
 /opt/local/bin/python3.11 test_session.py     # session mode: 78 checks
 /opt/local/bin/python3.11 test_sequencer.py   # drum sequencer: 202 checks
-/opt/local/bin/python3.11 test_melodic.py     # melodic sequencer: 46 checks
+/opt/local/bin/python3.11 test_melodic.py     # melodic sequencer: 49 checks
 ```
 
 Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE_APP` if Live isn't in `/Applications/Ableton Live 12 Suite.app`. The tests don't replace trying it on the device: real timing and audio only happen in Live.
@@ -407,3 +408,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `d20d5d0` | Track 1 armed for the whole sequencer session, so the repeat pads are heard with Record off |
 | `e9703bf` | Muted sounds: dim red, flash bright red (never green), red steps |
 | `296b426` | Push-style melodic step sequencer on the Projects button |
+| next | Fix crash at load: no listener for Song.View.highlighted_clip_slot in Live; follow detail clip + poll. Mock Song.View now only allows Live's real listeners |

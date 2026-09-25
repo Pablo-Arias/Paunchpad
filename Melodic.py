@@ -1,7 +1,7 @@
 from __future__ import absolute_import, print_function, unicode_literals
 from collections import defaultdict
 import Live
-from ableton.v2.base import clamp, listens, listens_group, liveobj_valid
+from ableton.v2.base import clamp, listens, listens_group, liveobj_valid, task
 from ableton.v2.control_surface import Component
 from ableton.v2.control_surface.control import ButtonControl, control_list, control_matrix
 from novation.colors import Rgb
@@ -17,6 +17,9 @@ NEW_CLIP_LENGTH = 4.0         # beats: a new clip is one bar
 DEFAULT_VELOCITY = 100
 DEFAULT_ROOT_OCTAVE_NOTE = 60  # the bottom row starts on the root note from C3 up
 CHROMATIC = tuple(range(12))
+# Live has no listener for the highlighted clip slot: follow it through the
+# detail clip listener, plus a light poll for empty slots.
+SLOT_POLL_INTERVAL = 0.2
 
 BLACK = Rgb.BLACK.midi_value
 DIM = Rgb.DARK_GREY.midi_value
@@ -68,7 +71,8 @@ class MelodicSequencerComponent(Component):
         self._held_loop_pads = []
         self._pad_colors = {}
         self.__on_selected_track_changed.subject = self.song.view
-        self.__on_highlighted_slot_changed.subject = self.song.view
+        self.__on_detail_clip_changed.subject = self.song.view
+        self._tasks.add(task.loop(task.sequence(task.wait(SLOT_POLL_INTERVAL), task.run(self._poll_highlighted_slot))))
         self.__on_song_is_playing_changed.subject = self.song
         for name, listener in (('root_note', self.__on_scale_changed),
                                ('scale_name', self.__on_scale_changed_name),
@@ -85,9 +89,13 @@ class MelodicSequencerComponent(Component):
     def __on_selected_track_changed(self):
         self._update_target()
 
-    @listens('highlighted_clip_slot')
-    def __on_highlighted_slot_changed(self):
+    @listens('detail_clip')
+    def __on_detail_clip_changed(self):
         self._update_target()
+
+    def _poll_highlighted_slot(self):
+        if self.is_enabled() and self.song.view.highlighted_clip_slot != self._slot:
+            self._update_target()
 
     def _update_target(self):
         view = self.song.view
