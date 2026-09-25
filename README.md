@@ -570,4 +570,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `30b0981` | Throw pads: hold to send the selected sound to Drum Rack return chain 1–4 (Shift = latch) |
 | `85370da` | Melodic: Duplicate + loop pads copies a page, Clear + loop pad erases one |
 | `42e7153` | Drum: Micro Steps view (6 positions per step, per sound); Shift + Micro Steps resets all sends |
-| next | Live setup: two drum sequencers (Note, Chord) and three melodic sequencers (Custom, Sequencer, Projects), each with its own default track |
+| `835f115` | Live setup: two drum sequencers (Note, Chord) and three melodic sequencers (Custom, Sequencer, Projects), each with its own default track |
