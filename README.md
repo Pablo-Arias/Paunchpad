@@ -300,4 +300,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `7177075` | Follows Live loop changes; pages; Record toggles record/select mode |
 | `c28e4a9` | Play-area notes on channel 9 (fixed the dead 4th step row) |
 | `f9a4369` | README |
-| next | Pads light while the pattern plays them; with Record off, pads are silent and select only |
+| `9d85361` | Pads light while the pattern plays them; with Record off, pads are silent and select only |
