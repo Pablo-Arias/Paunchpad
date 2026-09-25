@@ -416,4 +416,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `0b27183` | `__init__.py` unloads all package modules on load (new files like Melodic.py were never reloaded) |
 | `fe1e7ef` | Melodic sequencer: Patterns / Steps / Pattern Settings on the right column, as in the drum sequencer |
 | `89a3802` | Choosing a page by hand pins the view (both sequencers); the playing page or a new playback follows again |
-| next | Pattern Settings: rate row light blue (was peach like the steps), loop changes go through one helper and are logged |
+| `ffa35dd` | Pattern Settings: rate row light blue (was peach like the steps), loop changes go through one helper and are logged |
