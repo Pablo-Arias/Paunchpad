@@ -190,6 +190,22 @@ check('...and back: 3 of 8 (37.5%)', slider_leds() == [53] * 3 + [0] * 5, slider
 tap(cs, 'cc', 59)
 check('Velocity view on the same step shows its velocity', slider_leds() == [track_color] * 6 + [0] * 2, slider_leds())
 
+# Micro Steps view (scene button 7 = CC 29): 6 positions inside the step, per sound and per step
+tap(cs, 'cc', 29)
+check('Micro Steps view', seq._view == 6 and led.get('cc', 29).get(0) == 3)
+tap(cs, 'note', pad(7, 2)); tap(cs, 'note', step_pad(12))           # sound 38, step 13 (beat 3.0)
+check('on the grid: position 1 bright yellow, 2-6 dim, 7-8 off', slider_leds() == [97] + [125] * 5 + [0, 0], slider_leds())
+tap(cs, 'note', slider(3))
+check('slider pad 3: the note moves 2/6 of a step later', [n.start_time for n in clip._notes if n.pitch == 38 and 3.0 <= n.start_time < 3.25] == [3.0 + 2 * 0.25 / 6],
+      [n.start_time for n in clip._notes if n.pitch == 38 and 3.0 <= n.start_time < 3.25])
+check('...still on step 13, shown at position 3', slider_leds() == [125, 125, 97, 125, 125, 125, 0, 0], slider_leds())
+check('...other sounds on the step untouched', all(n.start_time == 3.0 for n in clip._notes if n.pitch != 38 and 3.0 <= n.start_time < 3.25))
+tap(cs, 'note', slider(8))
+check('slider pads 7-8 do nothing', slider_leds()[2] == 97)
+tap(cs, 'note', slider(1))
+check('slider pad 1: back on the grid', [n.start_time for n in clip._notes if n.pitch == 38 and 3.0 <= n.start_time < 3.25] == [3.0])
+check('flash timer runs in Micro Steps view', flash.running)
+
 # Mutation view (scene button 6 = CC 39): Live 12 velocity range, per sound and per step
 tap(cs, 'cc', 39)
 check('Mutation view available', seq._view == 5 and led.get('cc', 39).get(0) == 3, led.get('cc', 39))
@@ -575,6 +591,24 @@ check('another sound: its throw pad is not latched', led.get('note', pad(6, 5)).
 tap(cs, 'note', pad(7, 2))
 press(cs, 'cc', 90); tap(cs, 'note', pad(6, 5)); release(cs, 'cc', 90)
 check('Shift + throw 2 again: unlatched, back to before', send2.value == 0.0 and led.get('note', pad(6, 5)).get(0) == 96, send2.value)
+# Shift + Micro Steps (CC 29): all sends of all sounds to zero
+for note_ in (36, 37, 40):
+    for snd in rack.drum_pads[note_].chains[0].mixer_device.sends:
+        snd.value = 0.7
+press(cs, 'cc', 90); tap(cs, 'note', pad(6, 4)); release(cs, 'cc', 90)   # latch throw 1 on sound 38
+check('(setup) throw 1 latched on sound 38', send1.value == 1.0 and send1 in seq._latched_sends)
+press(cs, 'note', pad(6, 5), 127)                                          # a throw in progress
+press(cs, 'cc', 90); tap(cs, 'cc', 29); release(cs, 'cc', 90)
+all_sends = [snd.value for p_ in rack.drum_pads if p_.chains for snd in p_.chains[0].mixer_device.sends]
+check('Shift + Micro Steps: every send of every sound at 0', all(v == 0.0 for v in all_sends), all_sends)
+check('...latches cleared (pad no longer pulsing)', not seq._latched_sends and led.get('note', pad(6, 4)).get(0) == 21)
+release(cs, 'note', pad(6, 5))
+check('...a throw held during the reset stays at 0 on release', send2.value == 0.0, send2.value)
+check('...Live confirms', 'all sends reset to 0 (8 sounds)' in c.messages[-1], c.messages[-1:])
+tap(cs, 'cc', 29)
+check('Micro Steps alone opens the Micro Steps view (no reset)', seq._view == 6 and send1.value == 0.0)
+tap(cs, 'cc', 79)
+send1.value = 0.1
 c.messages.clear()
 tap(cs, 'note', pad(6, 6))
 check('throw 3 without a 3rd return chain: unlit, and Live explains the setup',

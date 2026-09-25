@@ -77,6 +77,8 @@ This list is updated as the project moves forward.
 | Pattern Settings view: sync rate (1/4 … 1/32T) and pattern end point | 🧪 |
 | Velocity view: per sound and per step, 8-level slider (16 … 127) on the lower-right, below the sound controls, lit in the track colour | 🧪 |
 | Mutation view: per sound and per step, 8 levels of random velocity (Live 12 velocity range: level 1 = none, level 8 = up to 100 softer) | 🧪 |
+| Micro Steps view: per sound and per step, 6 positions inside the step (as on the LPP MK3) on the first 6 slider pads | 🧪 |
+| Shift + Micro Steps: every sound's sends (to the Drum Rack return chains) back to 0, latches cleared | 🧪 |
 | Probability view: per sound and per step, 8-level slider (12.5–100%, first row full = 50%), using Live 12 note probability | 🧪 |
 | In Velocity/Probability/Mutation: tap steps to select (the selected step flashes white every 125 ms), all 16 drum pads still select sounds, sound controls stay above the slider, and the slider follows the selected step | 🧪 |
 | Play-area notes sent on MIDI channel 9, so they never collide with pad notes | 🧪 |
@@ -107,7 +109,6 @@ This list is updated as the project moves forward.
 | Scenes (launch several patterns at once) | 📋 |
 | Pattern start point (Shift in Pattern Settings) | 📋 |
 | Playback direction (row 2 of Pattern Settings) | 📋 |
-| Micro Steps view | 📋 |
 | Melodic sequencer: note velocity/length editing, duplicate page, playable keyboard layout | 📋 |
 | Note / Chord / Custom modes on the top-row buttons | 📋 |
 | Tempo and swing (Shift + Device / Stop Clip on the LPP) | 📋 |
@@ -222,10 +223,10 @@ Press **Sequencer** to enter and **Session** to leave. The sequencer edits the c
 | 4 Velocity | Edit one sound on one step (see below). Slider levels = velocity 16, 32 … 127 |
 | 5 Probability | Edit one sound on one step (see below). Slider levels = 12.5%, 25% … 100% (first row full = 50%, both rows = 100%) |
 | 6 Mutation | Edit one sound on one step (see below). Level 1 = no mutation … level 8 = each hit plays up to 100 velocity softer, at random (Live 12's velocity range on the note). Unlike the LPP, it varies dynamics, not which note plays: Live notes have no pitch randomisation |
-| 7 Micro Steps | Not implemented |
+| 7 Micro Steps | Edit one sound on one step (see below): the first 6 slider pads are 6 positions inside the step, as on the LPP MK3. Position 1 is on the grid, each next one a sixth of a step later. The note's position is bright yellow, the others dim yellow. **Shift + Micro Steps** puts every sound's sends (to the Drum Rack's return chains, the ones the throw pads use) back to 0, and clears the latched throws |
 | 8 Print to Clip | **Mute button** (lit dim red): tap it to mute/unmute the **selected** sound (one-handed), or hold it and tap drum pads to mute/unmute those. A tap acts on release, and only if no pad was pressed while holding. Printing isn't needed, because steps are written straight into Live clips |
 
-**Velocity, Probability and Mutation views** (per sound, per step):
+**Velocity, Probability, Mutation and Micro Steps views** (per sound, per step):
 ```
 top 4 rows:        steps. Tap to select one: it flashes white every 125 ms (alternating with the
                    track colour if the selected sound is on it). Tapping doesn't add or remove notes here
@@ -484,7 +485,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 ```
 cd tests
 /opt/local/bin/python3.11 test_session.py     # session mode: 78 checks
-/opt/local/bin/python3.11 test_sequencer.py   # drum sequencer: 228 checks
+/opt/local/bin/python3.11 test_sequencer.py   # drum sequencer: 242 checks
 /opt/local/bin/python3.11 test_melodic.py     # melodic sequencer: 124 checks
 ```
 
@@ -550,3 +551,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `80a5540` | Melodic: Up/Down = octave (Shift = note), hold a note + Up/Down moves it, tap a loop pad pins the page (tap again to follow) |
 | `30b0981` | Throw pads: hold to send the selected sound to Drum Rack return chain 1–4 (Shift = latch) |
 | `85370da` | Melodic: Duplicate + loop pads copies a page, Clear + loop pad erases one |
+| next | Drum: Micro Steps view (6 positions per step, per sound); Shift + Micro Steps resets all sends |

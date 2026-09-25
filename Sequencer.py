@@ -64,10 +64,13 @@ DEFAULT_SYNC_RATE = 4
 
 # Views, indexed like the sequencer labels on the scene launch buttons (top to bottom).
 PATTERNS, STEPS, PATTERN_SETTINGS, VELOCITY, PROBABILITY, MUTATION, MICRO_STEPS, PRINT_TO_CLIP = range(8)
-AVAILABLE_VIEWS = (PATTERNS, STEPS, PATTERN_SETTINGS, VELOCITY, PROBABILITY, MUTATION)
+AVAILABLE_VIEWS = (PATTERNS, STEPS, PATTERN_SETTINGS, VELOCITY, PROBABILITY, MUTATION, MICRO_STEPS)
 # Views editing one sound on one step with a slider: the two rows of the
 # lower-right 4x4 below the sound controls (first row = levels 1-4, second = 5-8).
-NOTE_VIEWS = (VELOCITY, PROBABILITY, MUTATION)
+NOTE_VIEWS = (VELOCITY, PROBABILITY, MUTATION, MICRO_STEPS)
+# Micro Steps: as on the LPP MK3, 6 positions inside a step (the first 6 slider
+# pads); position 1 is on the grid, each next one a sixth of a step later.
+MICRO_POSITIONS = 6
 # Mutation uses Live 12's per-note velocity range (random velocity deviation):
 # level 1 = none (as on the LPP), level 8 = up to this much softer, at random.
 MAX_MUTATION = 100.0
@@ -86,6 +89,8 @@ OUT_OF_RANGE_NOTES = Rgb.RED_HALF.midi_value
 PEACH = Rgb.CREAM.midi_value
 PROBABILITY_COLOR = Rgb.PURPLE.midi_value
 MUTATION_COLOR = Rgb.AQUA.midi_value
+MICRO_POSITION_COLOR = Rgb.YELLOW.midi_value          # the note's micro position
+MICRO_AVAILABLE_COLOR = Rgb.YELLOW_HALF.midi_value    # the other positions
 # Muted sounds: dim red pad, bright red while pressed or played by the pattern
 # (never green), and their steps red.
 MUTED_PAD = Rgb.RED_HALF.midi_value
@@ -856,6 +861,27 @@ class DrumSequencerComponent(Component):
         color = color_for_live_color(return_chains[index].color)
         return pulse(color) if send in self._latched_sends else color
 
+    def _reset_all_sends(self):
+        """Shift + Micro Steps: every sound's sends (to the Drum Rack's return chains) to zero."""
+        rack = self._drum_rack
+        if rack is None:
+            self._show_message('Paunchpad: no Drum Rack on this track, no sends to reset')
+            return
+        sounds = 0
+        for pad in rack.drum_pads:
+            if not liveobj_valid(pad) or not pad.chains:
+                continue
+            sounds += 1
+            for chain in pad.chains:
+                for send in chain.mixer_device.sends:
+                    if liveobj_valid(send) and send.is_enabled:
+                        send.value = send.min
+        # Latched sends are now off, and held throws must not restore their old level.
+        self._latched_sends = {}
+        self._throws = dict((pad, (send, send.min)) for pad, (send, _) in self._throws.items())
+        self._show_message('Paunchpad: all sends reset to 0 (%d sounds)' % sounds)
+        self._update_leds()
+
     def _toggle_mute(self, note):
         # Mutes the Drum Rack pad itself: silent at once, shown in Live, steps kept.
         rack = self._drum_rack
@@ -1008,6 +1034,10 @@ class DrumSequencerComponent(Component):
         if self._selected_step_note() is None:
             return
         level = self._slider_level(row, col)
+        if self._view == MICRO_STEPS:
+            if level <= MICRO_POSITIONS:
+                self._move_to_micro_position(level)
+            return
         if self._view == VELOCITY:
             changes = {'velocity': float(round(level * 127.0 / SLIDER_LEVELS))}
         elif self._view == PROBABILITY:
@@ -1016,7 +1046,26 @@ class DrumSequencerComponent(Component):
             changes = {'velocity_deviation': -round((level - 1) * MAX_MUTATION / (SLIDER_LEVELS - 1))}
         self._modify_step(self._selected_step, pitch=self._selected_note, **changes)
 
+    def _micro_position(self, note):
+        """1-6: where a note sits inside its step."""
+        offset = note.start_time - self._step_time(self._selected_step)
+        return clamp(int(round(offset * MICRO_POSITIONS / self.step_length)) + 1, 1, MICRO_POSITIONS)
+
+    def _move_to_micro_position(self, position):
+        clip = self._clip
+        note = self._selected_step_note()
+        start = self._step_time(self._selected_step) + (position - 1) * self.step_length / MICRO_POSITIONS
+        if note is None or not liveobj_valid(clip) or abs(note.start_time - start) < TIME_EPSILON:
+            return
+        clip.remove_notes_by_id([note.note_id])
+        clip.add_new_notes((Live.Clip.MidiNoteSpecification(
+            pitch=note.pitch, start_time=start, duration=note.duration, velocity=note.velocity,
+            mute=note.mute, probability=note.probability, velocity_deviation=note.velocity_deviation),))
+        self._refresh_notes()
+
     def _note_level(self, note):
+        if self._view == MICRO_STEPS:
+            return self._micro_position(note)
         if self._view == VELOCITY:
             return int(round(note.velocity * SLIDER_LEVELS / 127.0))
         if self._view == PROBABILITY:
@@ -1027,6 +1076,11 @@ class DrumSequencerComponent(Component):
         note = self._selected_step_note()
         if note is None:
             return BLACK
+        if self._view == MICRO_STEPS:
+            level = self._slider_level(row, col)
+            if level > MICRO_POSITIONS:
+                return BLACK
+            return MICRO_POSITION_COLOR if level == self._note_level(note) else MICRO_AVAILABLE_COLOR
         lit = self._slider_level(row, col) <= self._note_level(note)
         # Velocity in the track colour, as on the LPP MK3.
         color = {VELOCITY: track_color, PROBABILITY: PROBABILITY_COLOR}.get(self._view, MUTATION_COLOR)
@@ -1113,6 +1167,8 @@ class DrumSequencerComponent(Component):
     def view_buttons(self, button):
         if button.index == PRINT_TO_CLIP:
             self._mute_combo_used = False
+        elif button.index == MICRO_STEPS and self.shift_button.is_pressed:
+            self._reset_all_sends()
         elif button.index in AVAILABLE_VIEWS:
             self._view = button.index
             self._reset_interaction()
