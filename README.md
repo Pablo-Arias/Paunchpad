@@ -322,4 +322,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `f9a4369` | README |
 | `9d85361` | Pads light while the pattern plays them; with Record off, pads are silent and select only |
 | `b843fed` | Bottom-right 4×4 = sound controls for the selected sound's blue-hand parameters; drum pads reduced to the bottom-left 4×4 |
-| next | Sound controls target the selected sound's device directly (they were dark with macro-mapped library kits) |
+| `561b380` | Sound controls target the selected sound's device directly (they were dark with macro-mapped library kits) |
