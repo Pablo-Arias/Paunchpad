@@ -352,4 +352,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `38fc040` | Session button always returns to the clips (leaves grid fader modes) |
 | `2aff695` | Selected step flashes quickly (script timer); slider re-reads notes after edits and follows the selected step |
 | `8803c96` | Mutation view (Live 12 velocity range); velocity slider in the track colour |
-| next | Selecting a sound shows its device in Live's device view |
+| `9816fc5` | Selecting a sound shows its device in Live's device view |
