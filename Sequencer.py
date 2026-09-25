@@ -46,10 +46,13 @@ DEFAULT_SYNC_RATE = 4
 
 # Views, indexed like the sequencer labels on the scene launch buttons (top to bottom).
 PATTERNS, STEPS, PATTERN_SETTINGS, VELOCITY, PROBABILITY, MUTATION, MICRO_STEPS, PRINT_TO_CLIP = range(8)
-AVAILABLE_VIEWS = (PATTERNS, STEPS, PATTERN_SETTINGS, VELOCITY, PROBABILITY)
+AVAILABLE_VIEWS = (PATTERNS, STEPS, PATTERN_SETTINGS, VELOCITY, PROBABILITY, MUTATION)
 # Views editing one sound on one step with a slider: the two rows of the
 # lower-right 4x4 below the sound controls (first row = levels 1-4, second = 5-8).
-NOTE_VIEWS = (VELOCITY, PROBABILITY)
+NOTE_VIEWS = (VELOCITY, PROBABILITY, MUTATION)
+# Mutation uses Live 12's per-note velocity range (random velocity deviation):
+# level 1 = none (as on the LPP), level 8 = up to this much softer, at random.
+MAX_MUTATION = 100.0
 SLIDER_ROWS = (6, 7)
 SLIDER_LEVELS = 8
 
@@ -63,8 +66,8 @@ SOUNDING_PAD = Rgb.GREEN.midi_value
 ASSIGNED_NOTE = Rgb.RED.midi_value
 OUT_OF_RANGE_NOTES = Rgb.RED_HALF.midi_value
 PEACH = Rgb.CREAM.midi_value
-VELOCITY_COLOR = Rgb.LIGHT_BLUE.midi_value
 PROBABILITY_COLOR = Rgb.PURPLE.midi_value
+MUTATION_COLOR = Rgb.AQUA.midi_value
 DECREASE_COLOR = Rgb.BLUE.midi_value
 INCREASE_COLOR = Rgb.RED.midi_value
 HELD_CONTROL_COLOR = WHITE
@@ -437,6 +440,7 @@ class DrumSequencerComponent(Component):
                 start_time=self._step_time(step),
                 duration=template.duration if template else self.step_length,
                 velocity=velocity,
+                velocity_deviation=template.velocity_deviation if template else 0.0,
                 probability=template.probability if template else 1.0,
                 mute=False)
             for pitch in pitches)
@@ -495,7 +499,8 @@ class DrumSequencerComponent(Component):
         specs = tuple(
             Live.Clip.MidiNoteSpecification(
                 pitch=n.pitch, start_time=n.start_time + offset, duration=n.duration,
-                velocity=n.velocity, probability=n.probability, mute=n.mute)
+                velocity=n.velocity, velocity_deviation=n.velocity_deviation,
+                probability=n.probability, mute=n.mute)
             for n in notes)
         self._remove_notes(target)
         self._clip.add_new_notes(specs)
@@ -762,21 +767,26 @@ class DrumSequencerComponent(Component):
         level = self._slider_level(row, col)
         if self._view == VELOCITY:
             changes = {'velocity': float(round(level * 127.0 / SLIDER_LEVELS))}
-        else:
+        elif self._view == PROBABILITY:
             changes = {'probability': level / float(SLIDER_LEVELS)}
+        else:
+            changes = {'velocity_deviation': -round((level - 1) * MAX_MUTATION / (SLIDER_LEVELS - 1))}
         self._modify_step(self._selected_step, pitch=self._selected_note, **changes)
 
     def _note_level(self, note):
         if self._view == VELOCITY:
             return int(round(note.velocity * SLIDER_LEVELS / 127.0))
-        return int(round(note.probability * SLIDER_LEVELS))
+        if self._view == PROBABILITY:
+            return int(round(note.probability * SLIDER_LEVELS))
+        return 1 + int(round(-note.velocity_deviation * (SLIDER_LEVELS - 1) / MAX_MUTATION))
 
-    def _slider_color(self, row, col):
+    def _slider_color(self, row, col, track_color):
         note = self._selected_step_note()
         if note is None:
             return BLACK
         lit = self._slider_level(row, col) <= self._note_level(note)
-        color = VELOCITY_COLOR if self._view == VELOCITY else PROBABILITY_COLOR
+        # Velocity in the track colour, as on the LPP MK3.
+        color = {VELOCITY: track_color, PROBABILITY: PROBABILITY_COLOR}.get(self._view, MUTATION_COLOR)
         return color if lit else BLACK
 
     def _set_sync_rate(self, index):
@@ -949,7 +959,7 @@ class DrumSequencerComponent(Component):
         if role == 'setting':
             return self._setting_color(row, col)
         if role == 'slider':
-            return self._slider_color(row, col)
+            return self._slider_color(row, col, track_color)
         if role == 'pattern':
             return self._pattern_color(col)
         if role == 'control':

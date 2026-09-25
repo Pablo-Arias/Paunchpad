@@ -7,7 +7,7 @@ class MidiNoteSpecification(object):
     def __init__(self, pitch, start_time, duration, velocity=100, mute=False, probability=1.0,
                  velocity_deviation=0.0, release_velocity=64):
         self.pitch, self.start_time, self.duration, self.velocity = pitch, start_time, duration, velocity
-        self.mute, self.probability = mute, probability
+        self.mute, self.probability, self.velocity_deviation = mute, probability, velocity_deviation
 
 
 Live.Clip.MidiNoteSpecification = MidiNoteSpecification
@@ -19,7 +19,7 @@ class MidiNote(object):
     def __init__(self, spec):
         self.note_id = MidiNote._next_id[0]
         MidiNote._next_id[0] += 1
-        for k in ('pitch', 'start_time', 'duration', 'velocity', 'mute', 'probability'):
+        for k in ('pitch', 'start_time', 'duration', 'velocity', 'mute', 'probability', 'velocity_deviation'):
             setattr(self, k, getattr(spec, k))
 
     def copy(self):

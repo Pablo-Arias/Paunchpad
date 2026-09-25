@@ -143,11 +143,11 @@ check('back to flashing after the playhead passed', led.get('note', step_pad(4))
 tap(cs, 'note', slider(2))
 check('slider level 2 -> velocity 32 for sound 38 only', on_step5(38, 'velocity') == 32.0 and on_step5(36, 'velocity') == 100.0,
       (on_step5(38, 'velocity'), on_step5(36, 'velocity')))
-check('slider shows 2 of 8 lit', slider_leds() == [37, 37, 0, 0, 0, 0, 0, 0], slider_leds())
+check('slider shows 2 of 8 lit', slider_leds() == [track_color] * 2 + [0] * 6, slider_leds())
 tap(cs, 'note', slider(8))
 check('slider level 8 (both rows) -> velocity 127', on_step5(38, 'velocity') == 127.0)
 tap(cs, 'note', pad(7, 0))
-check('selecting sound 36 shows its own velocity (100 -> 6 of 8)', slider_leds() == [37] * 6 + [0, 0], slider_leds())
+check('selecting sound 36 shows its own velocity (100 -> 6 of 8)', slider_leds() == [track_color] * 6 + [0, 0], slider_leds())
 tap(cs, 'note', slider(1))
 check('slider pads do not select sounds', seq._selected_note == 36)
 check('sound controls still above the slider', [led.get('note', pad(4, c)).get(0) for c in range(4, 8)] == [41, 5, 41, 5])
@@ -187,7 +187,26 @@ check('selecting another step shows its value (100%)', slider_leds() == [53] * 8
 tap(cs, 'note', step_pad(12))
 check('...and back: 3 of 8 (37.5%)', slider_leds() == [53] * 3 + [0] * 5, slider_leds())
 tap(cs, 'cc', 59)
-check('Velocity view on the same step shows its velocity', slider_leds() == [37] * 6 + [0] * 2, slider_leds())
+check('Velocity view on the same step shows its velocity', slider_leds() == [track_color] * 6 + [0] * 2, slider_leds())
+
+# Mutation view (scene button 6 = CC 39): Live 12 velocity range, per sound and per step
+tap(cs, 'cc', 39)
+check('Mutation view available', seq._view == 5 and led.get('cc', 39).get(0) == 3, led.get('cc', 39))
+tap(cs, 'note', pad(7, 2)); tap(cs, 'note', step_pad(13))
+check('new notes start with no mutation (level 1 lit)', slider_leds() == [77] + [0] * 7, slider_leds())
+tap(cs, 'note', slider(8))
+dev = [n.velocity_deviation for n in clip._notes if n.pitch == 38 and abs(n.start_time - 3.25) < 1e-6]
+check('mutation level 8 -> velocity range -100', dev == [-100], dev)
+check('mutation slider full', slider_leds() == [77] * 8, slider_leds())
+tap(cs, 'note', slider(4))
+dev = [n.velocity_deviation for n in clip._notes if n.pitch == 38 and abs(n.start_time - 3.25) < 1e-6]
+check('mutation level 4 -> about -43', dev == [-43], dev)
+check('other steps of the sound untouched', all(n.velocity_deviation == 0 for n in clip._notes if n.start_time != 3.25), [n for n in clip._notes])
+tap(cs, 'note', slider(1))
+dev = [n.velocity_deviation for n in clip._notes if n.pitch == 38 and abs(n.start_time - 3.25) < 1e-6]
+check('mutation level 1 = none', dev == [0], dev)
+check('flash timer runs in Mutation view too', flash.running)
+
 M.Clip.defer_notes = False
 clip.flush_notes()
 tap(cs, 'cc', 79)

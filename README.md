@@ -69,9 +69,10 @@ This list is updated as the project moves forward.
 | Record button: record mode (pads sound and record to the nearest step with their velocity) or select mode (pads silent, select only) | 🧪 |
 | Patterns view: select/launch · Shift + pattern selects without launching · Clear/Duplicate patterns | 🧪 |
 | Pattern Settings view: sync rate (1/4 … 1/32T) and pattern end point | 🧪 |
-| Velocity view: per sound and per step, 8-level slider (16 … 127) on the lower-right, below the sound controls | 🧪 |
+| Velocity view: per sound and per step, 8-level slider (16 … 127) on the lower-right, below the sound controls, lit in the track colour | 🧪 |
+| Mutation view: per sound and per step, 8 levels of random velocity (Live 12 velocity range: level 1 = none, level 8 = up to 100 softer) | 🧪 |
 | Probability view: per sound and per step, 8-level slider (12.5–100%, first row full = 50%), using Live 12 note probability | 🧪 |
-| In Velocity/Probability: tap steps to select (the selected step flashes white), all 16 drum pads still select sounds, sound controls stay above the slider | 🧪 |
+| In Velocity/Probability/Mutation: tap steps to select (the selected step flashes white every 125 ms), all 16 drum pads still select sounds, sound controls stay above the slider, and the slider follows the selected step | 🧪 |
 | Play-area notes sent on MIDI channel 9, so they never collide with pad notes | 🧪 |
 
 ### Planned
@@ -83,7 +84,6 @@ This list is updated as the project moves forward.
 | Scenes (launch several patterns at once) | 📋 |
 | Pattern start point (Shift in Pattern Settings) | 📋 |
 | Playback direction (row 2 of Pattern Settings) | 📋 |
-| Mutation view (same slider layout): Live has no pitch mutation on notes, so the approach is still open | 📋 |
 | Micro Steps view | 📋 |
 | Chromatic / scale (melodic) sequencer tracks | 📋 |
 | Note / Chord / Custom modes on the top-row buttons | 📋 |
@@ -194,18 +194,19 @@ Press **Sequencer** to enter and **Session** to leave. The sequencer edits Track
 | 3 Pattern Settings | Row 5 = sync rate (1/4, 1/4T, 1/8, 1/8T, 1/16, 1/16T, 1/32, 1/32T). Tap a step to set the pattern end (the loop end in Live). Notes past the end show dim red |
 | 4 Velocity | Edit one sound on one step (see below). Slider levels = velocity 16, 32 … 127 |
 | 5 Probability | Edit one sound on one step (see below). Slider levels = 12.5%, 25% … 100% (first row full = 50%, both rows = 100%) |
-| 6–8 | Mutation, Micro Steps, Print to Clip: not implemented. Print to Clip isn't needed, because steps are written straight into Live clips |
+| 6 Mutation | Edit one sound on one step (see below). Level 1 = no mutation … level 8 = each hit plays up to 100 velocity softer, at random (Live 12's velocity range on the note). Unlike the LPP, it varies dynamics, not which note plays: Live notes have no pitch randomisation |
+| 7–8 | Micro Steps, Print to Clip: not implemented. Print to Clip isn't needed, because steps are written straight into Live clips |
 
-**Velocity and Probability views** (per sound, per step):
+**Velocity, Probability and Mutation views** (per sound, per step):
 ```
-top 4 rows:        steps. Tap to select one: it flashes white (over the track colour if the
-                   selected sound is on it). Tapping doesn't add or remove notes here
+top 4 rows:        steps. Tap to select one: it flashes white every 125 ms (alternating with the
+                   track colour if the selected sound is on it). Tapping doesn't add or remove notes here
 lower-left 4×4:    drum pads, as in Steps view. Tap to select the sound
 lower-right 4×4:   rows 1–2  sound controls (blue −, red +), as in Steps view
                    row 3     slider 1  2  3  4    (first row full = 50% / velocity 64)
-                   row 4     slider 5  6  7  8    (both rows full = 100% / velocity 127)
+                   row 4     slider 5  6  7  8    (both rows full = 100% / velocity 127 / max mutation)
 ```
-The slider shows and sets the value of the **selected sound's note on the selected step**. Other sounds on the same step keep their own values. If the selected sound isn't on the selected step, the slider is dark and does nothing.
+The slider shows and sets the value of the **selected sound's note on the selected step**. Other sounds on the same step keep their own values. If the selected sound isn't on the selected step, the slider is dark and does nothing. Slider colours: velocity in the track colour (as on the LPP MK3), probability purple, mutation aqua.
 
 **Sound controls:**
 - The control pads act on the **selected sound's device**: the first device in that pad's chain, for example its Simpler. They use that device's first 4 blue-hand parameters. For Simpler those are Filter Freq, Filter Res, S Start and S Length; for Sampler, Filter Freq, Filter Res, Fe < Env and Fe Decay. If a device's standard parameter names aren't found, its first 4 parameters are used.
@@ -271,6 +272,8 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
   - Each held control pad runs a `ParameterRamp`. A press moves the parameter by `speed × 0.03 s` straight away, then keeps moving it at `speed` (fraction of the range per second) while held. Speed goes exponentially from 0.04/s (velocity 1) to 0.6/s (velocity 127), so soft hits give fine control. Live's regular script updates only come every ~100 ms, which felt steppy, so held pads are driven by a 15 ms `Live.Base.Timer` (the same timer Ableton's Push 2 and Move scripts use), and even the hardest hit moves under 1% per tick. Change `MIN_SPEED`, `MAX_SPEED` and `TAP_TIME` in `ParameterControl.py` to adjust the feel. Stepped (quantized) parameters move one value per press and repeat every 0.4–0.08 s while held.
   - The parameters are Live's "best of" bank for the device (`_Generic.Devices.best_of_parameter_bank`), the same 8 a generic controller gets under the blue hand. Devices without a definition use their first parameters, as do devices whose bank names aren't found (for example renamed Drum Rack macros).
   - The target is the selected pad's chain device, looked up directly. Setting `song.appointed_device` isn't enough on its own: Live's device tracking keeps the blue hand on a Drum Rack with macro mappings.
+- **Selected-step flash:** the Launchpad's own flashing is slow and restarts whenever a pad is resent, so the selected step is flashed by the script from a 125 ms `Live.Base.Timer` that runs only in the slider views.
+- **Note refresh:** after every edit the script re-reads the pattern's notes itself instead of waiting for Live's notes notification, so the slider and steps update immediately.
 - **LED updates:** a pad is only sent a colour when its colour changes. Resending a flashing or pulsing colour restarts the animation, so a selected step used to stop flashing whenever the playhead moved. The animated colours are cached objects, so the same colour is recognised as unchanged.
 - **Pad feedback:** each time the playhead moves to a new step, the script works out which sounds are playing (notes that started on that step or earlier and are still within their gate length) and lights their pads green.
 - **Leaving the sequencer** returns every pad to its programmer-mode note.
@@ -305,7 +308,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 ```
 cd tests
 /opt/local/bin/python3.11 test_session.py     # session mode: 78 checks
-/opt/local/bin/python3.11 test_sequencer.py   # sequencer: 141 checks
+/opt/local/bin/python3.11 test_sequencer.py   # sequencer: 157 checks
 ```
 
 Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE_APP` if Live isn't in `/Applications/Ableton Live 12 Suite.app`. The tests don't replace trying it on the device: real timing and audio only happen in Live.
@@ -345,3 +348,5 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `d603915` | Smoother, faster sound controls: 15 ms timer, sweeps 1.7–25 s |
 | `6c73e06` | Selected step flashes reliably (no resends); Velocity/Probability slider moved to the lower-right, below the sound controls |
 | `38fc040` | Session button always returns to the clips (leaves grid fader modes) |
+| `2aff695` | Selected step flashes quickly (script timer); slider re-reads notes after edits and follows the selected step |
+| next | Mutation view (Live 12 velocity range); velocity slider in the track colour |
