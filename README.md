@@ -337,4 +337,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `561b380` | Sound controls target the selected sound's device directly (they were dark with macro-mapped library kits) |
 | `266257d` | Reselecting the control surface reloads the script's files; the load line in Log.txt shows which version is running |
 | `0fa00cf` | Finer sound controls: slower ramps (3–50 s full range) and smaller taps |
-| next | Velocity/Probability per sound and per step, with an 8-pad slider on the lower-left 4×4 |
+| `6dbbf51` | Velocity/Probability per sound and per step, with an 8-pad slider on the lower-left 4×4 |
