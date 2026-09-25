@@ -8,7 +8,7 @@ from ableton.v2.base import clamp, depends, find_if, listens, listens_group, liv
 from ableton.v2.control_surface import Component
 from ableton.v2.control_surface.control import ButtonControl, PlayableControl, control_list, control_matrix
 from ableton.v2.control_surface.elements import Color
-from novation.colors import CLIP_COLOR_TABLE, RGB_COLOR_TABLE, Pulse, Rgb
+from novation.colors import CLIP_COLOR_TABLE, RGB_COLOR_TABLE, Blink, Pulse, Rgb
 from novation.util import find_nearest_color, get_midi_color_value_for_track
 
 from .ParameterControl import ParameterRamp
@@ -40,6 +40,11 @@ DEFAULT_SYNC_RATE = 4
 # Views, indexed like the sequencer labels on the scene launch buttons (top to bottom).
 PATTERNS, STEPS, PATTERN_SETTINGS, VELOCITY, PROBABILITY, MUTATION, MICRO_STEPS, PRINT_TO_CLIP = range(8)
 AVAILABLE_VIEWS = (PATTERNS, STEPS, PATTERN_SETTINGS, VELOCITY, PROBABILITY)
+# Views editing one sound on one step with a slider: the top two rows of the
+# lower-left 4x4 (first row = levels 1-4, second row = 5-8).
+NOTE_VIEWS = (VELOCITY, PROBABILITY)
+SLIDER_ROWS = (4, 5)
+SLIDER_LEVELS = 8
 
 BLACK = Rgb.BLACK.midi_value
 DIM = Rgb.DARK_GREY.midi_value
@@ -65,6 +70,10 @@ def color_for_live_color(live_color):
 
 def pulse(value):
     return Pulse(color1=Rgb.BLACK, color2=Color(value))
+
+
+def blink(value):
+    return Blink(color1=Rgb.BLACK, color2=Color(value))
 
 
 def pad_note(row, col):
@@ -434,11 +443,13 @@ class DrumSequencerComponent(Component):
         else:
             self._add_notes(step, [p for p in pitches if p not in present])
 
-    def _modify_step(self, step, **changes):
+    def _modify_step(self, step, pitch=None, **changes):
+        """Change properties of the notes on a step (only `pitch` if given)."""
         clip = self._clip
         if not liveobj_valid(clip) or not self._steps.get(step):
             return
-        notes = clip.get_notes_extended(0, 128, self._step_time(step), self.step_length - TIME_EPSILON)
+        from_pitch, pitch_span = (0, 128) if pitch is None else (pitch, 1)
+        notes = clip.get_notes_extended(from_pitch, pitch_span, self._step_time(step), self.step_length - TIME_EPSILON)
         for note in notes:
             for name, value in changes.items():
                 setattr(note, name, value)
@@ -475,10 +486,12 @@ class DrumSequencerComponent(Component):
             if self._view == PATTERNS:
                 return 'pattern' if row == 0 else None
             return 'step'
-        if row in SETTINGS_ROWS and self._view in (PATTERN_SETTINGS, VELOCITY, PROBABILITY):
+        if row in SETTINGS_ROWS and self._view == PATTERN_SETTINGS:
             return 'setting'
         if col in CONTROL_COLUMNS:
             return 'control'
+        if row in SLIDER_ROWS and self._view in NOTE_VIEWS:
+            return 'slider'
         return 'play'
 
     def _play_note(self, row, col):
@@ -519,6 +532,8 @@ class DrumSequencerComponent(Component):
             self._on_play_pad_pressed(self._play_note(row, col), button.velocity)
         elif role == 'setting':
             self._on_setting_pressed(row, col)
+        elif role == 'slider':
+            self._on_slider_pressed(row, col)
         elif role == 'pattern':
             self._on_pattern_pressed(col)
         elif role == 'control':
@@ -696,11 +711,40 @@ class DrumSequencerComponent(Component):
         if self._view == PATTERN_SETTINGS:
             if row == SETTINGS_ROWS[0]:
                 self._set_sync_rate(col)
-        elif self._view == VELOCITY:
-            value = col + 1 + (WIDTH if row == SETTINGS_ROWS[0] else 0)
-            self._modify_step(self._selected_step, velocity=float(round(value * 127.0 / 16)))
-        elif self._view == PROBABILITY and row == SETTINGS_ROWS[0]:
-            self._modify_step(self._selected_step, probability=(col + 1) / 8.0)
+
+    # --- Per sound, per step sliders (Velocity / Probability) ---------------
+
+    def _slider_level(self, row, col):
+        return (row - SLIDER_ROWS[0]) * 4 + col + 1
+
+    def _selected_step_note(self):
+        """The selected sound's note on the selected step, if there is one."""
+        if self._selected_step is None:
+            return None
+        return find_if(lambda n: n.pitch == self._selected_note, self._steps.get(self._selected_step, []))
+
+    def _on_slider_pressed(self, row, col):
+        if self._selected_step_note() is None:
+            return
+        level = self._slider_level(row, col)
+        if self._view == VELOCITY:
+            changes = {'velocity': float(round(level * 127.0 / SLIDER_LEVELS))}
+        else:
+            changes = {'probability': level / float(SLIDER_LEVELS)}
+        self._modify_step(self._selected_step, pitch=self._selected_note, **changes)
+
+    def _note_level(self, note):
+        if self._view == VELOCITY:
+            return int(round(note.velocity * SLIDER_LEVELS / 127.0))
+        return int(round(note.probability * SLIDER_LEVELS))
+
+    def _slider_color(self, row, col):
+        note = self._selected_step_note()
+        if note is None:
+            return BLACK
+        lit = self._slider_level(row, col) <= self._note_level(note)
+        color = VELOCITY_COLOR if self._view == VELOCITY else PROBABILITY_COLOR
+        return color if lit else BLACK
 
     def _set_sync_rate(self, index):
         clip = self._clip
@@ -851,6 +895,8 @@ class DrumSequencerComponent(Component):
             return self._play_pad_color(self._play_note(row, col), track_color)
         if role == 'setting':
             return self._setting_color(row, col)
+        if role == 'slider':
+            return self._slider_color(row, col)
         if role == 'pattern':
             return self._pattern_color(col)
         if role == 'control':
@@ -882,8 +928,9 @@ class DrumSequencerComponent(Component):
                 return Rgb.GREEN_PULSE
             if first < step < first + self._gate_length(first):
                 return GATE
-        if self._view in (VELOCITY, PROBABILITY) and step == self._selected_step:
-            return pulse(track_color) if notes else Rgb.WHITE_HALF
+        if self._view in NOTE_VIEWS and step == self._selected_step:
+            # The selected step flashes: in the track colour if the selected sound is on it.
+            return blink(track_color if self._selected_note in self._step_pitches(step) else DIM)
         # Only the selected sound's steps are shown: select a sound, then place it.
         return track_color if self._selected_note in self._step_pitches(step) else BLACK
 
@@ -909,16 +956,6 @@ class DrumSequencerComponent(Component):
                 return BLACK
             index = self._sync_rates.get(self._pattern_index, DEFAULT_SYNC_RATE)
             return WHITE if col == index else PEACH
-        notes = self._steps.get(self._selected_step) if self._selected_step is not None else None
-        if not notes:
-            return BLACK
-        if self._view == VELOCITY:
-            level = int(round(max(n.velocity for n in notes) * 16.0 / 127))
-            index = col + 1 + (WIDTH if row == SETTINGS_ROWS[0] else 0)
-            return VELOCITY_COLOR if index <= level else BLACK
-        if self._view == PROBABILITY and row == SETTINGS_ROWS[0]:
-            level = int(round(notes[0].probability * 8))
-            return PROBABILITY_COLOR if col + 1 <= level else BLACK
         return BLACK
 
     def _pattern_color(self, index):

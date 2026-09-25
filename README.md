@@ -68,8 +68,9 @@ This list is updated as the project moves forward.
 | Record button: record mode (pads sound and record to the nearest step with their velocity) or select mode (pads silent, select only) | 🧪 |
 | Patterns view: select/launch · Shift + pattern selects without launching · Clear/Duplicate patterns | 🧪 |
 | Pattern Settings view: sync rate (1/4 … 1/32T) and pattern end point | 🧪 |
-| Velocity view: 16-level slider for the selected step | 🧪 |
-| Probability view: 8 levels (12.5–100%), using Live 12 note probability | 🧪 |
+| Velocity view: per sound and per step, 8-level slider (16 … 127) on the top two rows of the lower-left 4×4 | 🧪 |
+| Probability view: per sound and per step, 8-level slider (12.5–100%, first row full = 50%), using Live 12 note probability | 🧪 |
+| In Velocity/Probability: tap steps to select (selected step flashes), bottom two rows still select sounds, sound controls stay available | 🧪 |
 | Play-area notes sent on MIDI channel 9, so they never collide with pad notes | 🧪 |
 
 ### Planned
@@ -81,7 +82,7 @@ This list is updated as the project moves forward.
 | Scenes (launch several patterns at once) | 📋 |
 | Pattern start point (Shift in Pattern Settings) | 📋 |
 | Playback direction (row 2 of Pattern Settings) | 📋 |
-| Mutation view | 📋 |
+| Mutation view (same slider layout): Live has no pitch mutation on notes, so the approach is still open | 📋 |
 | Micro Steps view | 📋 |
 | Chromatic / scale (melodic) sequencer tracks | 📋 |
 | Note / Chord / Custom modes on the top-row buttons | 📋 |
@@ -189,9 +190,19 @@ Press **Sequencer** to enter and **Session** to leave. The sequencer edits Track
 | 1 Patterns | Row 1 = Track 1's clip slots 1–8. Tap to select and launch (Shift: select only). Clear + pattern deletes it; Duplicate + pattern, then another, copies it. The selected pattern pulses |
 | 2 Steps | Main view (default) |
 | 3 Pattern Settings | Row 5 = sync rate (1/4, 1/4T, 1/8, 1/8T, 1/16, 1/16T, 1/32, 1/32T). Tap a step to set the pattern end (the loop end in Live). Notes past the end show dim red |
-| 4 Velocity | Tap a step to select it. Rows 5–6 = 16-level velocity slider (lower row = 1–8) |
-| 5 Probability | Tap a step to select it. Row 5 = 8 levels, 12.5–100% |
+| 4 Velocity | Edit one sound on one step (see below). Slider levels = velocity 16, 32 … 127 |
+| 5 Probability | Edit one sound on one step (see below). Slider levels = 12.5%, 25% … 100% (first row full = 50%, both rows = 100%) |
 | 6–8 | Mutation, Micro Steps, Print to Clip: not implemented. Print to Clip isn't needed, because steps are written straight into Live clips |
+
+**Velocity and Probability views** (per sound, per step):
+```
+top 4 rows:        steps. Tap to select one (it flashes). Tapping doesn't add or remove notes here
+lower-left 4×4:    row 1  slider 1  2  3  4    (first row full = 50% / velocity 64)
+                   row 2  slider 5  6  7  8    (both rows full = 100% / velocity 127)
+                   rows 3–4: drum pads (the lowest 8 of the bank). Tap to select the sound
+lower-right 4×4:   sound controls, as in Steps view
+```
+The slider shows and sets the value of the **selected sound's note on the selected step**. Other sounds on the same step keep their own values. If the selected sound isn't on the selected step, the slider is dark and does nothing. Left/Right shift the drum pads by one row to reach the other sounds.
 
 **Sound controls:**
 - The control pads act on the **selected sound's device**: the first device in that pad's chain, for example its Simpler. They use that device's first 4 blue-hand parameters. For Simpler those are Filter Freq, Filter Res, S Start and S Length; for Sampler, Filter Freq, Filter Res, Fe < Env and Fe Decay. If a device's standard parameter names aren't found, its first 4 parameters are used.
@@ -199,7 +210,7 @@ Press **Sequencer** to enter and **Session** to leave. The sequencer edits Track
 - Without a Drum Rack on Track 1, the controls act on whatever device the blue hand is on.
 - Each time the controlled device changes, a `Paunchpad sound controls: <device> (<type>) -> [parameters]` line is written to Live's `Log.txt`.
 - Selecting a pad in Live's Drum Rack also selects it on the Launchpad.
-- In Pattern Settings, Velocity and Probability, the top two rows of the bottom half show those views' settings, so the controls are only fully visible in the Steps and Patterns views.
+- In Pattern Settings, the top two rows of the bottom half show its settings across the whole width, so the controls are hidden there. In every other view they stay available.
 
 **Patterns** are Track 1's first 8 clip slots. Adding a step to an empty pattern creates a 2-bar clip, and launches it if Live is playing. The pattern shown is the playing clip, or else the first clip on Track 1.
 
@@ -290,7 +301,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 ```
 cd tests
 /opt/local/bin/python3.11 test_session.py     # session mode: 70 checks
-/opt/local/bin/python3.11 test_sequencer.py   # sequencer: 118 checks
+/opt/local/bin/python3.11 test_sequencer.py   # sequencer: 131 checks
 ```
 
 Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE_APP` if Live isn't in `/Applications/Ableton Live 12 Suite.app`. The tests don't replace trying it on the device: real timing and audio only happen in Live.
@@ -326,3 +337,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `561b380` | Sound controls target the selected sound's device directly (they were dark with macro-mapped library kits) |
 | `266257d` | Reselecting the control surface reloads the script's files; the load line in Log.txt shows which version is running |
 | `0fa00cf` | Finer sound controls: slower ramps (3–50 s full range) and smaller taps |
+| next | Velocity/Probability per sound and per step, with an 8-pad slider on the lower-left 4×4 |
