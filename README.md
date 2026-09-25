@@ -55,6 +55,7 @@ This list is updated as the project moves forward.
 | Sound controls (bottom-right 4×4): blue −/red + pads for the selected sound's first 4 blue-hand parameters, speed depends on velocity (soft = slow, hard = fast), tap = nudge, hold = continuous | 🧪 |
 | Selecting a sound moves Live's blue hand to its device; selecting a pad in Live syncs back | 🧪 |
 | Selecting a sound on the Launchpad shows its device in Live (selects Track 1, opens the Drum Rack chain and the device view) | 🧪 |
+| Note repeat pads (bottom row of the lower-right, orange): hold to play the selected sound repeated at 1/8, 1/8T, 1/16, 1/32 (Live's Note Repeat) | 🧪 |
 | Mute sounds: tap Print to Clip = mute/unmute the selected sound; hold Print to Clip + tap drum pads = mute/unmute those (Drum Rack pad mute). Muted pads are red, still light green when their notes play, and pulse red when selected | 🧪 |
 | Play area plays sound on Track 1 in record mode (track armed automatically while Record is on) | ✅ |
 | Record off: play-area pads are silent and only select the sound | 🧪 |
@@ -115,7 +116,7 @@ This list is updated as the project moves forward.
    - Don't load the stock *Launchpad_Pro_MK3* script at the same time.
 
    Use the **MIDI** port, not the DAW port. In programmer mode the Launchpad only talks on the MIDI port. The dropdowns cut the names short ("Launchpad Pro M…"), so check the Ports list afterwards: the entry renamed "Paunchpad Input/Output (…)" must be the MIDI one.
-3. For the sequencer, Track 1 should be a MIDI track with a Drum Rack or an instrument, and its input set to *All Channels* (or channel 9).
+3. For the sequencer, Track 1 should be a MIDI track with a Drum Rack or an instrument, and its MIDI input set to *All Channels*. Drum pads send on channel 9, and the repeat pads on channels 10–13.
 4. For low latency, use wired audio output with a 128-sample buffer. Bluetooth headphones add around 200 ms.
 
 To load changes after editing the script, set Control Surface to None and back to Paunchpad. The script reloads its own files each time it's selected, because Live on its own keeps running the old code until you restart it. Log messages go to `~/Library/Preferences/Ableton/Live 12.x/Log.txt` (search for `Paunchpad`). Each load writes `Paunchpad: loaded (files modified <time>)`, so you can check which version is running.
@@ -164,7 +165,7 @@ Press **Sequencer** to enter and **Session** to leave. The sequencer edits Track
 │ C1+12 C1+13 C1+14 C1+15       │ P1 −  P1 +  P2 −  P2 +            │ (Micro Steps)
 │ C1+8  …                       │ P3 −  P3 +  P4 −  P4 +            │ (Print to Clip)
 │ C1+4  …                       │  (unused)                         │
-│ C1    C1+1  C1+2  C1+3        │  (unused)                         │
+│ C1    C1+1  C1+2  C1+3        │ 1/8   1/8T  1/16  1/32  (repeat)  │
 └───────────────────────────────┴───────────────────────────────────┘
 ```
 
@@ -184,6 +185,7 @@ Press **Sequencer** to enter and **Session** to leave. The sequencer edits Track
 | ← → | Shift the drum pads by 4 notes (one row) |
 | Shift + ← → | Previous / next page (loops longer than 32 steps) |
 | Blue pad (−) / red pad (+), bottom-right | Lower / raise one of the selected sound's first 4 blue-hand parameters (P1–P4 in the diagram). Tap = small nudge, hold = keeps moving. The harder you hit, the faster: soft ≈ 25 s for the full range, hard ≈ 1.7 s. A tap moves 0.1% (soft) to about 2% (hard). Holding sweeps smoothly (about 66 updates a second). On/off and switch-type parameters step one value at a time. The pad turns white while held |
+| Orange pads (bottom row, lower-right) | Note repeat: hold to play the **selected sound** repeated at 1/8, 1/8T, 1/16 or 1/32, in time with Live's tempo (Live's Note Repeat, as on Push). Holding two: the last pressed rate wins. White while held. Not in Velocity/Probability/Mutation, where that row is the slider |
 | **Play** | Launch the selected pattern (starts Live). Press again to stop |
 | **Record** | Toggle record mode (red). In record mode pads sound, and pads played while the pattern runs go on the nearest step with their velocity. Record off = select mode: pads are silent |
 
@@ -281,6 +283,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 - **Selected-step flash:** the Launchpad's own flashing is slow and restarts whenever a pad is resent, so the selected step is flashed by the script from a 125 ms `Live.Base.Timer` that runs only in the slider views.
 - **Note refresh:** after every edit the script re-reads the pattern's notes itself instead of waiting for Live's notes notification, so the slider and steps update immediately.
 - **LED updates:** a pad is only sent a colour when its colour changes. Resending a flashing or pulsing colour restarts the animation, so a selected step used to stop flashing whenever the playhead moved. The animated colours are cached objects, so the same colour is recognised as unchanged.
+- **Note repeat pads:** each is a *playable and listenable* pad translated to the selected sound's note, on its own channel (10–13). Four pads on one note/channel would leave only one reachable in Live's MIDI map. While one is held, the script turns on Live's Note Repeat (`c_instance.note_repeat`, as Push does) at that pad's rate (0.5, 1/3, 0.25, 0.125 beats), and turns it off on release. Changing the selected sound retargets them.
 - **Pad feedback:** each time the playhead moves to a new step, the script works out which sounds are playing (notes that started on that step or earlier and are still within their gate length) and lights their pads green.
 - **Leaving the sequencer** returns every pad to its programmer-mode note.
 
@@ -314,7 +317,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 ```
 cd tests
 /opt/local/bin/python3.11 test_session.py     # session mode: 78 checks
-/opt/local/bin/python3.11 test_sequencer.py   # sequencer: 177 checks
+/opt/local/bin/python3.11 test_sequencer.py   # sequencer: 197 checks
 ```
 
 Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE_APP` if Live isn't in `/Applications/Ableton Live 12 Suite.app`. The tests don't replace trying it on the device: real timing and audio only happen in Live.
@@ -327,7 +330,7 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 |---|---|
 | Launchpad dark or not responding | Control Surface input/output must be the **LPProMK3 MIDI** port, not DAW |
 | Pad pressure (aftertouch) reaches armed tracks | Pad presses themselves are handled by the script, but aftertouch passes through. Turn aftertouch off in the Launchpad's settings, or set other tracks' MIDI input to something other than the Launchpad |
-| Play area silent in the sequencer | Pads only sound with **Record on** (with Record off they just select). Turn Track ✔ on for the LPProMK3 MIDI input. Track 1 must be a MIDI track with an instrument and its input on All Channels or channel 9 |
+| Play area silent in the sequencer | Pads only sound with **Record on** (with Record off they just select; the orange repeat pads always sound). Turn Track ✔ on for the LPProMK3 MIDI input. Track 1 must be a MIDI track with an instrument and its input on All Channels |
 | Sounds are late | Use wired audio output and a small buffer; Bluetooth adds about 200 ms |
 | A change doesn't show up after reloading | Check the `Paunchpad: loaded (files modified …)` line in Log.txt. Versions from before `__init__.py` reloaded its files need one Live restart |
 | No playhead | The pattern clip has to be playing: press Play in the sequencer, or launch the clip |
@@ -359,3 +362,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `9816fc5` | Selecting a sound shows its device in Live's device view |
 | `6c3dd09` | Mute sounds with Print to Clip + pad; muted pads red, still light when played |
 | `9d42e34` | Tapping Print to Clip mutes/unmutes the selected sound |
+| next | Orange note-repeat pads for the selected sound: 1/8, 1/8T, 1/16, 1/32 |

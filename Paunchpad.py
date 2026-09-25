@@ -321,6 +321,7 @@ class Paunchpad(ControlSurface):
             name='Drum_Sequencer',
             is_enabled=False,
             target_track_index=SEQUENCER_TRACK_INDEX,
+            note_repeat=self._c_instance.note_repeat,
             layer=Layer(
                 matrix='clip_launch_matrix',
                 view_buttons='scene_launch_buttons',

@@ -38,6 +38,13 @@ DEFAULT_VELOCITY = 100
 # Play-area notes are translated onto their own MIDI channel (9), so a drum
 # note never collides with the programmer-mode note of another pad.
 PLAY_CHANNEL = 8
+# Note-repeat pads: bottom row of the lower-right 4x4, playing the selected
+# sound through Live's Note Repeat at 1/8, 1/8T, 1/16, 1/32 (rates in beats).
+# Each uses its own channel (10-13): all four play the same note, and Live can
+# only route one pad per note/channel to the script (same for the drum pads).
+REPEAT_ROW = 7
+REPEAT_RATES = (0.5, 1.0 / 3, 0.25, 0.125)
+REPEAT_FIRST_CHANNEL = 9
 TIME_EPSILON = 1e-4
 
 # Pattern sync rates in beats, in LPP MK3 order: 1/4, 1/4T, 1/8, 1/8T, 1/16, 1/16T, 1/32, 1/32T
@@ -69,6 +76,8 @@ PEACH = Rgb.CREAM.midi_value
 PROBABILITY_COLOR = Rgb.PURPLE.midi_value
 MUTATION_COLOR = Rgb.AQUA.midi_value
 MUTED_PAD = Rgb.RED.midi_value
+REPEAT_COLOR = Rgb.ORANGE.midi_value
+REPEAT_HELD_COLOR = WHITE
 # Print to Clip isn't needed (steps are written straight into clips), so it's
 # the mute button: tap it to mute/unmute the selected sound, or hold it and
 # tap drum pads to mute/unmute those.
@@ -136,9 +145,11 @@ class DrumSequencerComponent(Component):
     next_page_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
 
     @depends(device_provider=None)
-    def __init__(self, target_track_index=0, device_provider=None, clock=time.time, *a, **k):
+    def __init__(self, target_track_index=0, device_provider=None, note_repeat=None, clock=time.time, *a, **k):
         super(DrumSequencerComponent, self).__init__(*a, **k)
         self._device_provider = device_provider
+        self._note_repeat = note_repeat
+        self._held_repeat_pads = []
         self._clock = clock
         self._ramps = {}
         self._pad_colors = {}
@@ -189,6 +200,8 @@ class DrumSequencerComponent(Component):
             self._disarm_track()
             self._reset_interaction()
             self._stop_ramps()
+            self._held_repeat_pads = []
+            self._update_note_repeat()
             self._update_flash_timer()
 
     def _arm_track(self):
@@ -266,6 +279,7 @@ class DrumSequencerComponent(Component):
         if liveobj_valid(pad):
             self._selected_note = pad.note
             self._appoint_sound_device()
+            self._update_pad_modes()
             self._update_leds()
 
     @listens_group('chains')
@@ -529,6 +543,8 @@ class DrumSequencerComponent(Component):
         if col in CONTROL_COLUMNS:
             if row in SLIDER_ROWS and self._view in NOTE_VIEWS:
                 return 'slider'
+            if row == REPEAT_ROW:
+                return 'repeat'
             return 'control'
         return 'play'
 
@@ -547,9 +563,15 @@ class DrumSequencerComponent(Component):
     def _update_pad_modes(self):
         for button in self.matrix:
             row, col = button.coordinate
-            note = self._play_note(row, col) if self._pad_role(row, col) == 'play' else None
+            role = self._pad_role(row, col)
+            note = self._play_note(row, col) if role == 'play' else None
+            if role == 'repeat':
+                # Always sound: they play the selected sound.
+                button.set_mode(PlayableControl.Mode.playable_and_listenable)
+                button.identifier = self._selected_note
+                button.channel = REPEAT_FIRST_CHANNEL + col - CONTROL_COLUMNS[0]
             # Play-area pads only sound on the track in record mode; otherwise they just select.
-            if note is not None and self._record_mode:
+            elif note is not None and self._record_mode:
                 button.set_mode(PlayableControl.Mode.playable_and_listenable)
                 button.identifier = note
                 button.channel = PLAY_CHANNEL
@@ -576,6 +598,9 @@ class DrumSequencerComponent(Component):
             self._on_pattern_pressed(col)
         elif role == 'control':
             self._on_control_pressed(button, row, col)
+        elif role == 'repeat':
+            self._held_repeat_pads.append(col)
+            self._update_note_repeat()
         self._update_leds()
 
     @matrix.released
@@ -588,6 +613,9 @@ class DrumSequencerComponent(Component):
             note = self._play_note(row, col)
             if note in self._held_notes:
                 self._held_notes.remove(note)
+        if col in self._held_repeat_pads and row == REPEAT_ROW:
+            self._held_repeat_pads.remove(col)
+            self._update_note_repeat()
         self._ramps.pop((row, col), None)
         if not self._ramps:
             self._ramp_task.kill()
@@ -660,6 +688,17 @@ class DrumSequencerComponent(Component):
         else:
             self._select_note(note)
 
+    def _update_note_repeat(self):
+        """Live's Note Repeat is on while a repeat pad is held, at the last pressed pad's rate."""
+        note_repeat = self._note_repeat
+        if note_repeat is None:
+            return
+        if self._held_repeat_pads:
+            note_repeat.repeat_rate = REPEAT_RATES[self._held_repeat_pads[-1] - CONTROL_COLUMNS[0]]
+            note_repeat.enabled = True
+        else:
+            note_repeat.enabled = False
+
     def _toggle_mute(self, note):
         # Mutes the Drum Rack pad itself: silent at once, shown in Live, steps kept.
         rack = self._drum_rack
@@ -691,6 +730,7 @@ class DrumSequencerComponent(Component):
         # Always (re)appoint, so tapping the selected pad brings the blue hand back to it.
         self._appoint_sound_device()
         self._focus_sound_device()
+        self._update_pad_modes()  # repeat pads play the selected sound
 
     # --- Sound controls (lower-right 4x4) ----------------------------------
 
@@ -1020,6 +1060,8 @@ class DrumSequencerComponent(Component):
             return self._pattern_color(col)
         if role == 'control':
             return self._control_color(row, col)
+        if role == 'repeat':
+            return REPEAT_HELD_COLOR if col in self._held_repeat_pads else REPEAT_COLOR
         return BLACK
 
     def _control_color(self, row, col):

@@ -374,6 +374,7 @@ class CInstance(object):
     def __init__(self, song):
         self._song = song
         self.sent = []
+        self.note_repeat = LiveObj(enabled=False, repeat_rate=0.5)
         self.messages = []
 
     def song(self): return self._song

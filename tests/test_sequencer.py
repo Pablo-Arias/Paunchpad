@@ -36,7 +36,8 @@ check('pattern = slot 1 clip', seq._clip is T0.clip_slots[0].clip)
 check('Steps view button lit', led.get('cc', 79).get(0) == 3, led.get('cc', 79))
 check('selected pad (36) white', led.get('note', 11).get(0) == 3, led.get('note', 11))
 check('empty drum pad unlit (note 44 = row5 col0)', led.get('note', 31).get(0) == 0, led.get('note', 31))
-check('control area rows 3-4 unlit', all(led.get('note', pad(r, c)).get(0) == 0 for r in range(6, 8) for c in range(4, 8)))
+check('control area row 3 unlit, row 4 = orange repeat pads', [led.get('note', pad(r, c)).get(0) for r in (6, 7) for c in range(4, 8)] == [0] * 4 + [9] * 4,
+      [led.get('note', pad(r, c)).get(0) for r in (6, 7) for c in range(4, 8)])
 
 tap(cs, 'note', step_pad(0))
 check('tap step 1 adds C1 at 0.0', notes() == [(0.0, 36)], notes())
@@ -211,7 +212,7 @@ M.Clip.defer_notes = False
 clip.flush_notes()
 tap(cs, 'cc', 79)
 check('leaving the slider views stops the flash timer', not flash.running)
-check('Steps view: lower-right rows 3-4 unlit again', [led.get('note', pad(r, c)).get(0) for r in (6, 7) for c in range(4, 8)] == [0] * 8)
+check('Steps view: slider gone, repeat pads back', [led.get('note', pad(r, c)).get(0) for r in (6, 7) for c in range(4, 8)] == [0] * 4 + [9] * 4)
 tap(cs, 'note', pad(7, 2))
 
 # Pattern settings (CC 69)
@@ -464,6 +465,35 @@ check('tapping it again unmutes it', rack.drum_pads[39].mute is False)
 press(cs, 'cc', 19); tap(cs, 'note', pad(7, 1)); release(cs, 'cc', 19)
 check('hold + pad still mutes only that pad, not the selected one', rack.drum_pads[37].mute is True and rack.drum_pads[39].mute is False)
 press(cs, 'cc', 19); tap(cs, 'note', pad(7, 1)); release(cs, 'cc', 19)
+
+# Note repeat pads (bottom row of the lower-right 4x4)
+nr = c.note_repeat
+tap(cs, 'note', pad(7, 2))                                   # select 38
+rp = [pads[7][cc] for cc in range(4, 8)]
+check('repeat pads play the selected sound on channels 10-13',
+      [(e._msg_identifier, e._msg_channel) for e in rp] == [(38, 9), (38, 10), (38, 11), (38, 12)],
+      [(e._msg_identifier, e._msg_channel) for e in rp])
+check('repeat pads sound on the track (non-consuming)', all(e.script_forwarding == ScriptForwarding.non_consuming for e in rp))
+for cc, rate, name in ((4, 0.5, '1/8'), (5, 1.0 / 3, '1/8T'), (6, 0.25, '1/16'), (7, 0.125, '1/32')):
+    press(cs, 'note', pad(7, cc))
+    check('hold %s pad -> Note Repeat on at %s' % (name, name), nr.enabled and abs(nr.repeat_rate - rate) < 1e-9, (nr.enabled, nr.repeat_rate))
+    check('held repeat pad lights white', led.get('note', pad(7, cc)).get(0) == 3)
+    release(cs, 'note', pad(7, cc))
+    check('release -> Note Repeat off', not nr.enabled)
+press(cs, 'note', pad(7, 4)); press(cs, 'note', pad(7, 7))
+check('two held: last pressed rate wins (1/32)', nr.enabled and nr.repeat_rate == 0.125)
+release(cs, 'note', pad(7, 7))
+check('release it: back to the other held rate (1/8)', nr.enabled and nr.repeat_rate == 0.5)
+release(cs, 'note', pad(7, 4))
+check('all released: off', not nr.enabled)
+tap(cs, 'note', pad(7, 0))
+check('selecting another sound retargets the repeat pads (36)', all(e._msg_identifier == 36 for e in rp), [e._msg_identifier for e in rp])
+H.rebuild(cs)
+reachable = set(id(v) for v in cs._forwarding_registry.values())
+check('all 64 pads still reachable with repeat pads', not [e.name for row in pads for e in row if id(e) not in reachable])
+press(cs, 'note', pad(7, 6)); tap(cs, 'cc', 93)
+check('leaving the sequencer turns Note Repeat off', not nr.enabled)
+release(cs, 'note', pad(7, 6)); tap(cs, 'cc', 97); tap(cs, 'note', pad(7, 2))
 
 # Leaving
 tap(cs, 'cc', 93)
