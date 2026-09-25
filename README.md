@@ -78,6 +78,18 @@ This list is updated as the project moves forward.
 | In Velocity/Probability/Mutation: tap steps to select (the selected step flashes white every 125 ms), all 16 drum pads still select sounds, sound controls stay above the slider, and the slider follows the selected step | 🧪 |
 | Play-area notes sent on MIDI channel 9, so they never collide with pad notes | 🧪 |
 
+### Melodic sequencer (Push-style)
+| Feature | Status |
+|---|---|
+| Projects button enters it · Session leaves it · Sequencer switches to the drum sequencer | 🧪 |
+| Edits the selected track's highlighted clip slot (creates a 1-bar clip on the first note) | 🧪 |
+| 7 rows = 7 notes of Live's scale (chromatic with Scale mode off), root rows dim blue · 8 columns = steps | 🧪 |
+| Tap to add/remove a note · hold a note + press a later pad in its row = longer note · Clear + pad deletes | 🧪 |
+| Up/Down = one scale note · Shift+Up/Down = one octave · Left/Right = page | 🧪 |
+| Bottom row = loop selector (one pad per 8-step page): tap = show page, hold + press = loop those pages | 🧪 |
+| Scene buttons = step resolution 1/4 … 1/32T | 🧪 |
+| Green playhead column (white over notes), view follows the playhead · Play launches/stops the clip | 🧪 |
+
 ### Planned
 | Feature | Status |
 |---|---|
@@ -88,7 +100,7 @@ This list is updated as the project moves forward.
 | Pattern start point (Shift in Pattern Settings) | 📋 |
 | Playback direction (row 2 of Pattern Settings) | 📋 |
 | Micro Steps view | 📋 |
-| Chromatic / scale (melodic) sequencer tracks | 📋 |
+| Melodic sequencer: note velocity/length editing, duplicate page, playable keyboard layout | 📋 |
 | Note / Chord / Custom modes on the top-row buttons | 📋 |
 | Tempo and swing (Shift + Device / Stop Clip on the LPP) | 📋 |
 | Show the current page when Shift is held | 📋 |
@@ -236,6 +248,33 @@ The slider shows and sets the value of the **selected sound's note on the select
 
 ---
 
+### Melodic sequencer mode
+
+Press **Projects** to enter, **Session** to leave (or **Sequencer** for the drum sequencer). It works like Push's 64-pad melodic sequencer, on the **selected track's highlighted clip slot**: click a slot in Live, or use Shift + pad in session mode. The selected track must be a MIDI track.
+
+```
+rows 1–7   seven notes of Live's scale, highest at the top      ← Up/Down: one note
+           (root-note rows dim blue; chromatic if Scale is off)    Shift+Up/Down: octave
+           columns = 8 steps of the page shown                   ← Left/Right: page
+row 8      loop selector: one pad per page of 8 steps
+           (white = page shown, green = page playing, dim = in the loop)
+scene buttons (top to bottom): 1/4 1/4T 1/8 1/8T 1/16 1/16T 1/32 1/32T
+```
+
+| Control | Action |
+|---|---|
+| Pad | Add a note (velocity 100, one step long), or remove the note there, including by tapping any part of a long note |
+| Hold a note + press a later pad in the same row | The note lasts until there |
+| Clear + pad | Delete the note |
+| Loop pad (tap) | Show that page |
+| Hold a loop pad + press another | Loop those pages (the clip's loop changes in Live) |
+| Scene buttons | Step resolution |
+| Play | Launch the clip (starts Live) or stop |
+
+- **Adding the first note:** if the slot is empty, a 1-bar clip is created, and launched if Live is playing.
+- **Rows:** the bottom row starts on the root note from C3 up, following Live's key and scale (Live 12 Scale settings).
+- **Playhead:** a green column (white over notes). The view follows it to the next page, unless you're looking at another page.
+
 ## How it works
 
 ### Programmer mode
@@ -300,11 +339,12 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 | `Mixer.py` | Mixer with send selection on the scene buttons |
 | `Sequencer.py` | `DrumSequencerComponent`: the drum step sequencer and sound controls |
 | `ParameterControl.py` | `ParameterRamp`: velocity-sensitive decrease/increase of a parameter while a pad is held |
+| `Melodic.py` | `MelodicSequencerComponent`: the Push-style melodic step sequencer |
 | `Skin.py` | Stock Launchpad Pro MK3 colours plus Paunchpad's mode-button colours |
 | `tests/` | Offline test harness (see below) |
 
 **Modes:**
-- *Main modes*: `session` / `sequencer`, on the Session and Sequencer buttons.
+- *Main modes*: `session` / `sequencer` / `melodic`, on the Session, Sequencer and Projects buttons.
 - *Session modes*: `launch` / `overview`, on the Session button held.
 - *Mixer modes*: `track_select`, `arm`, `mute`, `solo`, `stop`, `volume`, `pan`, `sends`, `device`, on the bottom row.
 
@@ -317,7 +357,8 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 ```
 cd tests
 /opt/local/bin/python3.11 test_session.py     # session mode: 78 checks
-/opt/local/bin/python3.11 test_sequencer.py   # sequencer: 197 checks
+/opt/local/bin/python3.11 test_sequencer.py   # drum sequencer: 202 checks
+/opt/local/bin/python3.11 test_melodic.py     # melodic sequencer: 46 checks
 ```
 
 Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE_APP` if Live isn't in `/Applications/Ableton Live 12 Suite.app`. The tests don't replace trying it on the device: real timing and audio only happen in Live.
@@ -365,3 +406,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `bf105ed` | Orange note-repeat pads for the selected sound: 1/8, 1/8T, 1/16, 1/32 |
 | `d20d5d0` | Track 1 armed for the whole sequencer session, so the repeat pads are heard with Record off |
 | `e9703bf` | Muted sounds: dim red, flash bright red (never green), red steps |
+| next | Push-style melodic step sequencer on the Projects button |

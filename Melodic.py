@@ -1,0 +1,494 @@
+from __future__ import absolute_import, print_function, unicode_literals
+from collections import defaultdict
+import Live
+from ableton.v2.base import clamp, listens, listens_group, liveobj_valid
+from ableton.v2.control_surface import Component
+from ableton.v2.control_surface.control import ButtonControl, control_list, control_matrix
+from novation.colors import Rgb
+from novation.util import get_midi_color_value_for_track
+
+from .Sequencer import DEFAULT_SYNC_RATE, SYNC_RATES, TIME_EPSILON, pad_note
+
+WIDTH = 8
+NOTE_ROWS = 7                 # rows 0-6: pitches, top row = highest
+LOOP_ROW = 7                  # bottom row: loop selector, one pad per page
+STEPS_PER_PAGE = WIDTH
+NEW_CLIP_LENGTH = 4.0         # beats: a new clip is one bar
+DEFAULT_VELOCITY = 100
+DEFAULT_ROOT_OCTAVE_NOTE = 60  # the bottom row starts on the root note from C3 up
+CHROMATIC = tuple(range(12))
+
+BLACK = Rgb.BLACK.midi_value
+DIM = Rgb.DARK_GREY.midi_value
+WHITE = Rgb.WHITE.midi_value
+ROOT_ROW = Rgb.BLUE_HALF.midi_value       # empty cells of root-note rows (Push: root = blue)
+PLAYHEAD_COLUMN = Rgb.GREEN_HALF.midi_value
+PLAYHEAD_NOTE = WHITE
+PAGE_IN_LOOP = DIM
+PAGE_SHOWN = WHITE
+PAGE_PLAYING = Rgb.GREEN.midi_value
+RESOLUTION_SELECTED = WHITE
+RESOLUTION_OTHER = DIM
+
+
+class MelodicSequencerComponent(Component):
+    """
+    A Push-style melodic step sequencer on the full grid, editing the MIDI clip
+    in the selected track's highlighted clip slot.
+
+    Rows 1-7: seven consecutive notes of Live's scale (chromatic when Scale mode
+    is off), lowest at the bottom; columns: 8 steps. Row 8: loop selector, one
+    pad per page of 8 steps. Scene launch buttons: step resolution.
+    """
+    matrix = control_matrix(ButtonControl)
+    resolution_buttons = control_list(ButtonControl, control_count=len(SYNC_RATES))
+    up_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
+    down_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
+    left_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
+    right_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
+    octave_up_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
+    octave_down_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
+    clear_button = ButtonControl(color='Action.Delete', pressed_color='Action.DeletePressed')
+    shift_button = ButtonControl(color='DefaultButton.Off', pressed_color='DefaultButton.Off')
+    play_button = ButtonControl()
+
+    def __init__(self, *a, **k):
+        super(MelodicSequencerComponent, self).__init__(*a, **k)
+        self._track = None
+        self._slot = None
+        self._clip = None
+        self._resolution = DEFAULT_SYNC_RATE
+        self._row_offset = None       # index into the scale notes of the bottom row
+        self._page = 0
+        self._notes = []              # notes in the loop: (start step, length in steps, note)
+        self._playhead_step = None
+        self._held_cells = []         # (step, pitch) in press order
+        self._edited_cells = set()
+        self._pending_removal = set()
+        self._held_loop_pads = []
+        self._pad_colors = {}
+        self.__on_selected_track_changed.subject = self.song.view
+        self.__on_highlighted_slot_changed.subject = self.song.view
+        self.__on_song_is_playing_changed.subject = self.song
+        for name, listener in (('root_note', self.__on_scale_changed),
+                               ('scale_name', self.__on_scale_changed_name),
+                               ('scale_mode', self.__on_scale_mode_changed)):
+            try:
+                listener.subject = self.song
+            except Exception:
+                pass  # Live without song scales: chromatic
+        self._update_target()
+
+    # --- Target: selected track, highlighted clip slot ----------------------
+
+    @listens('selected_track')
+    def __on_selected_track_changed(self):
+        self._update_target()
+
+    @listens('highlighted_clip_slot')
+    def __on_highlighted_slot_changed(self):
+        self._update_target()
+
+    def _update_target(self):
+        view = self.song.view
+        track = view.selected_track
+        if not liveobj_valid(track) or not track.has_midi_input:
+            track = None
+        slot = view.highlighted_clip_slot if track is not None else None
+        if liveobj_valid(slot) and slot.canonical_parent != track:
+            slot = None
+        self._track = track
+        self.__on_track_color_changed.subject = track
+        if slot != self._slot:
+            self._slot = slot
+            self.__on_slot_has_clip_changed.subject = slot
+            self._page = 0
+        self._update_clip()
+
+    @listens('color')
+    def __on_track_color_changed(self):
+        self._update_leds()
+
+    @listens('has_clip')
+    def __on_slot_has_clip_changed(self):
+        self._update_clip()
+
+    def _update_clip(self):
+        slot = self._slot
+        clip = slot.clip if liveobj_valid(slot) and slot.has_clip and slot.clip.is_midi_clip else None
+        if clip != self._clip:
+            self._clip = clip
+            self.__on_notes_changed.subject = clip
+            self.__on_loop_end_changed.subject = clip
+            self.__on_loop_start_changed.subject = clip
+            self.__on_playing_position_changed.subject = clip
+            self.__on_playing_status_changed.subject = clip
+        self._refresh_notes()
+
+    @listens('notes')
+    def __on_notes_changed(self):
+        self._refresh_notes()
+
+    @listens('loop_end')
+    def __on_loop_end_changed(self):
+        self._refresh_notes()
+
+    @listens('loop_start')
+    def __on_loop_start_changed(self):
+        self._refresh_notes()
+
+    @listens('playing_position')
+    def __on_playing_position_changed(self):
+        self._update_playhead()
+
+    @listens('playing_status')
+    def __on_playing_status_changed(self):
+        self._update_playhead()
+
+    @listens('is_playing')
+    def __on_song_is_playing_changed(self):
+        self._update_leds()
+
+    # --- Scale ------------------------------------------------------------
+
+    @listens('root_note')
+    def __on_scale_changed(self):
+        self._update_leds()
+
+    @listens('scale_name')
+    def __on_scale_changed_name(self):
+        self._update_leds()
+
+    @listens('scale_mode')
+    def __on_scale_mode_changed(self):
+        self._update_leds()
+
+    def _root_note(self):
+        return getattr(self.song, 'root_note', 0)
+
+    def _intervals(self):
+        if not getattr(self.song, 'scale_mode', False):
+            return CHROMATIC
+        intervals = tuple(getattr(self.song, 'scale_intervals', ()) or ())
+        return intervals or CHROMATIC
+
+    def _scale_notes(self):
+        root, intervals = self._root_note(), set(self._intervals())
+        return [n for n in range(128) if (n - root) % 12 in intervals]
+
+    def _default_offset(self, notes):
+        root = self._root_note()
+        start = next((n for n in range(DEFAULT_ROOT_OCTAVE_NOTE, 128) if (n - root) % 12 == 0), 0)
+        return notes.index(start) if start in notes else 0
+
+    def _row_pitches(self):
+        """Pitches of the note rows, bottom row first."""
+        notes = self._scale_notes()
+        if self._row_offset is None:
+            self._row_offset = self._default_offset(notes)
+        self._row_offset = clamp(self._row_offset, 0, max(0, len(notes) - NOTE_ROWS))
+        return notes[self._row_offset:self._row_offset + NOTE_ROWS]
+
+    def _pitch_for_row(self, row):
+        pitches = self._row_pitches()
+        index = NOTE_ROWS - 1 - row
+        return pitches[index] if index < len(pitches) else None
+
+    # --- Timing -------------------------------------------------------------
+
+    @property
+    def step_length(self):
+        return SYNC_RATES[self._resolution]
+
+    def _loop_start(self):
+        return self._clip.loop_start if liveobj_valid(self._clip) else 0.0
+
+    def _num_steps(self):
+        if not liveobj_valid(self._clip):
+            return int(round(NEW_CLIP_LENGTH / self.step_length))
+        return max(1, int(round((self._clip.loop_end - self._clip.loop_start) / self.step_length)))
+
+    def _num_pages(self):
+        return (self._num_steps() + STEPS_PER_PAGE - 1) // STEPS_PER_PAGE
+
+    def _step_time(self, step):
+        return self._loop_start() + step * self.step_length
+
+    def _cell_step(self, col):
+        return self._page * STEPS_PER_PAGE + col
+
+    def _current_playhead_step(self):
+        clip = self._clip
+        if not liveobj_valid(clip) or not clip.is_playing:
+            return None
+        step = int((clip.playing_position - clip.loop_start) / self.step_length + TIME_EPSILON)
+        return step if 0 <= step < self._num_steps() else None
+
+    def _update_playhead(self):
+        step = self._current_playhead_step()
+        if step != self._playhead_step:
+            previous = self._playhead_step
+            self._playhead_step = step
+            # Follow the playhead to the next page, unless another page is being looked at.
+            if step is not None and (previous is None or previous // STEPS_PER_PAGE == self._page):
+                self._page = step // STEPS_PER_PAGE
+            self._update_leds()
+
+    # --- Notes ----------------------------------------------------------
+
+    def _refresh_notes(self):
+        notes = []
+        clip = self._clip
+        if liveobj_valid(clip):
+            span = self._num_steps() * self.step_length
+            for note in clip.get_notes_extended(0, 128, self._loop_start(), span):
+                start = int((note.start_time - self._loop_start()) / self.step_length + TIME_EPSILON)
+                length = max(1, int(round(note.duration / self.step_length)))
+                notes.append((start, length, note))
+        self._notes = notes
+        self._page = clamp(self._page, 0, self._num_pages() - 1)
+        self._playhead_step = self._current_playhead_step()
+        self._update_leds()
+
+    def _note_at(self, step, pitch):
+        """(start step, length, note) of the note covering a cell, if any."""
+        for start, length, note in self._notes:
+            if note.pitch == pitch and start <= step < start + length:
+                return start, length, note
+        return None
+
+    def _ensure_clip(self):
+        if liveobj_valid(self._clip):
+            return True
+        slot = self._slot
+        if not liveobj_valid(slot) or slot.has_clip:
+            return False
+        slot.create_clip(NEW_CLIP_LENGTH)
+        self._update_clip()
+        if self.song.is_playing and liveobj_valid(self._clip):
+            slot.fire()
+        return liveobj_valid(self._clip)
+
+    def _add_note(self, step, pitch):
+        if not self._ensure_clip():
+            return
+        self._clip.add_new_notes((Live.Clip.MidiNoteSpecification(
+            pitch=pitch, start_time=self._step_time(step), duration=self.step_length,
+            velocity=DEFAULT_VELOCITY, mute=False),))
+        self._refresh_notes()
+
+    def _remove_note(self, note):
+        if liveobj_valid(self._clip):
+            self._clip.remove_notes_by_id([note.note_id])
+            self._refresh_notes()
+
+    def _set_length(self, step, pitch, length):
+        clip = self._clip
+        if not liveobj_valid(clip):
+            return
+        notes = clip.get_notes_extended(pitch, 1, self._step_time(step), self.step_length - TIME_EPSILON)
+        for note in notes:
+            note.duration = length * self.step_length
+        clip.apply_note_modifications(notes)
+        self._refresh_notes()
+
+    # --- Pads -------------------------------------------------------------
+
+    @matrix.pressed
+    def matrix(self, button):
+        row, col = button.coordinate
+        if row == LOOP_ROW:
+            self._on_loop_pad_pressed(col)
+        else:
+            self._on_cell_pressed(self._cell_step(col), self._pitch_for_row(row))
+        self._update_leds()
+
+    @matrix.released
+    def matrix(self, button):
+        row, col = button.coordinate
+        if row == LOOP_ROW:
+            if col in self._held_loop_pads:
+                self._held_loop_pads.remove(col)
+        else:
+            self._on_cell_released(self._cell_step(col), self._pitch_for_row(row))
+        self._update_leds()
+
+    def _on_cell_pressed(self, step, pitch):
+        if pitch is None or step >= self._num_steps() and liveobj_valid(self._clip):
+            return
+        existing = self._note_at(step, pitch)
+        if self.clear_button.is_pressed:
+            if existing:
+                self._remove_note(existing[2])
+            return
+        held = [cell for cell in self._held_cells if cell[1] == pitch]
+        if held:
+            # Hold a note and press a later pad in its row: the note lasts until there.
+            first_step = held[0][0]
+            start = self._note_at(first_step, pitch)
+            if start and step > start[0]:
+                self._set_length(start[0], pitch, step - start[0] + 1)
+                self._edited_cells.add(held[0])
+            return
+        self._held_cells.append((step, pitch))
+        if existing:
+            self._pending_removal.add((step, pitch))
+        else:
+            self._add_note(step, pitch)
+            self._edited_cells.add((step, pitch))
+
+    def _on_cell_released(self, step, pitch):
+        cell = (step, pitch)
+        if cell in self._held_cells:
+            self._held_cells.remove(cell)
+            if cell in self._pending_removal and cell not in self._edited_cells:
+                existing = self._note_at(step, pitch)
+                if existing:
+                    self._remove_note(existing[2])
+        self._pending_removal.discard(cell)
+        self._edited_cells.discard(cell)
+
+    def _on_loop_pad_pressed(self, col):
+        page = self._page // WIDTH * WIDTH + col
+        if self._held_loop_pads:
+            # Hold one page and press another: loop that range, like Push.
+            first = self._page // WIDTH * WIDTH + self._held_loop_pads[0]
+            self._set_loop_pages(min(first, page), max(first, page))
+        elif page < self._num_pages() or not liveobj_valid(self._clip):
+            self._page = page
+        self._held_loop_pads.append(col)
+
+    def _set_loop_pages(self, first, last):
+        clip = self._clip
+        if not liveobj_valid(clip):
+            return
+        page_length = STEPS_PER_PAGE * self.step_length
+        start = clip.loop_start + 0.0  # pages are counted from the current loop start
+        new_start = start + first * page_length
+        new_end = start + (last + 1) * page_length
+        if new_start >= clip.loop_end:
+            clip.loop_end = new_end
+            clip.loop_start = new_start
+        else:
+            clip.loop_start = new_start
+            clip.loop_end = new_end
+        if clip.end_marker < new_end:
+            clip.end_marker = new_end
+        self._page = 0
+        self._refresh_notes()
+
+    # --- Buttons ----------------------------------------------------------
+
+    @resolution_buttons.pressed
+    def resolution_buttons(self, button):
+        self._resolution = button.index
+        self._page = 0
+        self._refresh_notes()
+
+    def _scroll_rows(self, delta):
+        self._row_pitches()
+        self._row_offset += delta
+        self._row_pitches()  # clamps
+        self._update_leds()
+
+    @up_button.pressed
+    def up_button(self, _):
+        self._scroll_rows(1)
+
+    @down_button.pressed
+    def down_button(self, _):
+        self._scroll_rows(-1)
+
+    # Shift + Up/Down (combo elements): an octave.
+    @octave_up_button.pressed
+    def octave_up_button(self, _):
+        self._scroll_rows(len(self._intervals()))
+
+    @octave_down_button.pressed
+    def octave_down_button(self, _):
+        self._scroll_rows(-len(self._intervals()))
+
+    @left_button.pressed
+    def left_button(self, _):
+        self._page = max(0, self._page - 1)
+        self._update_leds()
+
+    @right_button.pressed
+    def right_button(self, _):
+        self._page = min(self._num_pages() - 1, self._page + 1)
+        self._update_leds()
+
+    @play_button.pressed
+    def play_button(self, _):
+        if self.song.is_playing:
+            self.song.stop_playing()
+        elif liveobj_valid(self._slot) and self._slot.has_clip:
+            self._slot.fire()
+        else:
+            self.song.start_playing()
+
+    # --- LEDs -------------------------------------------------------------
+
+    def set_matrix(self, matrix):
+        self.matrix.set_control_element(matrix)
+        self._pad_colors = {}
+        self._update_leds()
+
+    def update(self):
+        super(MelodicSequencerComponent, self).update()
+        self._pad_colors = {}
+        self._update_target()
+
+    def on_enabled_changed(self):
+        super(MelodicSequencerComponent, self).on_enabled_changed()
+        self._held_cells, self._held_loop_pads = [], []
+        self._edited_cells, self._pending_removal = set(), set()
+        if self.is_enabled():
+            self._update_target()
+
+    def _track_color(self):
+        return get_midi_color_value_for_track(self._track) if liveobj_valid(self._track) else DIM
+
+    def _update_leds(self):
+        if not self.is_enabled():
+            return
+        track_color = self._track_color()
+        root = self._root_note()
+        for button in self.matrix:
+            row, col = button.coordinate
+            color = self._loop_pad_color(col) if row == LOOP_ROW else self._cell_color(row, col, track_color, root)
+            if self._pad_colors.get((row, col)) != color:
+                self._pad_colors[(row, col)] = color
+                button.color = color
+        for button in self.resolution_buttons:
+            button.color = RESOLUTION_SELECTED if button.index == self._resolution else RESOLUTION_OTHER
+        notes = self._scale_notes()
+        self.up_button.enabled = self._row_offset is not None and self._row_offset < len(notes) - NOTE_ROWS
+        self.down_button.enabled = bool(self._row_offset)
+        self.left_button.enabled = self._page > 0
+        self.right_button.enabled = self._page < self._num_pages() - 1
+        self.play_button.color = 'Transport.PlayOn' if self.song.is_playing else 'Transport.PlayOff'
+
+    def _cell_color(self, row, col, track_color, root):
+        if self._track is None:
+            return BLACK
+        pitch = self._pitch_for_row(row)
+        step = self._cell_step(col)
+        if pitch is None or (liveobj_valid(self._clip) and step >= self._num_steps()):
+            return BLACK
+        note = self._note_at(step, pitch)
+        if step == self._playhead_step:
+            return PLAYHEAD_NOTE if note else PLAYHEAD_COLUMN
+        if note:
+            return track_color
+        return ROOT_ROW if (pitch - root) % 12 == 0 else BLACK
+
+    def _loop_pad_color(self, col):
+        if self._track is None:
+            return BLACK
+        page = self._page // WIDTH * WIDTH + col
+        if page >= self._num_pages():
+            return BLACK
+        if self._playhead_step is not None and page == self._playhead_step // STEPS_PER_PAGE:
+            return PAGE_PLAYING
+        return PAGE_SHOWN if page == self._page else PAGE_IN_LOOP

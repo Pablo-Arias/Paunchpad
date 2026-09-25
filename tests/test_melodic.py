@@ -1,0 +1,133 @@
+import logging
+import harness as H, mock_live as M
+from harness import tap, press, release
+
+class Collect(logging.Handler):
+    records = []
+    def emit(self, r): self.records.append(self.format(r))
+h = Collect(); h.setLevel(logging.WARNING); logging.getLogger().addHandler(h)
+results = []
+def check(name, cond, detail=''):
+    results.append(bool(cond)); print('%s %-60s %s' % ('PASS' if cond else 'FAIL', name, detail))
+
+cs, song, c = H.make()
+led = H.Led(c)
+def pad(row, col): return (8 - row) * 10 + col + 1
+def cell(row, col): return led.get('note', pad(row, col)).get(0)
+T2 = song.tracks[2]
+slot = T2.clip_slots[3]
+song.view.selected_track = T2
+song.view.highlighted_clip_slot = slot
+mel = cs._melodic
+track_color = None
+
+tap(cs, 'cc', 98)
+check('Projects -> melodic sequencer', cs._main_modes.selected_mode == 'melodic', cs._main_modes.selected_mode)
+check('Projects LED on, Sequencer/Session dim', (led.get('cc', 98).get(0), led.get('cc', 97).get(0), led.get('cc', 93).get(0)) == (3, 1, 1))
+check('rows = C major from C3 (bottom) up', mel._row_pitches() == [60, 62, 64, 65, 67, 69, 71], mel._row_pitches())
+check('root row (bottom note row) dim blue', [cell(6, cc) for cc in range(8)] == [43] * 8, [cell(6, cc) for cc in range(8)])
+check('other rows unlit', all(cell(r, cc) == 0 for r in range(6) for cc in range(8)))
+check('loop row: 1 bar at 1/16 = 2 pages (shown white, other dim)', [cell(7, cc) for cc in range(8)] == [3, 1] + [0] * 6, [cell(7, cc) for cc in range(8)])
+check('resolution buttons: 1/16 selected', led.get('cc', 49).get(0) == 3 and led.get('cc', 89).get(0) == 1)
+check('pads are script-only (not translated)', all(e._msg_identifier == pad(r, cc) for r, row in enumerate(cs._elements.pads_raw) for cc, e in enumerate(row)))
+
+tap(cs, 'note', pad(6, 0))
+check('tap on empty slot creates a 1-bar clip', slot.has_clip and slot.clip.loop_end == 4.0)
+clip = slot.clip
+def notes(): return sorted((n.start_time, n.pitch, n.duration) for n in clip._notes)
+check('...with C3 on step 1', notes() == [(0.0, 60, 0.25)], notes())
+track_color = cell(6, 0)
+check('note lit in the track colour', track_color not in (0, 43), track_color)
+tap(cs, 'note', pad(6, 0))
+check('tap again removes it', notes() == [])
+check('...and the cell is back to root blue', cell(6, 0) == 43)
+
+tap(cs, 'note', pad(4, 2))
+check('row 3 = E3: note 64 on step 3', notes() == [(0.5, 64, 0.25)], notes())
+press(cs, 'note', pad(4, 2)); tap(cs, 'note', pad(4, 5)); release(cs, 'note', pad(4, 2))
+check('hold + later pad in the row: note lasts 4 steps', notes() == [(0.5, 64, 1.0)], notes())
+check('long note lights its whole length', [cell(4, cc) for cc in range(2, 6)] == [track_color] * 4, [cell(4, cc) for cc in range(8)])
+tap(cs, 'note', pad(4, 4))
+check('tap on a long note (tail) removes it', notes() == [], notes())
+tap(cs, 'note', pad(0, 7))
+check('top row = B3 on step 8', notes() == [(1.75, 71, 0.25)], notes())
+press(cs, 'cc', 60); tap(cs, 'note', pad(0, 7)); release(cs, 'cc', 60)
+check('Clear + pad deletes', notes() == [])
+
+tap(cs, 'cc', 80)
+check('Up: one scale note (bottom row D3)', mel._row_pitches()[0] == 62, mel._row_pitches())
+press(cs, 'cc', 90); tap(cs, 'cc', 80); release(cs, 'cc', 90)
+check('Shift+Up: an octave (bottom row D4)', mel._row_pitches()[0] == 74, mel._row_pitches())
+press(cs, 'cc', 90); tap(cs, 'cc', 70); release(cs, 'cc', 90); tap(cs, 'cc', 70)
+check('back down to C3', mel._row_pitches()[0] == 60)
+song.scale_mode = False
+check('Scale mode off -> chromatic rows', mel._row_pitches() == list(range(mel._row_pitches()[0], mel._row_pitches()[0] + 7)), mel._row_pitches())
+song.scale_mode = True
+mel._row_offset = None
+song.root_note = 9
+check('A minor/major root: bottom row is A3 (69), blue', mel._row_pitches()[0] == 69 and cell(6, 1) == 43, mel._row_pitches())
+song.root_note = 0
+mel._row_offset = None
+mel._update_leds()
+
+clip.loop_end = clip.end_marker = 16.0
+check('4-bar loop = 8 pages', [cell(7, cc) for cc in range(8)] == [3] + [1] * 7, [cell(7, cc) for cc in range(8)])
+tap(cs, 'note', pad(7, 3))
+check('loop pad 4 shows page 4', mel._page == 3)
+tap(cs, 'note', pad(6, 0))
+check('...where step 1 is beat 6', notes() == [(6.0, 60, 0.25)], notes())
+tap(cs, 'cc', 91)
+check('Left: page 3', mel._page == 2)
+press(cs, 'note', pad(7, 0)); tap(cs, 'note', pad(7, 1)); release(cs, 'note', pad(7, 0))
+check('hold loop pad 1 + press 2: loop = 2 pages (2 beats... 4 beats)', (clip.loop_start, clip.loop_end) == (0.0, 4.0), (clip.loop_start, clip.loop_end))
+check('loop row shows 2 pages', [cell(7, cc) for cc in range(8)] == [3, 1] + [0] * 6, [cell(7, cc) for cc in range(8)])
+clip.loop_end = 16.0
+
+tap(cs, 'cc', 69)
+check('resolution 1/8 (3rd scene button)', mel.step_length == 0.5 and led.get('cc', 69).get(0) == 3)
+check('4 bars at 1/8 = 32 steps = 4 pages', mel._num_pages() == 4, mel._num_pages())
+tap(cs, 'cc', 49)
+
+tap(cs, 'note', pad(6, 2))
+clip.is_playing = True
+clip.playing_position = 0.5
+check('playhead column: empty cells green', cell(5, 2) == 27 and cell(0, 2) == 27, (cell(5, 2), cell(0, 2)))
+check('playhead over a note: white', cell(6, 2) == 3)
+check('loop row: playing page green', cell(7, 0) == 21, cell(7, 0))
+clip.playing_position = 2.0
+check('page follows the playhead', mel._page == 1 and cell(5, 0) == 27, (mel._page, cell(5, 0)))
+clip.is_playing = False
+song.is_playing = False
+f = slot.fired
+tap(cs, 'cc', 20)
+check('Play launches the clip', slot.fired == f + 1)
+
+song.view.highlighted_clip_slot = T2.clip_slots[0]
+check('selecting another slot edits its clip', mel._clip is T2.clip_slots[0].clip)
+audio = song.tracks[5]
+object.__setattr__(audio, 'has_midi_input', False)
+song.view.selected_track = audio
+check('audio track selected: grid dark', all(cell(r, cc) == 0 for r in range(8) for cc in range(8)))
+song.view.selected_track = T2; song.view.highlighted_clip_slot = slot
+
+H.rebuild(cs)
+reachable = set(id(v) for v in cs._forwarding_registry.values())
+check('all 64 pads reachable', not [e.name for row in cs._elements.pads_raw for e in row if id(e) not in reachable])
+
+tap(cs, 'cc', 97)
+check('Sequencer button -> drum sequencer', cs._main_modes.selected_mode == 'sequencer')
+tap(cs, 'cc', 98)
+check('Projects -> back to melodic', cs._main_modes.selected_mode == 'melodic')
+tap(cs, 'cc', 4)
+check('Volume from melodic -> session + volume faders', cs._main_modes.selected_mode == 'session' and cs._mixer_modes.selected_mode == 'volume')
+tap(cs, 'cc', 98)
+check('melodic drops the faders', cs._mixer_modes.selected_mode == 'track_select')
+tap(cs, 'cc', 93)
+check('Session -> clips', cs._main_modes.selected_mode == 'session')
+f = song.tracks[cs._session_ring.track_offset].clip_slots[cs._session_ring.scene_offset].fired
+tap(cs, 'note', 81)
+check('session pads launch clips again', song.tracks[cs._session_ring.track_offset].clip_slots[cs._session_ring.scene_offset].fired == f + 1)
+
+print('\npassed %d/%d' % (sum(results), len(results)))
+print('log warnings/errors:', len(Collect.records))
+for r in Collect.records[:3]: print(r[:3000])

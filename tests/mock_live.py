@@ -313,7 +313,8 @@ class Song(LiveObj):
             signature_numerator=4, signature_denominator=4, current_song_time=0.0, nudge_up=False,
             nudge_down=False, loop=False, punch_in=False, punch_out=False, back_to_arranger=False,
             count_in_duration=0, is_counting_in=False, exclusive_arm=True, exclusive_solo=True,
-            select_on_launch=True, swing_amount=0.0, appointed_device=None)
+            select_on_launch=True, swing_amount=0.0, appointed_device=None,
+            root_note=0, scale_name='Major', scale_intervals=(0, 2, 4, 5, 7, 9, 11), scale_mode=True)
         colors = [0xFF3636, 0xF66C03, 0x99724B, 0xFFF034, 0x87FF67, 0x3DC300, 0x00BFAF, 0x19E9FF,
                   0x10A4EE, 0x886CE4, 0xB677C6, 0xFF39D4]
         self.tracks = tuple(Track(self, 'T%d' % i, colors[i % len(colors)], num_scenes, num_returns,

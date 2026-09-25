@@ -23,6 +23,7 @@ from Launchpad_Pro_MK3.transport import TransportComponent
 from .Elements import Elements, SESSION_HEIGHT, SESSION_WIDTH
 from .Mixer import MixerComponent
 from .Sequencer import DrumSequencerComponent
+from .Melodic import MelodicSequencerComponent
 from .Skin import skin
 
 logger = logging.getLogger(__name__)
@@ -39,6 +40,7 @@ SYSEX_PROGRAMMER_MODE = SYSEX_HEADER + (14, 1, 247)
 SYSEX_LIVE_MODE = SYSEX_HEADER + (14, 0, 247)
 PROGRAMMER_MODE_DELAY = 0.3
 GRID_MIXER_MODES = ('volume', 'pan', 'sends', 'device')
+SEQUENCER_MODES = ('sequencer', 'melodic')
 SEQUENCER_TRACK_INDEX = 0
 
 
@@ -102,6 +104,7 @@ class Paunchpad(ControlSurface):
         self._create_session_modes()
         self._create_mixer_modes()
         self._create_sequencer()
+        self._create_melodic_sequencer()
         self._create_main_modes()
 
     def _create_background(self):
@@ -119,7 +122,6 @@ class Paunchpad(ControlSurface):
                 note_mode_button='note_mode_button',
                 chord_mode_button='chord_mode_button',
                 custom_mode_button='custom_mode_button',
-                projects_button='projects_button',
                 priority=-1) + Layer(
                 track_select_buttons_with_shift='track_select_buttons_with_shift',
                 up_button_with_shift='up_button_with_shift',
@@ -337,6 +339,23 @@ class Paunchpad(ControlSurface):
                 prev_page_button='left_button_with_shift',
                 next_page_button='right_button_with_shift'))
 
+    def _create_melodic_sequencer(self):
+        self._melodic = MelodicSequencerComponent(
+            name='Melodic_Sequencer',
+            is_enabled=False,
+            layer=Layer(
+                matrix='clip_launch_matrix',
+                resolution_buttons='scene_launch_buttons',
+                up_button='up_button',
+                down_button='down_button',
+                octave_up_button='up_button_with_shift',
+                octave_down_button='down_button_with_shift',
+                left_button='left_button',
+                right_button='right_button',
+                clear_button='clear_button',
+                shift_button='shift_button',
+                play_button='play_button'))
+
     def _create_main_modes(self):
         # Top row mode buttons, as on the stock firmware: Session and Sequencer.
         # In session mode the Session button is handed to the overview modes.
@@ -344,10 +363,12 @@ class Paunchpad(ControlSurface):
             name='Main_Modes',
             is_enabled=False,
             enable_skinning=True,
-            layer=Layer(session_button='session_mode_button', sequencer_button='sequencer_mode_button'))
+            layer=Layer(session_button='session_mode_button', sequencer_button='sequencer_mode_button',
+                        melodic_button='projects_button'))
         self._main_modes.add_mode(
             'session', (self._session_modes, AddLayerMode(self._session_modes, Layer(overview_button='session_mode_button'))))
         self._main_modes.add_mode('sequencer', self._sequencer)
+        self._main_modes.add_mode('melodic', self._melodic)
         self._main_modes.selected_mode = 'session'
         self._main_modes.set_enabled(True)
         self.__on_main_mode_changed.subject = self._main_modes
@@ -357,7 +378,7 @@ class Paunchpad(ControlSurface):
     @listens('selected_mode')
     def __on_main_mode_changed(self, mode):
         # The grid can't be both sequencer and faders.
-        if mode == 'sequencer' and self._mixer_modes.selected_mode in GRID_MIXER_MODES:
+        if mode in SEQUENCER_MODES and self._mixer_modes.selected_mode in GRID_MIXER_MODES:
             self._mixer_modes.selected_mode = 'track_select'
 
     @listens('selected_mode')
@@ -368,5 +389,5 @@ class Paunchpad(ControlSurface):
 
     @listens('selected_mode')
     def __on_mixer_mode_changed(self, mode):
-        if mode in GRID_MIXER_MODES and self._main_modes.selected_mode == 'sequencer':
+        if mode in GRID_MIXER_MODES and self._main_modes.selected_mode in SEQUENCER_MODES:
             self._main_modes.selected_mode = 'session'

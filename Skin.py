@@ -16,6 +16,10 @@ class Colors(object):
             On = Rgb.WHITE
             Off = Rgb.WHITE_HALF
 
+        class Melodic(object):
+            On = Rgb.WHITE
+            Off = Rgb.WHITE_HALF
+
         # Only shown while in session mode, so "Off" still marks Session as active.
         class Overview(object):
             On = Rgb.GREEN
