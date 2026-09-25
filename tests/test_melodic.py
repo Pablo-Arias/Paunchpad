@@ -203,7 +203,7 @@ check('selecting a clip in Live updates at once (detail clip listener)', mel._cl
 audio = song.tracks[5]
 object.__setattr__(audio, 'has_midi_input', False)
 song.view.selected_track = audio
-check('audio track selected: grid dark', all(cell(r, cc) == 0 for r in range(8) for cc in range(8)))
+check('audio track selected: stays locked on Track 3, with a message', mel._track is T2 and 'not a MIDI track' in c.messages[-1], c.messages[-1:])
 song.view.selected_track = T2; song.view.highlighted_clip_slot = slot
 poll()
 
@@ -211,6 +211,26 @@ H.rebuild(cs)
 reachable = set(id(v) for v in cs._forwarding_registry.values())
 check('all 64 pads reachable', not [e.name for row in cs._elements.pads_raw for e in row if id(e) not in reachable])
 
+# Locks: each sequencer keeps its own track across mode changes
+poll()
+check('melodic locked to Track 3, slot 4', mel._track is T2 and mel._locked_slot is slot)
+tap(cs, 'cc', 97)
+check('drum sequencer selects its own track (Track 1) in Live', song.view.selected_track is song.tracks[0])
+tap(cs, 'cc', 98)
+check('back to melodic: still Track 3, and Live selects Track 3 and slot 4',
+      mel._track is T2 and song.view.selected_track is T2 and song.view.highlighted_clip_slot is slot and mel._clip is slot.clip)
+tap(cs, 'cc', 93)
+song.view.selected_track = song.tracks[4]; song.view.highlighted_clip_slot = song.tracks[4].clip_slots[0]
+poll()
+check('selecting another track in session mode does not move the melodic lock', mel._track is T2)
+tap(cs, 'cc', 98)
+check('melodic comes back on Track 3', song.view.selected_track is T2 and mel._clip is slot.clip)
+song.view.selected_track = song.tracks[4]; song.view.highlighted_clip_slot = song.tracks[4].clip_slots[0]
+poll()
+check('selecting Track 5 while in melodic locks to it', mel._track is song.tracks[4] and mel._clip is song.tracks[4].clip_slots[0].clip
+      and 'track "T4"' in c.messages[-1], c.messages[-1:])
+song.view.selected_track = T2; song.view.highlighted_clip_slot = slot
+poll()
 tap(cs, 'cc', 97)
 check('Sequencer button -> drum sequencer', cs._main_modes.selected_mode == 'sequencer')
 tap(cs, 'cc', 98)

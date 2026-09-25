@@ -106,7 +106,11 @@ class MelodicSequencerComponent(Component):
         self._show_message = show_message or nop
         self._scale_names = live_scale_names()
         self._bottom_pitch = None
-        self._track = None
+        self._track = None            # the locked track
+        self._locked_slot = None      # the locked clip slot on it
+        self._last_highlighted = None
+        self._rejected_track = None
+        self._restoring = False
         self._slot = None
         self._clip = None
         self._resolution = DEFAULT_SYNC_RATE
@@ -137,24 +141,72 @@ class MelodicSequencerComponent(Component):
 
     # --- Target: selected track, highlighted clip slot ----------------------
 
+    # The sequencer is locked to a track (and clip slot): selecting a track or slot
+    # while the melodic sequencer is shown changes it; selections made elsewhere
+    # (session mode, drum sequencer) don't.
+
     @listens('selected_track')
     def __on_selected_track_changed(self):
-        self._update_target()
+        if self.is_enabled() and not self._restoring:
+            self._lock_to_selection()
 
     @listens('detail_clip')
     def __on_detail_clip_changed(self):
-        self._update_target()
+        if self.is_enabled() and not self._restoring:
+            self._lock_to_selection()
 
     def _poll_highlighted_slot(self):
-        if self.is_enabled() and self.song.view.highlighted_clip_slot != self._slot:
-            self._update_target()
+        # Live has no listener for the highlighted slot (e.g. selecting an empty slot).
+        highlighted = self.song.view.highlighted_clip_slot
+        if self.is_enabled() and not self._restoring and highlighted != self._last_highlighted:
+            self._lock_to_selection()
 
-    def _update_target(self):
+    def _lock_to_selection(self):
         view = self.song.view
         track = view.selected_track
-        if not liveobj_valid(track) or not track.has_midi_input:
-            track = None
-        slot = view.highlighted_clip_slot if track is not None else None
+        highlighted = view.highlighted_clip_slot
+        self._last_highlighted = highlighted
+        if not liveobj_valid(track):
+            return
+        if not track.has_midi_input:
+            if track != self._rejected_track:
+                self._rejected_track = track
+                self._show_message('Paunchpad melodic sequencer: "%s" is not a MIDI track, staying on "%s"'
+                                   % (track.name, self._track.name if liveobj_valid(self._track) else '-'))
+            return
+        self._rejected_track = None
+        if track != self._track:
+            self._show_message('Paunchpad melodic sequencer: track "%s"' % track.name)
+        self._track = track
+        if liveobj_valid(highlighted) and highlighted.canonical_parent == track:
+            self._locked_slot = highlighted
+        elif self._locked_slot is not None and self._locked_slot.canonical_parent != track:
+            self._locked_slot = None
+        self._update_target()
+
+    def _show_locked_track(self):
+        """Coming back to the sequencer: lock to the selection the first time, otherwise
+        show the locked track and slot in Live."""
+        if not liveobj_valid(self._track) or self._track not in list(self.song.tracks):
+            self._track = None
+            self._lock_to_selection()
+            return
+        view = self.song.view
+        self._restoring = True
+        try:
+            if view.selected_track != self._track:
+                view.selected_track = self._track
+            if liveobj_valid(self._locked_slot) and view.highlighted_clip_slot != self._locked_slot:
+                view.highlighted_clip_slot = self._locked_slot
+        finally:
+            self._restoring = False
+        self._last_highlighted = view.highlighted_clip_slot
+        self._show_message('Paunchpad melodic sequencer: track "%s"' % self._track.name)
+        self._update_target()
+
+    def _update_target(self):
+        track = self._track if liveobj_valid(self._track) else None
+        slot = self._locked_slot if track is not None else None
         if liveobj_valid(slot) and slot.canonical_parent != track:
             slot = None
         self._track = track
@@ -485,7 +537,13 @@ class MelodicSequencerComponent(Component):
                 slots[self._duplicate_source].duplicate_clip_to(slot)
             return
         # Select the pattern (it becomes Live's highlighted slot) and launch it; Shift: select only.
-        self.song.view.highlighted_clip_slot = slot
+        self._locked_slot = slot
+        self._restoring = True
+        try:
+            self.song.view.highlighted_clip_slot = slot
+        finally:
+            self._restoring = False
+        self._last_highlighted = slot
         self._update_target()
         if slot.has_clip and not self.shift_button.is_pressed:
             slot.fire()
@@ -654,7 +712,7 @@ class MelodicSequencerComponent(Component):
         self._held_cells, self._held_loop_pads = [], []
         self._edited_cells, self._pending_removal = set(), set()
         if self.is_enabled():
-            self._update_target()
+            self._show_locked_track()
 
     def _track_color(self):
         return get_midi_color_value_for_track(self._track) if liveobj_valid(self._track) else DIM

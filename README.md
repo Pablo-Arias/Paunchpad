@@ -51,6 +51,7 @@ This list is updated as the project moves forward.
 |---|---|
 | Sequencer button enters it · Session button leaves it | ✅ |
 | Controls Track 1: its first 8 clip slots are the 8 patterns | ✅ |
+| Track lock: selecting a MIDI track while in the drum sequencer locks it to that track (Track 1 by default); selections made elsewhere don't move it | 🧪 |
 | 32 steps (top half) · 4×4 drum pads (bottom-left) | ✅ |
 | Sound controls (bottom-right 4×4): blue −/red + pads for the selected sound's first 4 blue-hand parameters, speed depends on velocity (soft = slow, hard = fast), tap = nudge, hold = continuous | 🧪 |
 | Selecting a sound moves Live's blue hand to its device; selecting a pad in Live syncs back | 🧪 |
@@ -82,7 +83,7 @@ This list is updated as the project moves forward.
 | Feature | Status |
 |---|---|
 | Projects button enters it · Session leaves it · Sequencer switches to the drum sequencer | 🧪 |
-| Edits the selected track's highlighted clip slot (creates a 1-bar clip on the first note) | 🧪 |
+| Edits the clip slot of its locked track (creates a 1-bar clip on the first note). Selecting a MIDI track/slot while in the melodic sequencer locks it there; selections made elsewhere don't move it | 🧪 |
 | 7 rows = 7 notes of Live's scale (chromatic with Scale mode off), root rows dim blue · 8 columns = steps | 🧪 |
 | Tap to add/remove a note · hold a note + press a later pad in its row = longer note · Clear + pad deletes | 🧪 |
 | Up/Down = one scale note · Shift+Up/Down = one octave · Left/Right = page | 🧪 |
@@ -167,7 +168,7 @@ Fader details: volume tops out at 0 dB (the top pad) rather than +6 dB. Pan ligh
 
 ### Sequencer mode
 
-Press **Sequencer** to enter and **Session** to leave. The sequencer edits Track 1's clips.
+Press **Sequencer** to enter and **Session** to leave. The sequencer edits the clips of its **locked track**: Track 1 until you select another MIDI track while the drum sequencer is shown (see [Track lock](#track-lock)).
 
 ```
 ┌──────────────── steps 1–32 (top 4 rows) ────────────────┐ Patterns
@@ -252,7 +253,7 @@ The slider shows and sets the value of the **selected sound's note on the select
 
 ### Melodic sequencer mode
 
-Press **Projects** to enter, **Session** to leave (or **Sequencer** for the drum sequencer). It works like Push's 64-pad melodic sequencer, on the **selected track's highlighted clip slot**: click a slot in Live, or use Shift + pad in session mode. The selected track must be a MIDI track.
+Press **Projects** to enter, **Session** to leave (or **Sequencer** for the drum sequencer). It works like Push's 64-pad melodic sequencer, on the clip slot of its **locked track** (see [Track lock](#track-lock)). The first time you open it, it locks to the selected track and slot. While it's shown, select another MIDI track or slot in Live (or with the track buttons) to move it.
 
 ```
 rows 1–7   seven notes of Live's scale, highest at the top      ← Up/Down: one note
@@ -279,6 +280,18 @@ right column: 1 Patterns · 2 Steps (this grid) · 3 Pattern Settings   (same as
 - **Rows:** follow Live's key and scale. See [Scales, octaves and the blue row](#scales-octaves-and-the-blue-row).
 - **Playhead:** a green column (white over notes). For following and pinning pages, see the next section.
 - **Following the selected slot:** Live has no listener for the highlighted clip slot, so the sequencer follows the detail clip (instant when you click a clip) and checks the selected slot every 0.2 s (for empty slots).
+
+### Track lock
+
+Each sequencer is locked to its own track, so you can keep a drum track and a melodic track and switch between them.
+
+- **Choosing the track:** select a **MIDI** track while that sequencer is shown, in Live or with the track select buttons (bottom row). The sequencer locks to it, and Live's status bar shows `Paunchpad drum sequencer: track "…"` (or `melodic sequencer`).
+  - **Drum:** Track 1 until you choose another.
+  - **Melodic:** the selected track the first time you open it. Selecting a clip slot on that track also chooses the slot to edit (as do the Patterns pads).
+- **It stays locked:** selecting tracks in session mode or in the other sequencer doesn't move it.
+- **Coming back** to a sequencer re-selects its track in Live (and, for the melodic one, its clip slot), so Live shows what the Launchpad edits.
+- **Audio tracks** can't be sequenced: selecting one while in a sequencer keeps the current lock and shows a message.
+- If the locked track is deleted, the drum sequencer goes back to Track 1, and the melodic sequencer locks to the selected track.
 
 ### Loop length, rate, pages and scales
 
@@ -440,8 +453,8 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 ```
 cd tests
 /opt/local/bin/python3.11 test_session.py     # session mode: 78 checks
-/opt/local/bin/python3.11 test_sequencer.py   # drum sequencer: 204 checks
-/opt/local/bin/python3.11 test_melodic.py     # melodic sequencer: 94 checks
+/opt/local/bin/python3.11 test_sequencer.py   # drum sequencer: 210 checks
+/opt/local/bin/python3.11 test_melodic.py     # melodic sequencer: 100 checks
 ```
 
 Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE_APP` if Live isn't in `/Applications/Ableton Live 12 Suite.app`. The tests don't replace trying it on the device: real timing and audio only happen in Live.
@@ -499,3 +512,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `ffa35dd` | Pattern Settings: rate row light blue (was peach like the steps), loop changes go through one helper and are logged |
 | `3902458` | README: loop length / rate table, pages (follow and pin), scales, octaves and the blue root row |
 | `c038228` | Melodic Pattern Settings: root note (piano) and scale (16 Novation scales) on the Launchpad, shown in Live's status bar; note range shown on Up/Down |
+| next | Track lock: each sequencer keeps its own track; set by selecting a MIDI track while it's shown |

@@ -164,10 +164,15 @@ class DrumSequencerComponent(Component):
     prev_page_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
     next_page_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
 
-    @depends(device_provider=None)
-    def __init__(self, target_track_index=0, device_provider=None, note_repeat=None, clock=time.time, *a, **k):
+    @depends(device_provider=None, show_message=None)
+    def __init__(self, target_track_index=0, device_provider=None, note_repeat=None, clock=time.time,
+                 show_message=None, *a, **k):
         super(DrumSequencerComponent, self).__init__(*a, **k)
         self._device_provider = device_provider
+        self._show_message = show_message or (lambda *a: None)
+        # The track the sequencer is locked to: chosen by selecting a track while
+        # the drum sequencer is shown; Track 1 until then.
+        self._locked_track = None
         self._note_repeat = note_repeat
         self._held_repeat_pads = []
         self._clock = clock
@@ -205,6 +210,7 @@ class DrumSequencerComponent(Component):
         self._sounding_notes = frozenset()
         self._armed_track = None
         self.__on_tracks_changed.subject = self.song
+        self.__on_selected_track_changed.subject = self.song.view
         self.__on_song_is_playing_changed.subject = self.song
         self._update_target_track()
 
@@ -213,6 +219,7 @@ class DrumSequencerComponent(Component):
     def on_enabled_changed(self):
         super(DrumSequencerComponent, self).on_enabled_changed()
         if self.is_enabled():
+            self._show_locked_track()
             self._select_initial_pattern()
             self._sync_selection_from_rack()
             self._arm_track()
@@ -261,9 +268,39 @@ class DrumSequencerComponent(Component):
     def __on_tracks_changed(self):
         self._update_target_track()
 
+    @listens('selected_track')
+    def __on_selected_track_changed(self):
+        # Selecting a track while the drum sequencer is shown locks it to that track.
+        # Selections made elsewhere (session, melodic sequencer) are ignored.
+        if not self.is_enabled():
+            return
+        track = self.song.view.selected_track
+        if not liveobj_valid(track) or track == self._track:
+            return
+        if not track.has_midi_input:
+            self._show_message('Paunchpad drum sequencer: "%s" is not a MIDI track, staying on "%s"'
+                               % (track.name, self._track.name if liveobj_valid(self._track) else '-'))
+            return
+        self._locked_track = track
+        self._update_target_track()
+        self._select_initial_pattern()
+        self._show_message('Paunchpad drum sequencer: track "%s"' % track.name)
+
+    def _show_locked_track(self):
+        # Coming back to the sequencer shows its track in Live.
+        track = self._track
+        if liveobj_valid(track) and self.song.view.selected_track != track:
+            self.song.view.selected_track = track
+        if liveobj_valid(track):
+            self._show_message('Paunchpad drum sequencer: track "%s"' % track.name)
+
     def _update_target_track(self):
-        tracks = self.song.tracks
-        track = tracks[self._target_track_index] if len(tracks) > self._target_track_index else None
+        tracks = list(self.song.tracks)
+        if liveobj_valid(self._locked_track) and self._locked_track in tracks:
+            track = self._locked_track
+        else:
+            self._locked_track = None
+            track = tracks[self._target_track_index] if len(tracks) > self._target_track_index else None
         if track != self._track:
             if self._armed_track is not None:
                 self._disarm_track()

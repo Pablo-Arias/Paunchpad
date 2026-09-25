@@ -396,11 +396,19 @@ check('stepped parameter: hard hold repeats quickly', ftype.value == 3.0, ftype.
 
 tap(cs, 'note', pad(7, 0))
 check('selecting sound 36 moves the blue hand to its Simpler', song.appointed_device is simpler(36))
+# Track lock: selecting a track while the drum sequencer is shown locks it there
+def shown(): return [m for m in c.messages if m.startswith('SHOW: Paunchpad drum')]
 song.view.selected_track = song.tracks[3]
+check('selecting Track 4 in the drum sequencer locks it to Track 4', seq._track is song.tracks[3] and 'T3' in shown()[-1], shown()[-1:])
+audio = song.tracks[6]; object.__setattr__(audio, 'has_midi_input', False)
+song.view.selected_track = audio
+check('selecting an audio track: stays on Track 4, with a message', seq._track is song.tracks[3] and 'not a MIDI track' in shown()[-1], shown()[-1:])
+song.view.selected_track = T0
+check('selecting Track 1 again locks back to it', seq._track is T0 and rack is seq._drum_rack)
 rack.view.is_showing_chain_devices = False
 H.APP.shown_views.clear()
 tap(cs, 'note', pad(7, 3))
-check('selecting a sound selects Track 1', song.view.selected_track is T0, song.view.selected_track)
+check('selecting a sound keeps Track 1 selected', song.view.selected_track is T0, song.view.selected_track)
 check('...shows the Drum Rack chain devices', rack.view.is_showing_chain_devices is True)
 check('...selects the sound\'s device', song.view.selected_device is simpler(39))
 check('...and opens the device view', 'Detail/DeviceChain' in H.APP.shown_views, H.APP.shown_views)
@@ -408,11 +416,10 @@ tap(cs, 'note', pad(7, 0))
 before = param(38, 'Filter Freq').value
 tap(cs, 'note', pad(4, 5))
 check('controls now act on sound 36, not 38', param(36, 'Filter Freq').value > 0.5 and param(38, 'Filter Freq').value == before)
-H.APP.shown_views.clear(); song.view.selected_track = song.tracks[2]
+H.APP.shown_views.clear()
 rack.view.selected_drum_pad = rack.drum_pads[40]
 check('selecting a pad in Live selects it on the Launchpad', seq._selected_note == 40 and song.appointed_device is simpler(40))
-check('selecting a pad in Live does not move Live\'s view', not H.APP.shown_views and song.view.selected_track is song.tracks[2])
-song.view.selected_track = T0
+check('selecting a pad in Live does not move Live\'s view', not H.APP.shown_views and song.view.selected_track is T0)
 tap(cs, 'note', pad(7, 2))
 song.appointed_device = None
 check('blue hand moved away -> controls stay on the selected sound', led.get('note', pad(4, 4)).get(0) == 41, led.get('note', pad(4, 4)))
@@ -509,6 +516,17 @@ check('all 64 pads still reachable with repeat pads', not [e.name for row in pad
 press(cs, 'note', pad(7, 6)); tap(cs, 'cc', 93)
 check('leaving the sequencer turns Note Repeat off', not nr.enabled)
 release(cs, 'note', pad(7, 6)); tap(cs, 'cc', 97); tap(cs, 'note', pad(7, 2))
+
+# The lock survives other modes
+song.view.selected_track = song.tracks[3]            # lock the drum sequencer to Track 4
+tap(cs, 'cc', 93)
+song.view.selected_track = song.tracks[1]            # select Track 2 in session mode
+check('session-mode selection does not move the drum lock', seq._track is song.tracks[3])
+tap(cs, 'cc', 97)
+check('back in the drum sequencer: still Track 4, and Live selects it', seq._track is song.tracks[3] and song.view.selected_track is song.tracks[3])
+song.view.selected_track = T0
+check('...and selecting Track 1 there locks back', seq._track is T0)
+tap(cs, 'note', pad(7, 2))
 
 # Leaving
 tap(cs, 'cc', 93)
