@@ -122,6 +122,7 @@ class MelodicSequencerComponent(Component):
         self._notes = []              # notes in the loop: (start step, length in steps, note)
         self._playhead_step = None
         self._held_cells = []         # (step, pitch) in press order
+        self._pressed_cells = {}      # pad (row, col) -> the (step, pitch) it was pressed on
         self._edited_cells = set()
         self._pending_removal = set()
         self._held_loop_pads = []
@@ -354,7 +355,8 @@ class MelodicSequencerComponent(Component):
         if step != self._playhead_step:
             previous = self._playhead_step
             self._playhead_step = step
-            if step is not None and self._follow:
+            # Follow the playhead, but never change page under a held pad.
+            if step is not None and self._follow and not self._held_cells:
                 self._page = step // STEPS_PER_PAGE
             self._update_leds()
 
@@ -436,7 +438,10 @@ class MelodicSequencerComponent(Component):
         elif row == LOOP_ROW:
             self._on_loop_pad_pressed(col)
         else:
-            self._on_cell_pressed(self._cell_step(col), self._pitch_for_row(row))
+            # Remember which cell this pad pressed: the page or rows may change before release.
+            cell = (self._cell_step(col), self._pitch_for_row(row))
+            self._pressed_cells[(row, col)] = cell
+            self._on_cell_pressed(*cell)
         self._update_leds()
 
     @matrix.released
@@ -448,7 +453,9 @@ class MelodicSequencerComponent(Component):
             if col in self._held_loop_pads:
                 self._held_loop_pads.remove(col)
         else:
-            self._on_cell_released(self._cell_step(col), self._pitch_for_row(row))
+            cell = self._pressed_cells.pop((row, col), None)
+            if cell is not None:
+                self._on_cell_released(*cell)
         self._update_leds()
 
     def _on_cell_pressed(self, step, pitch):
@@ -591,7 +598,7 @@ class MelodicSequencerComponent(Component):
     def view_buttons(self, button):
         if button.index in AVAILABLE_VIEWS:
             self._view = button.index
-            self._held_cells, self._held_loop_pads = [], []
+            self._held_cells, self._held_loop_pads, self._pressed_cells = [], [], {}
             self._edited_cells, self._pending_removal = set(), set()
             self._update_leds()
 
@@ -709,7 +716,7 @@ class MelodicSequencerComponent(Component):
 
     def on_enabled_changed(self):
         super(MelodicSequencerComponent, self).on_enabled_changed()
-        self._held_cells, self._held_loop_pads = [], []
+        self._held_cells, self._held_loop_pads, self._pressed_cells = [], [], {}
         self._edited_cells, self._pending_removal = set(), set()
         if self.is_enabled():
             self._show_locked_track()

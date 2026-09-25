@@ -277,6 +277,22 @@ clip.loop_start = 4.0
 check('loop start moved -> steps re-read from new start', seq._pattern_start() == 4.0 and seq._num_steps() == 48)
 clip.loop_start = 0.0
 
+# Regression: page change between press and release must not leave a step "held"
+seq._follow = True; seq._page = 0; clip.is_playing = True; clip.playing_position = 7.75
+tap(cs, 'note', pad(7, 2))                         # select 38
+before = notes()
+press(cs, 'note', step_pad(31))                    # last step of page 1 (beat 7.75)
+clip.playing_position = 8.0                        # the playhead would move to page 2...
+check('drum: no page change under a held step', seq._page == 0, seq._page)
+release(cs, 'note', step_pad(31))
+check('drum: released step not left held', not seq._held_steps, seq._held_steps)
+clip.playing_position = 8.25
+check('...then the view follows again', seq._page == 1, seq._page)
+seq._set_page(0)
+tap(cs, 'note', step_pad(31))
+check('drum: tapping the new step removes it again', notes() == before, notes())
+clip.playing_position = 0.0                        # (the record tests below expect the clip playing)
+
 # Record mode
 before = notes()
 tap(cs, 'cc', 10)

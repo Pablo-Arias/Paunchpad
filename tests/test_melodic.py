@@ -211,6 +211,31 @@ H.rebuild(cs)
 reachable = set(id(v) for v in cs._forwarding_registry.values())
 check('all 64 pads reachable', not [e.name for row in cs._elements.pads_raw for e in row if id(e) not in reachable])
 
+# Regression: the page changing between press and release (playhead following)
+# left the note "held": later pads in its row stretched it, and it couldn't be removed.
+clip = slot.clip
+clip.loop_end = clip.end_marker = 16.0
+for n in list(clip._notes): clip.remove_notes_by_id([n.note_id])
+mel._view = 1; mel._follow = True; mel._page = 0
+clip.is_playing = True; clip.playing_position = 1.75                 # page 1 (steps 1-8), step 8
+press(cs, 'note', pad(6, 7))                                           # add C3 on step 8
+clip.playing_position = 2.0                                            # playhead enters page 2
+release(cs, 'note', pad(6, 7))
+check('no note left "held" after the page changed mid-press', not mel._held_cells, mel._held_cells)
+check('the note is on step 8, one step long', notes() == [(1.75, 60, 0.25)], notes())
+mel._page = 0; mel._follow = False; mel._update_leds()
+tap(cs, 'note', pad(6, 7))
+check('tapping it removes it', notes() == [], notes())
+tap(cs, 'note', pad(6, 1)); tap(cs, 'note', pad(6, 5))
+check('two taps in a row = two short notes (no stretching)', notes() == [(0.25, 60, 0.25), (1.25, 60, 0.25)], notes())
+press(cs, 'note', pad(6, 3))
+clip.playing_position = 4.0
+check('the view does not change page while a pad is held', mel._page == 0, mel._page)
+release(cs, 'note', pad(6, 3))
+clip.is_playing = False
+for n in list(clip._notes): clip.remove_notes_by_id([n.note_id])
+mel._follow = True
+
 # Locks: each sequencer keeps its own track across mode changes
 poll()
 check('melodic locked to Track 3, slot 4', mel._track is T2 and mel._locked_slot is slot)

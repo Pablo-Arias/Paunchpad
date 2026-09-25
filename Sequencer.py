@@ -207,6 +207,7 @@ class DrumSequencerComponent(Component):
         self._sync_rates = {}
         self._steps = {}
         self._held_steps = []
+        self._pressed_steps = {}      # pad (row, col) -> the step it was pressed on
         self._edited_steps = set()
         self._pending_removal = set()
         self._held_notes = []
@@ -252,6 +253,7 @@ class DrumSequencerComponent(Component):
 
     def _reset_interaction(self):
         self._held_steps = []
+        self._pressed_steps = {}
         self._edited_steps = set()
         self._pending_removal = set()
         self._held_notes = []
@@ -436,7 +438,8 @@ class DrumSequencerComponent(Component):
         if step != self._playhead_step:
             previous = self._playhead_step
             self._playhead_step = step
-            if step is not None and self._follow:
+            # Follow the playhead, but never change page under a held step.
+            if step is not None and self._follow and not self._held_steps:
                 self._page = step // NUM_STEPS
             self._sounding_notes = self._notes_sounding_at(step)
             self._update_leds()
@@ -650,7 +653,10 @@ class DrumSequencerComponent(Component):
         row, col = button.coordinate
         role = self._pad_role(row, col)
         if role == 'step':
-            self._on_step_pressed(self._pad_step(row, col))
+            # Remember which step this pad pressed: the page may change before release.
+            step = self._pad_step(row, col)
+            self._pressed_steps[(row, col)] = step
+            self._on_step_pressed(step)
         elif role == 'play':
             self._on_play_pad_pressed(self._play_note(row, col), button.velocity)
         elif role == 'setting':
@@ -671,7 +677,7 @@ class DrumSequencerComponent(Component):
         row, col = button.coordinate
         role = self._pad_role(row, col)
         if role == 'step':
-            self._on_step_released(self._pad_step(row, col))
+            self._on_step_released(self._pressed_steps.pop((row, col), self._pad_step(row, col)))
         elif role == 'play':
             note = self._play_note(row, col)
             if note in self._held_notes:
