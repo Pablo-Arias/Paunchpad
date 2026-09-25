@@ -209,7 +209,7 @@ Press **Sequencer** to enter and **Session** to leave. The sequencer edits Track
 |---|---|
 | 1 Patterns | Row 1 = Track 1's clip slots 1–8. Tap to select and launch (Shift: select only). Clear + pattern deletes it; Duplicate + pattern, then another, copies it. The selected pattern pulses |
 | 2 Steps | Main view (default) |
-| 3 Pattern Settings | Row 5 = sync rate (1/4, 1/4T, 1/8, 1/8T, 1/16, 1/16T, 1/32, 1/32T). Tap a step to set the pattern end (the loop end in Live). Notes past the end show dim red |
+| 3 Pattern Settings | Row 5 = sync rate (1/4, 1/4T, 1/8, 1/8T, 1/16, 1/16T, 1/32, 1/32T), light blue with the selected one white. Tap a step to set the pattern end (the loop end in Live). Notes past the end show dim red |
 | 4 Velocity | Edit one sound on one step (see below). Slider levels = velocity 16, 32 … 127 |
 | 5 Probability | Edit one sound on one step (see below). Slider levels = 12.5%, 25% … 100% (first row full = 50%, both rows = 100%) |
 | 6 Mutation | Edit one sound on one step (see below). Level 1 = no mutation … level 8 = each hit plays up to 100 velocity softer, at random (Live 12's velocity range on the note). Unlike the LPP, it varies dynamics, not which note plays: Live notes have no pitch randomisation |
@@ -270,7 +270,7 @@ right column: 1 Patterns · 2 Steps (this grid) · 3 Pattern Settings   (same as
 | Hold a loop pad + press another | Loop those pages (the clip's loop changes in Live) |
 | Right column 1: **Patterns** | Row 1 = the selected track's first 8 clip slots. Tap to select (it becomes Live's highlighted slot) and launch; Shift + tap selects only. Clear + pattern deletes it; Duplicate + pattern, then another, copies it. The selected pattern pulses, playing ones are green |
 | Right column 2: **Steps** | The note grid above |
-| Right column 3: **Pattern Settings** | Rows 1–4 = 32 steps: tap one to set the **loop end** (steps in the loop peach, notes past the end dim red). Row 5 = **rate** 1/4, 1/4T, 1/8, 1/8T, 1/16, 1/16T, 1/32, 1/32T; changing it keeps the number of steps, as on the LPP MK3. Loops over 32 steps: Left/Right move through the pages, and the 32 shown are the ones around the current page |
+| Right column 3: **Pattern Settings** | Rows 1–4 = 32 steps: tap one to set the **loop end** (steps in the loop peach, notes past the end dim red). Row 5 = **rate** 1/4, 1/4T, 1/8, 1/8T, 1/16, 1/16T, 1/32, 1/32T (light blue, selected one white); changing it keeps the number of steps, as on the LPP MK3, so a triplet rate gives a loop length that isn't a whole number of sixteenths. Loops over 32 steps: Left/Right move through the pages, and the 32 shown are the ones around the current page |
 | Play | Launch the clip (starts Live) or stop |
 
 - **Adding the first note:** if the slot is empty, a 1-bar clip is created, and launched if Live is playing.
@@ -378,6 +378,7 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | Sounds are late | Use wired audio output and a small buffer; Bluetooth adds about 200 ms |
 | A change doesn't show up after reloading | Check the `Paunchpad: loaded (files modified …)` line in Log.txt. After a change to `__init__.py`, restart Live once |
 | Launchpad behaves erratically | Make sure no other control surface slot uses the Launchpad (for example the stock *Launchpad_Pro_MK3* on the DAW port): it switches the device out of programmer mode |
+| Loop length looks wrong after Pattern Settings | Each change is logged as `Paunchpad loop: … -> loop start..end (length beats)` in Log.txt, with the step and rate that caused it. A triplet rate (1/4T … 1/32T) gives lengths that aren't whole sixteenths |
 | No playhead | The pattern clip has to be playing: press Play in the sequencer, or launch the clip |
 
 ---
@@ -415,3 +416,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `0b27183` | `__init__.py` unloads all package modules on load (new files like Melodic.py were never reloaded) |
 | `fe1e7ef` | Melodic sequencer: Patterns / Steps / Pattern Settings on the right column, as in the drum sequencer |
 | `89a3802` | Choosing a page by hand pins the view (both sequencers); the playing page or a new playback follows again |
+| next | Pattern Settings: rate row light blue (was peach like the steps), loop changes go through one helper and are logged |

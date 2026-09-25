@@ -91,7 +91,7 @@ clip.loop_end = 16.0
 tap(cs, 'cc', 69)
 check('Pattern Settings view', mel._view == 2 and led.get('cc', 69).get(0) == 3)
 check('32 steps in the loop (4 bars) shown peach', all(cell(r, cc) == 12 for r in range(4) for cc in range(8)))
-check('rate row: 1/16 white, others peach', [cell(4, cc) for cc in range(8)] == [12] * 4 + [3] + [12] * 3, [cell(4, cc) for cc in range(8)])
+check('rate row: 1/16 white, others light blue (not peach like the steps)', [cell(4, cc) for cc in range(8)] == [37] * 4 + [3] + [37] * 3, [cell(4, cc) for cc in range(8)])
 check('rows 6-8 unlit', all(cell(r, cc) == 0 for r in range(5, 8) for cc in range(8)))
 tap(cs, 'note', pad(1, 7))
 check('tap step 16 -> loop end 4 beats', clip.loop_end == 4.0, clip.loop_end)

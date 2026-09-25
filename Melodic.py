@@ -8,8 +8,8 @@ from novation.colors import Rgb
 from novation.util import get_midi_color_value_for_track
 
 from .Sequencer import (
-    DEFAULT_SYNC_RATE, NUM_PATTERNS, OUT_OF_RANGE_NOTES, PATTERNS, PATTERN_SETTINGS, PEACH, STEPS, SYNC_RATES,
-    TIME_EPSILON, color_for_live_color, pulse)
+    DEFAULT_SYNC_RATE, NUM_PATTERNS, OUT_OF_RANGE_NOTES, PATTERNS, PATTERN_SETTINGS, PEACH, RATE_COLOR, STEPS,
+    SYNC_RATE_NAMES, SYNC_RATES, TIME_EPSILON, color_for_live_color, pulse, set_clip_loop_end)
 
 WIDTH = 8
 NOTE_ROWS = 7                 # rows 0-6: pitches, top row = highest
@@ -449,13 +449,8 @@ class MelodicSequencerComponent(Component):
     def _set_loop_end(self, step):
         clip = self._clip
         if liveobj_valid(clip):
-            end = self._step_time(step + 1)
-            if end > clip.end_marker:
-                clip.end_marker = end
-                clip.loop_end = end
-            else:
-                clip.loop_end = end
-                clip.end_marker = end
+            set_clip_loop_end(clip, self._step_time(step + 1), 'melodic end at step %d, rate %s'
+                              % (step + 1, SYNC_RATE_NAMES[self._resolution]))
 
     def _set_sync_rate(self, index):
         # Like the LPP MK3: the pattern keeps its number of steps at the new rate.
@@ -463,13 +458,8 @@ class MelodicSequencerComponent(Component):
         num_steps = self._num_steps()
         self._resolution = index
         if liveobj_valid(clip):
-            end = clip.loop_start + num_steps * self.step_length
-            if end > clip.loop_end:
-                clip.loop_end = end
-                clip.end_marker = end
-            else:
-                clip.end_marker = end
-                clip.loop_end = end
+            set_clip_loop_end(clip, clip.loop_start + num_steps * self.step_length,
+                              'melodic rate %s, %d steps' % (SYNC_RATE_NAMES[index], num_steps))
         self._page = 0
         self._refresh_notes()
 
@@ -584,7 +574,7 @@ class MelodicSequencerComponent(Component):
             if row in SETTINGS_STEP_ROWS:
                 return self._settings_step_color(self._settings_step(row, col))
             if row == SYNC_RATE_ROW and self._track is not None:
-                return WHITE if col == self._resolution else PEACH
+                return WHITE if col == self._resolution else RATE_COLOR
             return BLACK
         if row == LOOP_ROW:
             return self._loop_pad_color(col)

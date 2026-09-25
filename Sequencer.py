@@ -105,6 +105,22 @@ def pulse(value):
 
 
 
+SYNC_RATE_NAMES = ('1/4', '1/4T', '1/8', '1/8T', '1/16', '1/16T', '1/32', '1/32T')
+RATE_COLOR = Rgb.LIGHT_BLUE.midi_value  # Pattern Settings rate row (distinct from the peach steps)
+
+
+def set_clip_loop_end(clip, end, reason=''):
+    """Set a clip's loop end (and end marker), in an order Live accepts, and log it."""
+    if end > clip.end_marker:
+        clip.end_marker = end
+        clip.loop_end = end
+    else:
+        clip.loop_end = end
+        clip.end_marker = end
+    logger.info('Paunchpad loop: %s -> loop %.3f..%.3f (%.3f beats)', reason, clip.loop_start, clip.loop_end,
+                clip.loop_end - clip.loop_start)
+
+
 def pad_note(row, col):
     """Programmer-mode note of a pad, row 0 being the top row."""
     return (8 - row) * 10 + col + 1
@@ -629,9 +645,9 @@ class DrumSequencerComponent(Component):
     def _on_step_pressed(self, step):
         if self._view == PATTERN_SETTINGS:
             if liveobj_valid(self._clip):
-                end = self._step_time(step + 1)  # step is absolute, so later pages work too
-                self._clip.loop_end = end
-                self._clip.end_marker = end
+                # step is absolute, so later pages work too
+                set_clip_loop_end(self._clip, self._step_time(step + 1), 'drum end at step %d, rate %s'
+                                  % (step + 1, SYNC_RATE_NAMES[self._sync_rates.get(self._pattern_index, DEFAULT_SYNC_RATE)]))
             return
         if self._view != STEPS:
             self._selected_step = step
@@ -885,13 +901,8 @@ class DrumSequencerComponent(Component):
         self._sync_rates[self._pattern_index] = index
         if liveobj_valid(clip):
             # Keep the same number of steps at the new rate, like the LPP MK3.
-            end = clip.loop_start + num_steps * self.step_length
-            if end > clip.loop_end:
-                clip.loop_end = end
-                clip.end_marker = end
-            else:
-                clip.end_marker = end
-                clip.loop_end = end
+            set_clip_loop_end(clip, clip.loop_start + num_steps * self.step_length,
+                              'drum rate %s, %d steps' % (SYNC_RATE_NAMES[index], num_steps))
         self._refresh_notes()
 
     def _on_pattern_pressed(self, index):
@@ -1128,7 +1139,7 @@ class DrumSequencerComponent(Component):
             if row != SETTINGS_ROWS[0]:
                 return BLACK
             index = self._sync_rates.get(self._pattern_index, DEFAULT_SYNC_RATE)
-            return WHITE if col == index else PEACH
+            return WHITE if col == index else RATE_COLOR
         return BLACK
 
     def _pattern_color(self, index):
