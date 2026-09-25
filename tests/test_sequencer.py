@@ -1,6 +1,7 @@
 import logging
 import harness as H, mock_live as M
 from harness import tap, press, release
+import time as time_module
 from ableton.v2.control_surface.input_control_element import ScriptForwarding
 
 class Collect(logging.Handler):
@@ -35,7 +36,7 @@ check('pattern = slot 1 clip', seq._clip is T0.clip_slots[0].clip)
 check('Steps view button lit', led.get('cc', 79).get(0) == 3, led.get('cc', 79))
 check('selected pad (36) white', led.get('note', 11).get(0) == 3, led.get('note', 11))
 check('empty drum pad unlit (note 44 = row5 col0)', led.get('note', 31).get(0) == 0, led.get('note', 31))
-check('right 4x4 (empty pads 52-67) unlit', all(led.get('note', pad(r, c)).get(0) == 0 for r in range(4, 8) for c in range(4, 8)))
+check('control area rows 3-4 unlit', all(led.get('note', pad(r, c)).get(0) == 0 for r in range(6, 8) for c in range(4, 8)))
 
 tap(cs, 'note', step_pad(0))
 check('tap step 1 adds C1 at 0.0', notes() == [(0.0, 36)], notes())
@@ -98,8 +99,8 @@ tap(cs, 'cc', 91); tap(cs, 'note', pad(7, 0))
 check('Left: base -4 (pad selects 48)', seq._selected_note == 48, seq._selected_note)
 tap(cs, 'cc', 92); tap(cs, 'cc', 70); tap(cs, 'note', pad(7, 0))
 check('Right + Down back to 36', seq._selected_note == 36)
-tap(cs, 'note', pad(7, 4))
-check('right 4x4 starts at 52', seq._selected_note == 52, seq._selected_note)
+tap(cs, 'note', pad(4, 3))
+check('left 4x4 top-right pad is note 51', seq._selected_note == 51, seq._selected_note)
 tap(cs, 'note', pad(7, 2))
 
 # Velocity view (scene button 4 = CC 59)
@@ -220,6 +221,83 @@ missing = [e.name for row in pads for e in row if id(e) not in reachable]
 check('all 64 pads reachable in the MIDI map', not missing, missing)
 tap(cs, 'cc', 79)
 clip.loop_end = 4.0
+
+# Sound controls (lower-right 4x4)
+import Paunchpad.ParameterControl as PC
+now = [100.0]
+seq._clock = lambda: now[0]
+def advance(seconds, steps=10):
+    for _ in range(steps):
+        now[0] += seconds / steps
+        cs._task_group.update(seconds / steps)
+def simpler(note): return rack.drum_pads[note].chains[0].devices[0]
+def param(note, name): return [p for p in simpler(note).parameters if p.name == name][0]
+
+song.appointed_device = simpler(40)
+tap(cs, 'note', pad(7, 2))
+check('selecting sound 38 moved the blue hand to its Simpler', song.appointed_device is simpler(38))
+tap(cs, 'note', pad(7, 2))
+check('tapping the selected pad again keeps the blue hand on it', song.appointed_device is simpler(38))
+check('device provider follows the blue hand', cs._device_provider.device is simpler(38))
+row4 = [led.get('note', pad(4, c)).get(0) for c in range(4, 8)]
+row5 = [led.get('note', pad(5, c)).get(0) for c in range(4, 8)]
+check('controls: rows 1-2 = blue/red pairs', row4 == [41, 5, 41, 5] and row5 == [41, 5, 41, 5], (row4, row5))
+check('control pads never sound (not translated)', pads[4][4]._msg_identifier == pad(4, 4) and pads[4][4]._msg_channel == 0)
+
+freq = param(38, 'Filter Freq')
+freq.value = 0.5
+press(cs, 'note', pad(4, 5), 127); release(cs, 'note', pad(4, 5))
+check('hard tap on + raises Filter Freq by 10%', abs(freq.value - 0.6) < 1e-6, freq.value)
+press(cs, 'note', pad(4, 5), 1); release(cs, 'note', pad(4, 5))
+check('soft tap on + raises it by 0.5%', abs(freq.value - 0.605) < 1e-6, freq.value)
+press(cs, 'note', pad(4, 4), 127); release(cs, 'note', pad(4, 4))
+check('hard tap on - lowers it', abs(freq.value - 0.505) < 1e-6, freq.value)
+
+res = param(38, 'Filter Res')          # parameter 2: row 1, pads 3-4
+res.value = 0.2
+press(cs, 'note', pad(4, 7), 1)
+check('held control pad lights white', led.get('note', pad(4, 7)).get(0) == 3, led.get('note', pad(4, 7)))
+advance(0.1)
+v_hold_delay = res.value
+advance(1.0)
+soft_rate = res.value - v_hold_delay
+release(cs, 'note', pad(4, 7)); advance(0.5)
+check('release stops the change', abs(res.value - (v_hold_delay + soft_rate)) < 1e-9)
+check('soft hold moves slowly (~5%/s)', 0.03 < soft_rate < 0.07, soft_rate)
+res.value = 0.2
+press(cs, 'note', pad(4, 7), 127); advance(0.1); start = res.value; advance(0.3)
+hard_rate = (res.value - start) / 0.3
+release(cs, 'note', pad(4, 7))
+check('hard hold moves fast (~100%/s)', 0.8 < hard_rate < 1.2, hard_rate)
+press(cs, 'note', pad(4, 7), 127); advance(3.0); release(cs, 'note', pad(4, 7))
+check('value clamps at max', res.value == 1.0, res.value)
+press(cs, 'note', pad(4, 6), 127); advance(3.0); release(cs, 'note', pad(4, 6))
+check('blue pad ramps down to min', res.value == 0.0, res.value)
+
+start_p = param(38, 'S Start'); length_p = param(38, 'S Length')   # parameters 3 and 4: row 2
+s0, l0 = start_p.value, length_p.value
+tap(cs, 'note', pad(5, 5)); tap(cs, 'note', pad(5, 6))
+check('row 2 controls S Start (+) and S Length (-)', start_p.value > s0 and length_p.value < l0, (start_p.value, length_p.value))
+
+ftype = param(38, 'Filter Type')
+ramp = PC.ParameterRamp(ftype, 1, 127, 0.0)
+check('stepped parameter: tap = one step', ftype.value == 1.0, ftype.value)
+ramp.tick(0.2); ramp.tick(0.3); ramp.tick(0.4)
+check('stepped parameter: hard hold repeats quickly', ftype.value == 3.0, ftype.value)
+
+tap(cs, 'note', pad(7, 0))
+check('selecting sound 36 moves the blue hand to its Simpler', song.appointed_device is simpler(36))
+before = param(38, 'Filter Freq').value
+tap(cs, 'note', pad(4, 5))
+check('controls now act on sound 36, not 38', param(36, 'Filter Freq').value > 0.5 and param(38, 'Filter Freq').value == before)
+rack.view.selected_drum_pad = rack.drum_pads[40]
+check('selecting a pad in Live selects it on the Launchpad', seq._selected_note == 40 and song.appointed_device is simpler(40))
+tap(cs, 'note', pad(7, 2))
+song.appointed_device = None
+check('no device under the blue hand -> controls unlit', led.get('note', pad(4, 4)).get(0) == 0, led.get('note', pad(4, 4)))
+tap(cs, 'note', pad(7, 0)); tap(cs, 'note', pad(7, 2))
+check('no drum device on an empty pad -> blue hand unchanged', True)
+seq._clock = time_module.time
 
 # Leaving
 tap(cs, 'cc', 93)

@@ -1,12 +1,16 @@
 from __future__ import absolute_import, print_function, unicode_literals
 from collections import defaultdict
+import time
 import Live
-from ableton.v2.base import clamp, find_if, listens, listens_group, liveobj_valid
+from _Generic.Devices import best_of_parameter_bank
+from ableton.v2.base import clamp, depends, find_if, listens, listens_group, liveobj_valid, task
 from ableton.v2.control_surface import Component
 from ableton.v2.control_surface.control import ButtonControl, PlayableControl, control_list, control_matrix
 from ableton.v2.control_surface.elements import Color
 from novation.colors import CLIP_COLOR_TABLE, RGB_COLOR_TABLE, Pulse, Rgb
 from novation.util import find_nearest_color, get_midi_color_value_for_track
+
+from .ParameterControl import ParameterRamp
 
 WIDTH = 8
 NUM_STEPS = 32  # steps per page, as on the LPP MK3
@@ -15,7 +19,11 @@ NUM_PATTERNS = 8
 STEP_ROWS = (0, 1, 2, 3)
 SETTINGS_ROWS = (4, 5)
 DEFAULT_BASE_NOTE = 36
-MAX_BASE_NOTE = 96
+MAX_BASE_NOTE = 112
+# Lower-right 4x4: controls for the selected sound's blue-hand parameters.
+CONTROL_COLUMNS = (4, 5, 6, 7)
+NUM_CONTROLLED_PARAMETERS = 4
+RAMP_INTERVAL = 0.02
 DEFAULT_VELOCITY = 100
 # Play-area notes are translated onto their own MIDI channel (9), so a drum
 # note never collides with the programmer-mode note of another pad.
@@ -42,6 +50,9 @@ OUT_OF_RANGE_NOTES = Rgb.RED_HALF.midi_value
 PEACH = Rgb.CREAM.midi_value
 VELOCITY_COLOR = Rgb.LIGHT_BLUE.midi_value
 PROBABILITY_COLOR = Rgb.PURPLE.midi_value
+DECREASE_COLOR = Rgb.BLUE.midi_value
+INCREASE_COLOR = Rgb.RED.midi_value
+HELD_CONTROL_COLOR = WHITE
 
 
 def color_for_live_color(live_color):
@@ -74,9 +85,10 @@ class DrumSequencerComponent(Component):
     """
     A Launchpad Pro MK3 style drum step sequencer editing MIDI clips of one
     Live track. Top half: 32 steps (a page; longer loops have several pages
-    and the view follows the playhead). Bottom half: play area of two 4x4
-    drum grids, played through note translation so the pads sound on the
-    track. Patterns are the track's first eight clip slots. With Record on,
+    and the view follows the playhead). Bottom-left 4x4: the drum pads,
+    played through note translation so they sound on the track. Bottom-right
+    4x4: decrease/increase pads for the first blue-hand parameters of the
+    selected sound's device. Patterns are the track's first eight clip slots. With Record on,
     pads sound and are recorded to the nearest step while the pattern runs;
     with Record off, pads are silent and only select the sound to place.
     Pads light up while the pattern plays their sound.
@@ -95,8 +107,15 @@ class DrumSequencerComponent(Component):
     prev_page_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
     next_page_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
 
-    def __init__(self, target_track_index=0, *a, **k):
+    @depends(device_provider=None)
+    def __init__(self, target_track_index=0, device_provider=None, clock=time.time, *a, **k):
         super(DrumSequencerComponent, self).__init__(*a, **k)
+        self._device_provider = device_provider
+        self._clock = clock
+        self._ramps = {}
+        self._ramp_task = self._tasks.add(task.loop(task.sequence(task.wait(RAMP_INTERVAL), task.run(self._tick_ramps))))
+        self._ramp_task.kill()
+        self.__on_provided_device_changed.subject = device_provider
         self._target_track_index = target_track_index
         self._track = None
         self._clip = None
@@ -128,11 +147,13 @@ class DrumSequencerComponent(Component):
         super(DrumSequencerComponent, self).on_enabled_changed()
         if self.is_enabled():
             self._select_initial_pattern()
+            self._sync_selection_from_rack()
             if self._record_mode:
                 self._arm_track()
         else:
             self._disarm_track()
             self._reset_interaction()
+            self._stop_ramps()
 
     def _arm_track(self):
         # Implicit arm (like Push) so the play area's notes reach the track in record mode.
@@ -192,7 +213,22 @@ class DrumSequencerComponent(Component):
         devices = self._track.devices if liveobj_valid(self._track) else []
         self._drum_rack = find_if(lambda d: d.can_have_drum_pads, devices)
         self.__on_drum_chains_changed.replace_subjects(self._drum_rack.drum_pads if self._drum_rack else [])
+        self.__on_rack_selected_pad_changed.subject = self._drum_rack.view if self._drum_rack else None
         self._update_leds()
+
+    @listens('selected_drum_pad')
+    def __on_rack_selected_pad_changed(self):
+        if self.is_enabled():
+            self._sync_selection_from_rack()
+
+    def _sync_selection_from_rack(self):
+        # Selecting a pad in Live selects it here too.
+        rack = self._drum_rack
+        pad = rack.view.selected_drum_pad if rack is not None else None
+        if liveobj_valid(pad):
+            self._selected_note = pad.note
+            self._appoint_sound_device()
+            self._update_leds()
 
     @listens_group('chains')
     def __on_drum_chains_changed(self, _):
@@ -437,11 +473,21 @@ class DrumSequencerComponent(Component):
             return 'step'
         if row in SETTINGS_ROWS and self._view in (PATTERN_SETTINGS, VELOCITY, PROBABILITY):
             return 'setting'
+        if col in CONTROL_COLUMNS:
+            return 'control'
         return 'play'
 
     def _play_note(self, row, col):
-        note = self._base_note + (col // 4) * 16 + (7 - row) * 4 + col % 4
-        return note if 0 <= note < 128 else None
+        # Left 4x4, laid out like a Drum Rack: bottom-left is the lowest note.
+        note = self._base_note + (7 - row) * 4 + col
+        return note if col < 4 and 0 <= note < 128 else None
+
+    def _control_for_pad(self, row, col):
+        """(parameter index, direction) of a control pad: each row holds two
+        parameters, left pad of a pair decreases, right pad increases."""
+        index = (row - 4) * 2 + (col - CONTROL_COLUMNS[0]) // 2
+        direction = -1 if (col - CONTROL_COLUMNS[0]) % 2 == 0 else 1
+        return (index, direction) if index < NUM_CONTROLLED_PARAMETERS else (None, None)
 
     def _update_pad_modes(self):
         for button in self.matrix:
@@ -471,6 +517,8 @@ class DrumSequencerComponent(Component):
             self._on_setting_pressed(row, col)
         elif role == 'pattern':
             self._on_pattern_pressed(col)
+        elif role == 'control':
+            self._on_control_pressed(button, row, col)
         self._update_leds()
 
     @matrix.released
@@ -483,6 +531,9 @@ class DrumSequencerComponent(Component):
             note = self._play_note(row, col)
             if note in self._held_notes:
                 self._held_notes.remove(note)
+        self._ramps.pop((row, col), None)
+        if not self._ramps:
+            self._ramp_task.kill()
         self._update_leds()
 
     def _on_step_pressed(self, step):
@@ -557,14 +608,63 @@ class DrumSequencerComponent(Component):
             self._add_notes(step, [note], velocity=float(velocity))
 
     def _select_note(self, note):
-        if note == self._selected_note:
-            return
         self._selected_note = note
         rack = self._drum_rack
         if rack is not None:
             pad = rack.drum_pads[note]
-            if liveobj_valid(pad):
+            if liveobj_valid(pad) and rack.view.selected_drum_pad != pad:
                 rack.view.selected_drum_pad = pad
+        # Always (re)appoint, so tapping the selected pad brings the blue hand back to it.
+        self._appoint_sound_device()
+
+    # --- Sound controls (lower-right 4x4) ----------------------------------
+
+    def _sound_device(self):
+        """The first device in the selected drum pad's chain, e.g. its Simpler."""
+        rack = self._drum_rack
+        if rack is None:
+            return None
+        pad = rack.drum_pads[self._selected_note]
+        chain = pad.chains[0] if liveobj_valid(pad) and pad.chains else None
+        return chain.devices[0] if liveobj_valid(chain) and chain.devices else None
+
+    def _appoint_sound_device(self):
+        # Put Live's blue hand on the selected sound, so the controls follow it.
+        device = self._sound_device()
+        if liveobj_valid(device) and self.song.appointed_device != device:
+            self.song.appointed_device = device
+
+    @listens('device')
+    def __on_provided_device_changed(self):
+        self._stop_ramps()
+        self._update_leds()
+
+    def _controlled_parameters(self):
+        device = self._device_provider.device if self._device_provider is not None else None
+        if not liveobj_valid(device):
+            return []
+        return list(best_of_parameter_bank(device))[:NUM_CONTROLLED_PARAMETERS]
+
+    def _controlled_parameter(self, index):
+        parameters = self._controlled_parameters()
+        parameter = parameters[index] if index is not None and index < len(parameters) else None
+        return parameter if liveobj_valid(parameter) else None
+
+    def _on_control_pressed(self, button, row, col):
+        index, direction = self._control_for_pad(row, col)
+        parameter = self._controlled_parameter(index)
+        if parameter is not None:
+            self._ramps[(row, col)] = ParameterRamp(parameter, direction, button.velocity, self._clock())
+            self._ramp_task.restart()
+
+    def _tick_ramps(self):
+        now = self._clock()
+        for ramp in list(self._ramps.values()):
+            ramp.tick(now)
+
+    def _stop_ramps(self):
+        self._ramps = {}
+        self._ramp_task.kill()
 
     def _on_setting_pressed(self, row, col):
         if self._view == PATTERN_SETTINGS:
@@ -727,7 +827,17 @@ class DrumSequencerComponent(Component):
             return self._setting_color(row, col)
         if role == 'pattern':
             return self._pattern_color(col)
+        if role == 'control':
+            return self._control_color(row, col)
         return BLACK
+
+    def _control_color(self, row, col):
+        index, direction = self._control_for_pad(row, col)
+        if self._controlled_parameter(index) is None:
+            return BLACK
+        if (row, col) in self._ramps:
+            return HELD_CONTROL_COLOR
+        return DECREASE_COLOR if direction < 0 else INCREASE_COLOR
 
     def _step_color(self, step, track_color):
         notes = self._steps.get(step)

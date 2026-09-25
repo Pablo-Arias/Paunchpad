@@ -1,0 +1,73 @@
+from __future__ import absolute_import, print_function, unicode_literals
+from ableton.v2.base import clamp, liveobj_valid
+
+# How fast a held pad moves a parameter, as a fraction of its full range per
+# second: the softest hit sweeps the range in ~20 s, the hardest in ~1 s.
+MIN_SPEED = 0.05
+MAX_SPEED = 1.0
+# A tap moves the parameter as far as holding the pad this long would.
+TAP_TIME = 0.1
+# Holding starts the continuous change after this delay, so taps stay precise.
+HOLD_DELAY = 0.15
+# Stepped (quantized) parameters repeat one step every this many seconds.
+SLOW_REPEAT = 0.4
+FAST_REPEAT = 0.08
+
+
+def velocity_amount(velocity):
+    """0.0 for the softest hit, 1.0 for the hardest."""
+    return (clamp(velocity, 1, 127) - 1) / 126.0
+
+
+def speed_for_velocity(velocity):
+    # Exponential, so soft hits give fine control and hard hits move fast.
+    return MIN_SPEED * (MAX_SPEED / MIN_SPEED) ** velocity_amount(velocity)
+
+
+def repeat_for_velocity(velocity):
+    return SLOW_REPEAT + (FAST_REPEAT - SLOW_REPEAT) * velocity_amount(velocity)
+
+
+class ParameterRamp(object):
+    """Moves one device parameter down (-1) or up (+1) while a pad is held."""
+
+    def __init__(self, parameter, direction, velocity, now):
+        self._parameter = parameter
+        self._direction = direction
+        self._velocity = velocity
+        self._pressed_at = now
+        self._last_time = now
+        self._nudge()
+
+    def _valid(self):
+        return liveobj_valid(self._parameter) and self._parameter.is_enabled
+
+    def _range(self):
+        return self._parameter.max - self._parameter.min
+
+    def _move(self, amount):
+        parameter = self._parameter
+        parameter.value = clamp(parameter.value + amount, parameter.min, parameter.max)
+
+    def _nudge(self):
+        if not self._valid():
+            return
+        if self._parameter.is_quantized:
+            self._move(self._direction)
+        else:
+            self._move(self._direction * speed_for_velocity(self._velocity) * TAP_TIME * self._range())
+
+    def tick(self, now):
+        if not self._valid():
+            return
+        if now - self._pressed_at < HOLD_DELAY:
+            self._last_time = now
+            return
+        if self._parameter.is_quantized:
+            if now - self._last_time >= repeat_for_velocity(self._velocity):
+                self._move(self._direction)
+                self._last_time = now
+        else:
+            elapsed = now - self._last_time
+            self._move(self._direction * speed_for_velocity(self._velocity) * elapsed * self._range())
+            self._last_time = now

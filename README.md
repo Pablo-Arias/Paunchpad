@@ -50,7 +50,9 @@ This list is updated as the project moves forward.
 |---|---|
 | Sequencer button enters it · Session button leaves it | ✅ |
 | Controls Track 1: its first 8 clip slots are the 8 patterns | ✅ |
-| 32 steps (top half) · play area of two 4×4 drum grids (bottom half) | ✅ |
+| 32 steps (top half) · 4×4 drum pads (bottom-left) | ✅ |
+| Sound controls (bottom-right 4×4): blue −/red + pads for the selected sound's first 4 blue-hand parameters, speed depends on velocity (soft = slow, hard = fast), tap = nudge, hold = continuous | 🧪 |
+| Selecting a sound moves Live's blue hand to its device; selecting a pad in Live syncs back | 🧪 |
 | Play area plays sound on Track 1 in record mode (track armed automatically while Record is on) | ✅ |
 | Record off: play-area pads are silent and only select the sound | 🧪 |
 | Select a sound, then tap steps to place or remove it (grid shows only the selected sound) | ✅ |
@@ -60,7 +62,7 @@ This list is updated as the project moves forward.
 | Play launches the selected pattern (and starts Live) or stops | ✅ |
 | Gate length: hold a step, press a later step | 🧪 |
 | Clear + step clears it · Duplicate + step, then another step, copies it | 🧪 |
-| Up/Down move the drum grids by 16 notes · Left/Right by 4 | 🧪 |
+| Up/Down change the 16-pad bank · Left/Right shift by 4 | 🧪 |
 | Follows loop length and start changes made in Live | 🧪 |
 | Loops longer than 32 steps: pages follow the playhead · Shift+Left/Right changes page | 🧪 |
 | Record button: record mode (pads sound and record to the nearest step with their velocity) or select mode (pads silent, select only) | 🧪 |
@@ -85,6 +87,9 @@ This list is updated as the project moves forward.
 | Note / Chord / Custom modes on the top-row buttons | 📋 |
 | Tempo and swing (Shift + Device / Stop Clip on the LPP) | 📋 |
 | Show the current page when Shift is held | 📋 |
+| Sound controls rows 3–4: parameters 5–8 (or other functions) | 📋 |
+| Pad pressure (aftertouch) to change the ramp speed while holding | 📋 |
+| Show each controlled parameter's value on the control pads | 📋 |
 
 ---
 
@@ -150,11 +155,12 @@ Press **Sequencer** to enter and **Session** to leave. The sequencer edits Track
 │  9 10 11 12 13 14 15 16                                 │ Pattern Settings
 │ 17 …                                                    │ Velocity
 │ 25 …                                  32                │ Probability
-├──────── play area: two 4×4 drum grids (bottom half) ────┤ (Mutation)
-│ C1+12 … C1+15 │ C1+28 … C1+31                           │ (Micro Steps)
-│  …            │  …                                      │ (Print to Clip)
-│ C1 … C1+3     │ C1+16 … C1+19                           │
-└─────────────────────────────────────────────────────────┘
+├──── drum pads (bottom-left) ──┬── sound controls (bottom-right) ──┤ (Mutation)
+│ C1+12 C1+13 C1+14 C1+15       │ P1 −  P1 +  P2 −  P2 +            │ (Micro Steps)
+│ C1+8  …                       │ P3 −  P3 +  P4 −  P4 +            │ (Print to Clip)
+│ C1+4  …                       │  (unused)                         │
+│ C1    C1+1  C1+2  C1+3        │  (unused)                         │
+└───────────────────────────────┴───────────────────────────────────┘
 ```
 
 | Control | Action |
@@ -167,13 +173,14 @@ Press **Sequencer** to enter and **Session** to leave. The sequencer edits Track
 | Clear + step | Clear the step |
 | Clear + pad | Remove that sound from the whole pattern |
 | Duplicate + step, then other steps | Copy the step (keep Duplicate held to paste several times) |
-| ↑ ↓ | Move the drum grids by 16 notes |
-| ← → | Move the drum grids by 4 notes |
+| ↑ ↓ | Previous / next bank of 16 drum pads |
+| ← → | Shift the drum pads by 4 notes (one row) |
 | Shift + ← → | Previous / next page (loops longer than 32 steps) |
+| Blue pad (−) / red pad (+), bottom-right | Lower / raise one of the selected sound's first 4 blue-hand parameters (P1–P4 in the diagram). Tap = small nudge, hold = keeps moving. The harder you hit, the faster: soft ≈ 20 s for the full range, hard ≈ 1 s. On/off and switch-type parameters step one value at a time. The pad turns white while held |
 | **Play** | Launch the selected pattern (starts Live). Press again to stop |
 | **Record** | Toggle record mode (red). In record mode pads sound, and pads played while the pattern runs go on the nearest step with their velocity. Record off = select mode: pads are silent |
 
-**Colours:** steps with the selected sound are in the track colour, the playhead is white, and gate steps are green. Pads with a sound are in the track colour, the selected pad is white, empty Drum Rack pads are off, and pads light **green** when you press them or when the pattern plays their sound (for as long as the note's gate lasts).
+**Colours:** steps with the selected sound are in the track colour, the playhead is white, and gate steps are green. Pads with a sound are in the track colour, the selected pad is white, empty Drum Rack pads are off, and pads light **green** when you press them or when the pattern plays their sound (for as long as the note's gate lasts). Sound controls are blue (−) and red (+), and unlit when the device under the blue hand has no such parameter.
 
 **Views** (scene launch buttons, top to bottom, as labelled on the LPP):
 
@@ -185,6 +192,12 @@ Press **Sequencer** to enter and **Session** to leave. The sequencer edits Track
 | 4 Velocity | Tap a step to select it. Rows 5–6 = 16-level velocity slider (lower row = 1–8) |
 | 5 Probability | Tap a step to select it. Row 5 = 8 levels, 12.5–100% |
 | 6–8 | Mutation, Micro Steps, Print to Clip: not implemented. Print to Clip isn't needed, because steps are written straight into Live clips |
+
+**Sound controls:**
+- Selecting a sound (tapping its pad, with Record off) moves Live's **blue hand** to the first device in that pad's chain, for example its Simpler. The control pads then act on that device's first 4 blue-hand parameters. For Simpler those are Filter Freq, Filter Res, S Start and S Length; for Sampler, Filter Freq, Filter Res, Fe < Env and Fe Decay.
+- The controls always follow the blue hand. If you put it on another device in Live, they control that device instead, and tapping the sound's pad brings it back.
+- Selecting a pad in Live's Drum Rack also selects it on the Launchpad.
+- In Pattern Settings, Velocity and Probability, the top two rows of the bottom half show those views' settings, so the controls are only fully visible in the Steps and Patterns views.
 
 **Patterns** are Track 1's first 8 clip slots. Adding a step to an empty pattern creates a 2-bar clip, and launches it if Live is playing. The pattern shown is the playing clip, or else the first clip on Track 1.
 
@@ -238,6 +251,10 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
   - With Record off, the pads are *listenable* only: no translation, so they don't reach the track and only select.
   - The separate channel matters. On channel 1, a translated drum note (for example 52) would clash with the pad that really sends note 52, and Live would send that pad's presses to the wrong place.
   - While Record is on in the sequencer, Track 1 is armed automatically (`implicit_arm`, like Push) so it hears the pads.
+- **Sound controls (`ParameterControl.py`):**
+  - Each held control pad runs a `ParameterRamp`. A press moves the parameter by `speed × 0.1 s` straight away. After 0.15 s of holding it keeps moving at `speed` (fraction of the range per second), where speed goes exponentially from 0.05/s (velocity 1) to 1.0/s (velocity 127), so soft hits give fine control. Stepped (quantized) parameters move one value per press and repeat every 0.4–0.08 s while held.
+  - The parameters are Live's "best of" bank for the device (`_Generic.Devices.best_of_parameter_bank`), the same 8 a generic controller gets under the blue hand. Devices without a definition use their first parameters.
+  - Selecting a sound sets `song.appointed_device`, which moves the blue hand.
 - **Pad feedback:** each time the playhead moves to a new step, the script works out which sounds are playing (notes that started on that step or earlier and are still within their gate length) and lights their pads green.
 - **Leaving the sequencer** returns every pad to its programmer-mode note.
 
@@ -252,7 +269,8 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 | `Elements.py` | Programmer-mode button map, Shift combinations, grid fader columns |
 | `Faders.py` | `ButtonFaderElement`: a column of pads used as a fader |
 | `Mixer.py` | Mixer with send selection on the scene buttons |
-| `Sequencer.py` | `DrumSequencerComponent`: the drum step sequencer |
+| `Sequencer.py` | `DrumSequencerComponent`: the drum step sequencer and sound controls |
+| `ParameterControl.py` | `ParameterRamp`: velocity-sensitive decrease/increase of a parameter while a pad is held |
 | `Skin.py` | Stock Launchpad Pro MK3 colours plus Paunchpad's mode-button colours |
 | `tests/` | Offline test harness (see below) |
 
@@ -270,7 +288,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 ```
 cd tests
 /opt/local/bin/python3.11 test_session.py     # session mode: 70 checks
-/opt/local/bin/python3.11 test_sequencer.py   # sequencer: 90 checks
+/opt/local/bin/python3.11 test_sequencer.py   # sequencer: 112 checks
 ```
 
 Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE_APP` if Live isn't in `/Applications/Ableton Live 12 Suite.app`. The tests don't replace trying it on the device: real timing and audio only happen in Live.
@@ -301,3 +319,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `c28e4a9` | Play-area notes on channel 9 (fixed the dead 4th step row) |
 | `f9a4369` | README |
 | `9d85361` | Pads light while the pattern plays them; with Record off, pads are silent and select only |
+| next | Bottom-right 4×4 = sound controls for the selected sound's blue-hand parameters; drum pads reduced to the bottom-left 4×4 |

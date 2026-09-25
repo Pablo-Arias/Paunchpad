@@ -87,6 +87,8 @@ class LiveObj(object):
 
 class Parameter(LiveObj):
     def __init__(self, name, value=0.0, min=0.0, max=1.0, is_quantized=False, parent=None):
+        if isinstance(is_quantized, LiveObj):  # tolerate positional parent
+            is_quantized, parent = False, is_quantized
         super(Parameter, self).__init__(
             name=name, original_name=name, value=value, min=min, max=max, default_value=value,
             is_quantized=is_quantized, is_enabled=True, canonical_parent=parent, value_items=(),
@@ -205,10 +207,31 @@ class Device(LiveObj):
         self.view = LiveObj(is_collapsed=False, canonical_parent=self)
 
 
+class Simpler(LiveObj):
+    PARAMS = (('Device On', 1.0, 0.0, 1.0, True), ('Filter Freq', 0.5, 0.0, 1.0, False),
+              ('Filter Res', 0.2, 0.0, 1.0, False), ('S Start', 0.0, 0.0, 1.0, False),
+              ('S Length', 1.0, 0.0, 1.0, False), ('Ve Attack', 0.0, 0.0, 1.0, False),
+              ('Ve Release', 0.5, 0.0, 1.0, False), ('Transpose', 0.0, -48.0, 48.0, False),
+              ('Volume', 0.5, 0.0, 1.0, False), ('Filter Type', 0.0, 0.0, 3.0, True))
+
+    def __init__(self, chain, name):
+        super(Simpler, self).__init__(canonical_parent=chain, name=name, class_name='OriginalSimpler',
+                                      class_display_name='Simpler', type=1, can_have_chains=False,
+                                      can_have_drum_pads=False, is_active=True)
+        self.parameters = tuple(Parameter(n, v, lo, hi, q, parent=self) for n, v, lo, hi, q in self.PARAMS)
+        self.view = LiveObj(is_collapsed=False, canonical_parent=self)
+
+
+class Chain(LiveObj):
+    def __init__(self, pad):
+        super(Chain, self).__init__(canonical_parent=pad, name=pad.name, color=0xFF0000, mute=False, solo=False)
+        self.devices = (Simpler(self, 'Simpler %d' % pad.note),)
+
+
 class DrumPad(LiveObj):
     def __init__(self, note, filled):
-        super(DrumPad, self).__init__(note=note, chains=(object(),) if filled else (), mute=False, solo=False,
-                                      name='Pad %d' % note)
+        super(DrumPad, self).__init__(note=note, mute=False, solo=False, name='Pad %d' % note)
+        self.chains = (Chain(self),) if filled else ()
 
 
 class DrumRack(Device):
@@ -268,7 +291,7 @@ class Song(LiveObj):
             signature_numerator=4, signature_denominator=4, current_song_time=0.0, nudge_up=False,
             nudge_down=False, loop=False, punch_in=False, punch_out=False, back_to_arranger=False,
             count_in_duration=0, is_counting_in=False, exclusive_arm=True, exclusive_solo=True,
-            select_on_launch=True, swing_amount=0.0)
+            select_on_launch=True, swing_amount=0.0, appointed_device=None)
         colors = [0xFF3636, 0xF66C03, 0x99724B, 0xFFF034, 0x87FF67, 0x3DC300, 0x00BFAF, 0x19E9FF,
                   0x10A4EE, 0x886CE4, 0xB677C6, 0xFF39D4]
         self.tracks = tuple(Track(self, 'T%d' % i, colors[i % len(colors)], num_scenes, num_returns,
