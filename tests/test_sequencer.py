@@ -390,11 +390,23 @@ check('stepped parameter: hard hold repeats quickly', ftype.value == 3.0, ftype.
 
 tap(cs, 'note', pad(7, 0))
 check('selecting sound 36 moves the blue hand to its Simpler', song.appointed_device is simpler(36))
+song.view.selected_track = song.tracks[3]
+rack.view.is_showing_chain_devices = False
+H.APP.shown_views.clear()
+tap(cs, 'note', pad(7, 3))
+check('selecting a sound selects Track 1', song.view.selected_track is T0, song.view.selected_track)
+check('...shows the Drum Rack chain devices', rack.view.is_showing_chain_devices is True)
+check('...selects the sound\'s device', song.view.selected_device is simpler(39))
+check('...and opens the device view', 'Detail/DeviceChain' in H.APP.shown_views, H.APP.shown_views)
+tap(cs, 'note', pad(7, 0))
 before = param(38, 'Filter Freq').value
 tap(cs, 'note', pad(4, 5))
 check('controls now act on sound 36, not 38', param(36, 'Filter Freq').value > 0.5 and param(38, 'Filter Freq').value == before)
+H.APP.shown_views.clear(); song.view.selected_track = song.tracks[2]
 rack.view.selected_drum_pad = rack.drum_pads[40]
 check('selecting a pad in Live selects it on the Launchpad', seq._selected_note == 40 and song.appointed_device is simpler(40))
+check('selecting a pad in Live does not move Live\'s view', not H.APP.shown_views and song.view.selected_track is song.tracks[2])
+song.view.selected_track = T0
 tap(cs, 'note', pad(7, 2))
 song.appointed_device = None
 check('blue hand moved away -> controls stay on the selected sound', led.get('note', pad(4, 4)).get(0) == 41, led.get('note', pad(4, 4)))

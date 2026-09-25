@@ -260,6 +260,7 @@ class DrumRack(Device):
                                 [Parameter(n, 0.5, parent=self) for n in ('Kick Tune', 'Snare Decay', 'Hat Tone', 'Reverb')])
         self.drum_pads = tuple(DrumPad(i, i in filled_notes) for i in range(128))
         self.view = LiveObj(selected_drum_pad=self.drum_pads[36], drum_pads_scroll_position=9, canonical_parent=self,
+                            is_showing_chain_devices=False,
                             selected_chain=self.drum_pads[36].chains[0] if self.drum_pads[36].chains else None)
         self.chains = tuple(c for p in self.drum_pads for c in p.chains)
         self.visible_drum_pads = self.drum_pads[36:52]
@@ -327,8 +328,14 @@ class Song(LiveObj):
         self.view = LiveObj(selected_track=self.tracks[0], selected_scene=self.scenes[0],
                             highlighted_clip_slot=self.tracks[0].clip_slots[0], detail_clip=None,
                             selected_parameter=None, selected_chain=None, follow_song=False,
-                            draw_mode=True, canonical_parent=self)
+                            draw_mode=True, canonical_parent=self, selected_device=None)
+        object.__setattr__(self.view, 'select_device', self._select_device)
         self.log = []
+
+    def _select_device(self, device, should_appoint=True):
+        self.view.selected_device = device
+        if should_appoint:
+            self.appointed_device = device
 
     def begin_undo_step(self): pass
     def end_undo_step(self): pass
@@ -354,7 +361,8 @@ class Application(LiveObj):
         self.view = LiveObj(focused_document_view='Session', browse_mode=False)
         self.view.is_view_visible = lambda *a: True
         self.view.focus_view = lambda *a: None
-        self.view.show_view = lambda *a: None
+        self.shown_views = []
+        self.view.show_view = lambda name: self.shown_views.append(name)
         self.control_surfaces = []
 
     def get_major_version(self): return 12

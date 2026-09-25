@@ -54,6 +54,7 @@ This list is updated as the project moves forward.
 | 32 steps (top half) · 4×4 drum pads (bottom-left) | ✅ |
 | Sound controls (bottom-right 4×4): blue −/red + pads for the selected sound's first 4 blue-hand parameters, speed depends on velocity (soft = slow, hard = fast), tap = nudge, hold = continuous | 🧪 |
 | Selecting a sound moves Live's blue hand to its device; selecting a pad in Live syncs back | 🧪 |
+| Selecting a sound on the Launchpad shows its device in Live (selects Track 1, opens the Drum Rack chain and the device view) | 🧪 |
 | Play area plays sound on Track 1 in record mode (track armed automatically while Record is on) | ✅ |
 | Record off: play-area pads are silent and only select the sound | 🧪 |
 | Select a sound, then tap steps to place or remove it (grid shows only the selected sound) | ✅ |
@@ -213,7 +214,8 @@ The slider shows and sets the value of the **selected sound's note on the select
 - Selecting a sound (tapping its pad, with Record off) also moves Live's **blue hand** to that device, when Live allows it. Live keeps the blue hand on a Drum Rack that has macro mappings (as library kits do), which is why the controls target the sound's device directly rather than following the blue hand.
 - Without a Drum Rack on Track 1, the controls act on whatever device the blue hand is on.
 - Each time the controlled device changes, a `Paunchpad sound controls: <device> (<type>) -> [parameters]` line is written to Live's `Log.txt`.
-- Selecting a pad in Live's Drum Rack also selects it on the Launchpad.
+- Selecting a sound on the Launchpad also **shows its device in Live**: Track 1 becomes the selected track, the Drum Rack shows its chain devices, the sound's device is selected, and the device view opens. You see the parameters the red/blue pads are moving. Entering the sequencer doesn't move Live's view.
+- Selecting a pad in Live's Drum Rack also selects it on the Launchpad (without moving Live's view).
 - In Pattern Settings, the top two rows of the bottom half show its settings across the whole width, so the controls are hidden there. In every other view they stay available.
 
 **Patterns** are Track 1's first 8 clip slots. Adding a step to an empty pattern creates a 2-bar clip, and launches it if Live is playing. The pattern shown is the playing clip, or else the first clip on Track 1.
@@ -308,7 +310,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 ```
 cd tests
 /opt/local/bin/python3.11 test_session.py     # session mode: 78 checks
-/opt/local/bin/python3.11 test_sequencer.py   # sequencer: 157 checks
+/opt/local/bin/python3.11 test_sequencer.py   # sequencer: 162 checks
 ```
 
 Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE_APP` if Live isn't in `/Applications/Ableton Live 12 Suite.app`. The tests don't replace trying it on the device: real timing and audio only happen in Live.
@@ -350,3 +352,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `38fc040` | Session button always returns to the clips (leaves grid fader modes) |
 | `2aff695` | Selected step flashes quickly (script timer); slider re-reads notes after edits and follows the selected step |
 | `8803c96` | Mutation view (Live 12 velocity range); velocity slider in the track colour |
+| next | Selecting a sound shows its device in Live's device view |

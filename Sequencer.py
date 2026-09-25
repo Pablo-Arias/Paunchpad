@@ -664,6 +664,7 @@ class DrumSequencerComponent(Component):
                 rack.view.selected_drum_pad = pad
         # Always (re)appoint, so tapping the selected pad brings the blue hand back to it.
         self._appoint_sound_device()
+        self._focus_sound_device()
 
     # --- Sound controls (lower-right 4x4) ----------------------------------
 
@@ -681,6 +682,25 @@ class DrumSequencerComponent(Component):
         device = self._sound_device()
         if liveobj_valid(device) and self.song.appointed_device != device:
             self.song.appointed_device = device
+
+    def _focus_sound_device(self):
+        """Show the selected sound's device in Live, so the controlled parameters are visible."""
+        device = self._sound_device()
+        if not liveobj_valid(device):
+            return
+        song_view = self.song.view
+        try:
+            if song_view.selected_track != self._track:
+                song_view.selected_track = self._track
+            rack_view = self._drum_rack.view
+            if not rack_view.is_showing_chain_devices:
+                rack_view.is_showing_chain_devices = True
+            song_view.select_device(device)
+            app_view = Live.Application.get_application().view
+            app_view.show_view('Detail')
+            app_view.show_view('Detail/DeviceChain')
+        except RuntimeError as error:
+            logger.info('Paunchpad: could not show %s: %s', device.name, error)
 
     @listens('device')
     def __on_provided_device_changed(self):
