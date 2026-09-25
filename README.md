@@ -356,4 +356,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `2aff695` | Selected step flashes quickly (script timer); slider re-reads notes after edits and follows the selected step |
 | `8803c96` | Mutation view (Live 12 velocity range); velocity slider in the track colour |
 | `9816fc5` | Selecting a sound shows its device in Live's device view |
-| next | Mute sounds with Print to Clip + pad; muted pads red, still light when played |
+| `6c3dd09` | Mute sounds with Print to Clip + pad; muted pads red, still light when played |
