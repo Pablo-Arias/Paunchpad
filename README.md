@@ -349,4 +349,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `6c73e06` | Selected step flashes reliably (no resends); Velocity/Probability slider moved to the lower-right, below the sound controls |
 | `38fc040` | Session button always returns to the clips (leaves grid fader modes) |
 | `2aff695` | Selected step flashes quickly (script timer); slider re-reads notes after edits and follows the selected step |
-| next | Mutation view (Live 12 velocity range); velocity slider in the track colour |
+| `8803c96` | Mutation view (Live 12 velocity range); velocity slider in the track colour |
