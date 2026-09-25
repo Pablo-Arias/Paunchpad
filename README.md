@@ -56,7 +56,7 @@ This list is updated as the project moves forward.
 | Selecting a sound moves Live's blue hand to its device; selecting a pad in Live syncs back | 🧪 |
 | Selecting a sound on the Launchpad shows its device in Live (selects Track 1, opens the Drum Rack chain and the device view) | 🧪 |
 | Note repeat pads (bottom row of the lower-right, orange): hold to play the selected sound repeated at 1/8, 1/8T, 1/16, 1/32 (Live's Note Repeat) | 🧪 |
-| Mute sounds: tap Print to Clip = mute/unmute the selected sound; hold Print to Clip + tap drum pads = mute/unmute those (Drum Rack pad mute). Muted pads are red, still light green when their notes play, and pulse red when selected | 🧪 |
+| Mute sounds: tap Print to Clip = mute/unmute the selected sound; hold Print to Clip + tap drum pads = mute/unmute those (Drum Rack pad mute). Muted pads are dim red, flash bright red when pressed or played (never green), pulse red when selected, and the muted sound's steps are red | 🧪 |
 | Play area plays sound on Track 1 in record mode (Track 1 is armed automatically while in the sequencer) | ✅ |
 | Record off: play-area pads are silent and only select the sound | 🧪 |
 | Select a sound, then tap steps to place or remove it (grid shows only the selected sound) | ✅ |
@@ -189,7 +189,7 @@ Press **Sequencer** to enter and **Session** to leave. The sequencer edits Track
 | **Play** | Launch the selected pattern (starts Live). Press again to stop |
 | **Record** | Toggle record mode (red). In record mode pads sound, and pads played while the pattern runs go on the nearest step with their velocity. Record off = select mode: pads are silent |
 
-**Colours:** steps with the selected sound are in the track colour, the playhead is white, and gate steps are green. Pads with a sound are in the track colour, the selected pad is white, empty Drum Rack pads are off, and pads light **green** when you press them or when the pattern plays their sound (for as long as the note's gate lasts). **Muted** sounds are red (pulsing red when selected), and still light green when the pattern plays them, so you can see their notes are still there. Sound controls are blue (−) and red (+), and unlit when the device under the blue hand has no such parameter.
+**Colours:** steps with the selected sound are in the track colour, the playhead is white, and gate steps are green. Pads with a sound are in the track colour, the selected pad is white, empty Drum Rack pads are off, and pads light **green** when you press them or when the pattern plays their sound (for as long as the note's gate lasts). **Muted** sounds are dim red (pulsing red when selected) and flash bright red when pressed or when the pattern plays them, so you can see their notes are still there. They never turn green. A muted sound's **steps** are red instead of the track colour. Sound controls are blue (−) and red (+), and unlit when the device under the blue hand has no such parameter.
 
 **Views** (scene launch buttons, top to bottom, as labelled on the LPP):
 
@@ -364,3 +364,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `9d42e34` | Tapping Print to Clip mutes/unmutes the selected sound |
 | `bf105ed` | Orange note-repeat pads for the selected sound: 1/8, 1/8T, 1/16, 1/32 |
 | `d20d5d0` | Track 1 armed for the whole sequencer session, so the repeat pads are heard with Record off |
+| next | Muted sounds: dim red, flash bright red (never green), red steps |

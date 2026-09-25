@@ -75,7 +75,11 @@ OUT_OF_RANGE_NOTES = Rgb.RED_HALF.midi_value
 PEACH = Rgb.CREAM.midi_value
 PROBABILITY_COLOR = Rgb.PURPLE.midi_value
 MUTATION_COLOR = Rgb.AQUA.midi_value
-MUTED_PAD = Rgb.RED.midi_value
+# Muted sounds: dim red pad, bright red while pressed or played by the pattern
+# (never green), and their steps red.
+MUTED_PAD = Rgb.RED_HALF.midi_value
+MUTED_ACTIVE = Rgb.RED.midi_value
+MUTED_STEP = Rgb.RED.midi_value
 REPEAT_COLOR = Rgb.ORANGE.midi_value
 REPEAT_HELD_COLOR = WHITE
 # Print to Clip isn't needed (steps are written straight into clips), so it's
@@ -1085,25 +1089,28 @@ class DrumSequencerComponent(Component):
                 return Rgb.GREEN_PULSE
             if first < step < first + self._gate_length(first):
                 return GATE
+        # Only the selected sound's steps are shown (red if the sound is muted).
+        step_color = MUTED_STEP if self._is_muted(self._selected_note) else track_color
         if self._view in NOTE_VIEWS and step == self._selected_step:
             # The selected step flashes white, alternating with its normal look.
             if self._flash_on:
                 return WHITE
-            return track_color if self._selected_note in self._step_pitches(step) else BLACK
-        # Only the selected sound's steps are shown: select a sound, then place it.
-        return track_color if self._selected_note in self._step_pitches(step) else BLACK
+            return step_color if self._selected_note in self._step_pitches(step) else BLACK
+        return step_color if self._selected_note in self._step_pitches(step) else BLACK
 
     def _play_pad_color(self, note, track_color):
         if note is None:
             return BLACK
         if self._held_steps and self._view == STEPS and note in self._step_pitches(self._held_steps[0]):
             return ASSIGNED_NOTE
+        if self._is_muted(note):
+            if note in self._held_notes or note in self._sounding_notes:
+                return MUTED_ACTIVE  # flashes when played, showing its notes still run
+            return pulse(MUTED_ACTIVE) if note == self._selected_note else MUTED_PAD
         if note in self._held_notes:
             return PRESSED_PAD
         if note in self._sounding_notes:
-            return SOUNDING_PAD  # muted pads light too, showing their notes still run
-        if self._is_muted(note):
-            return pulse(MUTED_PAD) if note == self._selected_note else MUTED_PAD
+            return SOUNDING_PAD
         if note == self._selected_note:
             return WHITE
         rack = self._drum_rack

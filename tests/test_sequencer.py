@@ -439,22 +439,31 @@ check('Print to Clip lit dim red (mute button)', led.get('cc', 19).get(0) == 7, 
 tap(cs, 'note', pad(7, 0))                       # select 36
 press(cs, 'cc', 19); tap(cs, 'note', pad(7, 2)); release(cs, 'cc', 19)
 check('Print to Clip + pad 38 mutes the Drum Rack pad', rack.drum_pads[38].mute is True)
-check('muted pad lights red', led.get('note', pad(7, 2)).get(0) == 5, led.get('note', pad(7, 2)))
+check('muted pad lights dim red', led.get('note', pad(7, 2)).get(0) == 7, led.get('note', pad(7, 2)))
 check('muting does not change the selected sound', seq._selected_note == 36)
 check('muting keeps the notes', (1.0, 38) in notes(), notes())
 clip.is_playing = True; clip.playing_position = 1.0
-check('muted pad still lights green when the pattern plays it', led.get('note', pad(7, 2)).get(0) == 21, led.get('note', pad(7, 2)))
+check('muted pad flashes bright red (not green) when the pattern plays it', led.get('note', pad(7, 2)).get(0) == 5, led.get('note', pad(7, 2)))
 clip.playing_position = 1.25
-check('...then back to red', led.get('note', pad(7, 2)).get(0) == 5)
+check('...then back to dim red', led.get('note', pad(7, 2)).get(0) == 7)
 clip.is_playing = False
-tap(cs, 'note', pad(7, 2))
+press(cs, 'note', pad(7, 2))
+check('pressing a muted pad lights bright red, not green', led.get('note', pad(7, 2)).get(0) == 5, led.get('note', pad(7, 2)))
+release(cs, 'note', pad(7, 2))
 st = led.get('note', pad(7, 2))
 check('muted + selected: pulses red', st.get(0) == 0 and st.get(2) == 5, st)
+check('steps of the muted selected sound are red', led.get('note', step_pad(4)).get(0) == 5, led.get('note', step_pad(4)))
+tap(cs, 'cc', 49); tap(cs, 'note', step_pad(4))
+flash.callback()
+check('Probability view: muted sound\'s selected step flashes white / red', led.get('note', step_pad(4)).get(0) in (3, 5) and
+      {led.get('note', step_pad(4)).get(0), (flash.callback(), led.get('note', step_pad(4)).get(0))[1]} == {3, 5})
+tap(cs, 'cc', 79)
 press(cs, 'cc', 19); tap(cs, 'note', pad(7, 2)); release(cs, 'cc', 19)
 check('Print to Clip + pad again unmutes', rack.drum_pads[38].mute is False)
 check('unmuted selected pad back to white', led.get('note', pad(7, 2)).get(0) == 3, led.get('note', pad(7, 2)))
+check('unmuted: steps back to the track colour', led.get('note', step_pad(4)).get(0) == track_color, led.get('note', step_pad(4)))
 rack.drum_pads[37].mute = True
-check('muting a pad in Live shows red on the Launchpad', led.get('note', pad(7, 1)).get(0) == 5, led.get('note', pad(7, 1)))
+check('muting a pad in Live shows red on the Launchpad', led.get('note', pad(7, 1)).get(0) == 7, led.get('note', pad(7, 1)))
 rack.drum_pads[37].mute = False
 tap(cs, 'note', pad(7, 3))                       # select 39
 tap(cs, 'cc', 19)
