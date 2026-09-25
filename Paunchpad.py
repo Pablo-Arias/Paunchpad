@@ -40,8 +40,14 @@ SYSEX_PROGRAMMER_MODE = SYSEX_HEADER + (14, 1, 247)
 SYSEX_LIVE_MODE = SYSEX_HEADER + (14, 0, 247)
 PROGRAMMER_MODE_DELAY = 0.3
 GRID_MIXER_MODES = ('volume', 'pan', 'sends', 'device')
-SEQUENCER_MODES = ('sequencer', 'melodic')
-SEQUENCER_TRACK_INDEX = 0
+# Top-row buttons -> sequencers, each locked to its own track (default track in
+# brackets, 0-based; selecting another MIDI track while it's shown relocks it).
+DRUM_SEQUENCERS = (('note', 'note_mode_button', 0),          # Note: drums A (Track 1)
+                   ('chord', 'chord_mode_button', 1))        # Chord: drums B (Track 2)
+MELODIC_SEQUENCERS = (('custom', 'custom_mode_button', 2),   # Custom: melodic A (Track 3)
+                      ('sequencer', 'sequencer_mode_button', 3),  # Sequencer: melodic B (Track 4)
+                      ('projects', 'projects_button', 4))    # Projects: melodic C (Track 5)
+SEQUENCER_MODES = tuple(name for name, _, _ in DRUM_SEQUENCERS + MELODIC_SEQUENCERS)
 
 
 class Paunchpad(ControlSurface):
@@ -103,8 +109,7 @@ class Paunchpad(ControlSurface):
         self._create_device_components()
         self._create_session_modes()
         self._create_mixer_modes()
-        self._create_sequencer()
-        self._create_melodic_sequencer()
+        self._create_sequencers()
         self._create_main_modes()
 
     def _create_background(self):
@@ -119,9 +124,6 @@ class Paunchpad(ControlSurface):
                 duplicate_button='duplicate_button',
                 quantize_button='quantize_button',
                 scene_launch_buttons='scene_launch_buttons',
-                note_mode_button='note_mode_button',
-                chord_mode_button='chord_mode_button',
-                custom_mode_button='custom_mode_button',
                 priority=-1) + Layer(
                 track_select_buttons_with_shift='track_select_buttons_with_shift',
                 up_button_with_shift='up_button_with_shift',
@@ -318,11 +320,20 @@ class Paunchpad(ControlSurface):
         self._mixer_modes.selected_mode = 'track_select'
         self._mixer_modes.set_enabled(True)
 
-    def _create_sequencer(self):
-        self._sequencer = DrumSequencerComponent(
-            name='Drum_Sequencer',
+    def _create_sequencers(self):
+        self._drum_sequencers = dict(
+            (mode, self._create_drum_sequencer(mode, index)) for mode, _, index in DRUM_SEQUENCERS)
+        self._melodic_sequencers = dict(
+            (mode, self._create_melodic_sequencer(mode, index)) for mode, _, index in MELODIC_SEQUENCERS)
+        # The first of each kind, kept under these names for convenience (and the tests).
+        self._sequencer = self._drum_sequencers['note']
+        self._melodic = self._melodic_sequencers['custom']
+
+    def _create_drum_sequencer(self, mode, track_index):
+        return DrumSequencerComponent(
+            name='Drum_Sequencer_%s' % mode.title(),
             is_enabled=False,
-            target_track_index=SEQUENCER_TRACK_INDEX,
+            target_track_index=track_index,
             note_repeat=self._c_instance.note_repeat,
             layer=Layer(
                 matrix='clip_launch_matrix',
@@ -339,10 +350,11 @@ class Paunchpad(ControlSurface):
                 prev_page_button='left_button_with_shift',
                 next_page_button='right_button_with_shift'))
 
-    def _create_melodic_sequencer(self):
-        self._melodic = MelodicSequencerComponent(
-            name='Melodic_Sequencer',
+    def _create_melodic_sequencer(self, mode, track_index):
+        return MelodicSequencerComponent(
+            name='Melodic_Sequencer_%s' % mode.title(),
             is_enabled=False,
+            default_track_index=track_index,
             layer=Layer(
                 matrix='clip_launch_matrix',
                 view_buttons='scene_launch_buttons',
@@ -358,18 +370,19 @@ class Paunchpad(ControlSurface):
                 play_button='play_button'))
 
     def _create_main_modes(self):
-        # Top row mode buttons, as on the stock firmware: Session and Sequencer.
-        # In session mode the Session button is handed to the overview modes.
+        # Top row mode buttons: Session, then one sequencer per button (see
+        # DRUM_SEQUENCERS / MELODIC_SEQUENCERS). In session mode the Session
+        # button is handed to the overview modes.
+        buttons = dict(('%s_button' % mode, button) for mode, button, _ in DRUM_SEQUENCERS + MELODIC_SEQUENCERS)
         self._main_modes = ModesComponent(
             name='Main_Modes',
             is_enabled=False,
             enable_skinning=True,
-            layer=Layer(session_button='session_mode_button', sequencer_button='sequencer_mode_button',
-                        melodic_button='projects_button'))
+            layer=Layer(session_button='session_mode_button', **buttons))
         self._main_modes.add_mode(
             'session', (self._session_modes, AddLayerMode(self._session_modes, Layer(overview_button='session_mode_button'))))
-        self._main_modes.add_mode('sequencer', self._sequencer)
-        self._main_modes.add_mode('melodic', self._melodic)
+        for mode, component in list(self._drum_sequencers.items()) + list(self._melodic_sequencers.items()):
+            self._main_modes.add_mode(mode, component)
         self._main_modes.selected_mode = 'session'
         self._main_modes.set_enabled(True)
         self.__on_main_mode_changed.subject = self._main_modes

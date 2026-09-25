@@ -102,8 +102,9 @@ class MelodicSequencerComponent(Component):
     play_button = ButtonControl()
 
     @depends(show_message=None)
-    def __init__(self, show_message=None, *a, **k):
+    def __init__(self, default_track_index=None, show_message=None, *a, **k):
         super(MelodicSequencerComponent, self).__init__(*a, **k)
+        self._default_track_index = default_track_index
         self._show_message = show_message or nop
         self._scale_names = live_scale_names()
         self._bottom_pitch = None
@@ -188,12 +189,19 @@ class MelodicSequencerComponent(Component):
         self._update_target()
 
     def _show_locked_track(self):
-        """Coming back to the sequencer: lock to the selection the first time, otherwise
-        show the locked track and slot in Live."""
+        """Coming back to the sequencer: show its locked track and slot in Live. The
+        first time, lock to its default track (or, if that isn't a MIDI track, the
+        selected one)."""
         if not liveobj_valid(self._track) or self._track not in list(self.song.tracks):
             self._track = None
-            self._lock_to_selection()
-            return
+            default = self._default_track()
+            if default is not None:
+                # First time: its default track, shown in Live.
+                self._track = default
+                self._locked_slot = None
+            else:
+                self._lock_to_selection()
+                return
         view = self.song.view
         self._restoring = True
         try:
@@ -203,9 +211,18 @@ class MelodicSequencerComponent(Component):
                 view.highlighted_clip_slot = self._locked_slot
         finally:
             self._restoring = False
-        self._last_highlighted = view.highlighted_clip_slot
+        highlighted = view.highlighted_clip_slot
+        if self._locked_slot is None and liveobj_valid(highlighted) and highlighted.canonical_parent == self._track:
+            self._locked_slot = highlighted
+        self._last_highlighted = highlighted
         self._show_message('Paunchpad melodic sequencer: track "%s"' % self._track.name)
         self._update_target()
+
+    def _default_track(self):
+        tracks = list(self.song.tracks)
+        index = self._default_track_index
+        track = tracks[index] if index is not None and index < len(tracks) else None
+        return track if liveobj_valid(track) and track.has_midi_input else None
 
     def _update_target(self):
         track = self._track if liveobj_valid(self._track) else None

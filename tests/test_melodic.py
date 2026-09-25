@@ -24,9 +24,9 @@ def poll():
         cs._task_group.update(0.1)
 track_color = None
 
-tap(cs, 'cc', 98)
-check('Projects -> melodic sequencer', cs._main_modes.selected_mode == 'melodic', cs._main_modes.selected_mode)
-check('Projects LED on, Sequencer/Session dim', (led.get('cc', 98).get(0), led.get('cc', 97).get(0), led.get('cc', 93).get(0)) == (3, 1, 1))
+tap(cs, 'cc', 96)
+check('Projects -> melodic sequencer', cs._main_modes.selected_mode == 'custom', cs._main_modes.selected_mode)
+check('Custom LED on, other mode buttons dim', [led.get('cc', cc).get(0) for cc in (96, 93, 94, 95, 97, 98)] == [3, 1, 1, 1, 1, 1], [led.get('cc', cc).get(0) for cc in (96, 93, 94, 95, 97, 98)])
 check('rows = C major from C3 (bottom) up', mel._row_pitches() == [60, 62, 64, 65, 67, 69, 71], mel._row_pitches())
 check('root row (bottom note row) dim blue', [cell(6, cc) for cc in range(8)] == [43] * 8, [cell(6, cc) for cc in range(8)])
 check('other rows unlit', all(cell(r, cc) == 0 for r in range(6) for cc in range(8)))
@@ -290,16 +290,16 @@ mel._follow = True
 # Locks: each sequencer keeps its own track across mode changes
 poll()
 check('melodic locked to Track 3, slot 4', mel._track is T2 and mel._locked_slot is slot)
-tap(cs, 'cc', 97)
+tap(cs, 'cc', 94)
 check('drum sequencer selects its own track (Track 1) in Live', song.view.selected_track is song.tracks[0])
-tap(cs, 'cc', 98)
+tap(cs, 'cc', 96)
 check('back to melodic: still Track 3, and Live selects Track 3 and slot 4',
       mel._track is T2 and song.view.selected_track is T2 and song.view.highlighted_clip_slot is slot and mel._clip is slot.clip)
 tap(cs, 'cc', 93)
 song.view.selected_track = song.tracks[4]; song.view.highlighted_clip_slot = song.tracks[4].clip_slots[0]
 poll()
 check('selecting another track in session mode does not move the melodic lock', mel._track is T2)
-tap(cs, 'cc', 98)
+tap(cs, 'cc', 96)
 check('melodic comes back on Track 3', song.view.selected_track is T2 and mel._clip is slot.clip)
 song.view.selected_track = song.tracks[4]; song.view.highlighted_clip_slot = song.tracks[4].clip_slots[0]
 poll()
@@ -307,13 +307,13 @@ check('selecting Track 5 while in melodic locks to it', mel._track is song.track
       and 'track "T4"' in c.messages[-1], c.messages[-1:])
 song.view.selected_track = T2; song.view.highlighted_clip_slot = slot
 poll()
-tap(cs, 'cc', 97)
-check('Sequencer button -> drum sequencer', cs._main_modes.selected_mode == 'sequencer')
-tap(cs, 'cc', 98)
-check('Projects -> back to melodic', cs._main_modes.selected_mode == 'melodic')
+tap(cs, 'cc', 94)
+check('Sequencer button -> drum sequencer', cs._main_modes.selected_mode == 'note')
+tap(cs, 'cc', 96)
+check('Projects -> back to melodic', cs._main_modes.selected_mode == 'custom')
 tap(cs, 'cc', 4)
 check('Volume from melodic -> session + volume faders', cs._main_modes.selected_mode == 'session' and cs._mixer_modes.selected_mode == 'volume')
-tap(cs, 'cc', 98)
+tap(cs, 'cc', 96)
 check('melodic drops the faders', cs._mixer_modes.selected_mode == 'track_select')
 tap(cs, 'cc', 93)
 check('Session -> clips', cs._main_modes.selected_mode == 'session')

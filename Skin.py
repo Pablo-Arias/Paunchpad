@@ -12,11 +12,25 @@ class Colors(object):
             On = Rgb.WHITE
             Off = Rgb.WHITE_HALF
 
+        # Sequencer mode buttons (top row): Note, Chord = drums; Custom, Sequencer,
+        # Projects = melodic.
+        class Note(object):
+            On = Rgb.WHITE
+            Off = Rgb.WHITE_HALF
+
+        class Chord(object):
+            On = Rgb.WHITE
+            Off = Rgb.WHITE_HALF
+
+        class Custom(object):
+            On = Rgb.WHITE
+            Off = Rgb.WHITE_HALF
+
         class Sequencer(object):
             On = Rgb.WHITE
             Off = Rgb.WHITE_HALF
 
-        class Melodic(object):
+        class Projects(object):
             On = Rgb.WHITE
             Off = Rgb.WHITE_HALF
 

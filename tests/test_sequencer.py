@@ -24,9 +24,9 @@ def notes(clip=None): return sorted(((n.start_time, n.pitch) for n in (clip or T
 seq = cs._sequencer
 session_before = dict(led.state())
 
-tap(cs, 'cc', 97)
-check('Sequencer button -> sequencer mode', cs._main_modes.selected_mode == 'sequencer', cs._main_modes.selected_mode)
-check('Sequencer LED on, Session LED dim', led.get('cc', 97).get(0) == 3 and led.get('cc', 93).get(0) == 1, (led.get('cc', 97), led.get('cc', 93)))
+tap(cs, 'cc', 94)
+check('Sequencer button -> sequencer mode', cs._main_modes.selected_mode == 'note', cs._main_modes.selected_mode)
+check('Sequencer LED on, Session LED dim', led.get('cc', 94).get(0) == 3 and led.get('cc', 93).get(0) == 1, (led.get('cc', 94), led.get('cc', 93)))
 check('Track 1 armed in the sequencer (repeat pads need it)', T0.implicit_arm is True)
 e = pads[7][0]
 check('Record off: play pad silent (not translated to the track)', e._msg_identifier == 11 and e._msg_channel == 0, (e._msg_identifier, e._msg_channel))
@@ -550,14 +550,14 @@ reachable = set(id(v) for v in cs._forwarding_registry.values())
 check('all 64 pads still reachable with repeat pads', not [e.name for row in pads for e in row if id(e) not in reachable])
 press(cs, 'note', pad(7, 6)); tap(cs, 'cc', 93)
 check('leaving the sequencer turns Note Repeat off', not nr.enabled)
-release(cs, 'note', pad(7, 6)); tap(cs, 'cc', 97); tap(cs, 'note', pad(7, 2))
+release(cs, 'note', pad(7, 6)); tap(cs, 'cc', 94); tap(cs, 'note', pad(7, 2))
 
 # The lock survives other modes
 song.view.selected_track = song.tracks[3]            # lock the drum sequencer to Track 4
 tap(cs, 'cc', 93)
 song.view.selected_track = song.tracks[1]            # select Track 2 in session mode
 check('session-mode selection does not move the drum lock', seq._track is song.tracks[3])
-tap(cs, 'cc', 97)
+tap(cs, 'cc', 94)
 check('back in the drum sequencer: still Track 4, and Live selects it', seq._track is song.tracks[3] and song.view.selected_track is song.tracks[3])
 song.view.selected_track = T0
 check('...and selecting Track 1 there locks back', seq._track is T0)
@@ -615,7 +615,7 @@ check('throw 3 without a 3rd return chain: unlit, and Live explains the setup',
       led.get('note', pad(6, 6)).get(0) == 0 and 'return chain 3' in c.messages[-1], c.messages[-1:])
 press(cs, 'note', pad(6, 4)); tap(cs, 'cc', 93)
 check('leaving the sequencer mid-throw restores the send', send1.value == 0.1, send1.value)
-release(cs, 'note', pad(6, 4)); tap(cs, 'cc', 97); tap(cs, 'note', pad(7, 2))
+release(cs, 'note', pad(6, 4)); tap(cs, 'cc', 94); tap(cs, 'note', pad(7, 2))
 
 # Leaving
 tap(cs, 'cc', 93)
@@ -631,14 +631,14 @@ press(cs, 'cc', 93); check('Session hold still opens overview', cs._session_mode
 
 # Mixer interplay
 tap(cs, 'cc', 4)
-tap(cs, 'cc', 97)
+tap(cs, 'cc', 94)
 check('entering sequencer drops volume faders', cs._mixer_modes.selected_mode == 'track_select')
 tap(cs, 'cc', 5)
 check('Pan from sequencer -> session + pan', cs._main_modes.selected_mode == 'session' and cs._mixer_modes.selected_mode == 'pan')
 check('pan faders own the pads (col0 centre lit)', led.get('note', 41).get(0) not in (0, None), led.get('note', 41))
 tap(cs, 'cc', 5)
-tap(cs, 'cc', 97); tap(cs, 'cc', 2)
-check('Mute mode works inside sequencer', cs._main_modes.selected_mode == 'sequencer' and cs._mixer_modes.selected_mode == 'mute')
+tap(cs, 'cc', 94); tap(cs, 'cc', 2)
+check('Mute mode works inside sequencer', cs._main_modes.selected_mode == 'note' and cs._mixer_modes.selected_mode == 'mute')
 tap(cs, 'cc', 2); tap(cs, 'cc', 93)
 
 print('\npassed %d/%d' % (sum(results), len(results)))

@@ -49,8 +49,8 @@ This list is updated as the project moves forward.
 ### Drum sequencer
 | Feature | Status |
 |---|---|
-| Sequencer button enters it · Session button leaves it | ✅ |
-| Controls Track 1: its first 8 clip slots are the 8 patterns | ✅ |
+| Two drum sequencers: **Note** (Track 1 by default) and **Chord** (Track 2) · Session leaves | 🧪 |
+| Controls its track: its first 8 clip slots are the 8 patterns | ✅ |
 | Track lock: selecting a MIDI track while in the drum sequencer locks it to that track (Track 1 by default); selections made elsewhere don't move it | 🧪 |
 | 32 steps (top half) · 4×4 drum pads (bottom-left) | ✅ |
 | Sound controls (bottom-right 4×4): blue −/red + pads for the selected sound's first 4 blue-hand parameters, speed depends on velocity (soft = slow, hard = fast), tap = nudge, hold = continuous | 🧪 |
@@ -86,7 +86,7 @@ This list is updated as the project moves forward.
 ### Melodic sequencer (Push-style)
 | Feature | Status |
 |---|---|
-| Projects button enters it · Session leaves it · Sequencer switches to the drum sequencer | 🧪 |
+| Three melodic sequencers: **Custom** (Track 3 by default), **Sequencer** (Track 4), **Projects** (Track 5) · Session leaves | 🧪 |
 | Edits the clip slot of its locked track (creates a 1-bar clip on the first note). Selecting a MIDI track/slot while in the melodic sequencer locks it there; selections made elsewhere don't move it | 🧪 |
 | 7 rows = 7 notes of Live's scale (chromatic with Scale mode off), root rows dim blue · 8 columns = steps | 🧪 |
 | Tap to add/remove a note · hold a note + press a later pad in its row = longer note · Clear + pad deletes | 🧪 |
@@ -110,7 +110,7 @@ This list is updated as the project moves forward.
 | Pattern start point (Shift in Pattern Settings) | 📋 |
 | Playback direction (row 2 of Pattern Settings) | 📋 |
 | Melodic sequencer: note velocity/length editing, duplicate page, playable keyboard layout | 📋 |
-| Note / Chord / Custom modes on the top-row buttons | 📋 |
+| Remember each sequencer's track lock in the Live Set (today locks reset to the default tracks when Live restarts) | 📋 |
 | Tempo and swing (Shift + Device / Stop Clip on the LPP) | 📋 |
 | Show the current page when Shift is held | 📋 |
 | Sound controls rows 3–4: parameters 5–8 (or other functions) | 📋 |
@@ -120,6 +120,22 @@ This list is updated as the project moves forward.
 ---
 
 ## Setup
+
+### Live set layout
+
+The top-row buttons open five independent sequencers, each on its own track:
+
+| Button | Sequencer | Default track |
+|---|---|---|
+| **Note** | Drum sequencer A | Track 1 |
+| **Chord** | Drum sequencer B | Track 2 |
+| **Custom** | Melodic sequencer A | Track 3 |
+| **Sequencer** | Melodic sequencer B | Track 4 |
+| **Projects** | Melodic sequencer C | Track 5 |
+
+So for a live set, put the two drum tracks (MIDI tracks with a Drum Rack) first and the three melodic MIDI tracks next. Each sequencer can be moved to another MIDI track by selecting it while that sequencer is shown (see [Track lock](#track-lock)). These locks aren't saved yet: when Live restarts, each sequencer starts on its default track again. If a default track isn't a MIDI track, a melodic sequencer takes the selected track instead.
+
+### Connecting the Launchpad
 
 1. Put this folder in `~/Music/Ableton/User Library/Remote Scripts/Paunchpad`.
 2. In Live → **Settings → Tempo & MIDI**:
@@ -137,7 +153,7 @@ This list is updated as the project moves forward.
    - Don't load the stock *Launchpad_Pro_MK3* script at the same time.
 
    Use the **MIDI** port, not the DAW port. In programmer mode the Launchpad only talks on the MIDI port. The dropdowns cut the names short ("Launchpad Pro M…"), so check the Ports list afterwards: the entry renamed "Paunchpad Input/Output (…)" must be the MIDI one.
-3. For the sequencer, Track 1 should be a MIDI track with a Drum Rack or an instrument, and its MIDI input set to *All Channels*. Drum pads send on channel 9, and the repeat pads on channels 10–13.
+3. For the sequencers, their tracks should be MIDI tracks (a Drum Rack for the drum sequencers), with their MIDI input set to *All Channels*. Drum pads send on channel 9, and the repeat pads on channels 10–13.
 4. For low latency, use wired audio output with a 128-sample buffer. Bluetooth headphones add around 200 ms.
 
 To load changes after editing the script, set Control Surface to None and back to Paunchpad. The script unloads and re-imports all its files each time it's selected, because Live on its own keeps running the old code until you restart it. The exception is `__init__.py` itself, which Live only re-reads on restart, so changes to it need one Live restart. Log messages go to `~/Library/Preferences/Ableton/Live 12.x/Log.txt` (search for `Paunchpad`). Each load writes `Paunchpad: loaded (files modified <time>)`, so you can check which version is running.
@@ -172,9 +188,9 @@ Button names follow the labels printed on the Launchpad Pro MK3.
 
 Fader details: volume tops out at 0 dB (the top pad) rather than +6 dB. Pan lights from the centre (pads 4–5) outwards. The mixer faders are lit in these colours: volume green, pan in the track colour, sends in the return track's colour. Device parameters are dark blue.
 
-### Sequencer mode
+### Drum sequencers (Note, Chord)
 
-Press **Sequencer** to enter and **Session** to leave. The sequencer edits the clips of its **locked track**: Track 1 until you select another MIDI track while the drum sequencer is shown (see [Track lock](#track-lock)).
+Press **Note** (drum sequencer A) or **Chord** (drum sequencer B) to enter, **Session** to leave. Both work the same way, each on its own **locked track**: Track 1 for Note and Track 2 for Chord, until you select another MIDI track while that sequencer is shown (see [Track lock](#track-lock)). Everything below applies to both.
 
 ```
 ┌──────────────── steps 1–32 (top 4 rows) ────────────────┐ Patterns
@@ -278,9 +294,9 @@ Then, with a sound selected:
 
 ---
 
-### Melodic sequencer mode
+### Melodic sequencers (Custom, Sequencer, Projects)
 
-Press **Projects** to enter, **Session** to leave (or **Sequencer** for the drum sequencer). It works like Push's 64-pad melodic sequencer, on the clip slot of its **locked track** (see [Track lock](#track-lock)). The first time you open it, it locks to the selected track and slot. While it's shown, select another MIDI track or slot in Live (or with the track buttons) to move it.
+Press **Custom**, **Sequencer** or **Projects** to enter (melodic sequencers A, B, C), **Session** to leave. They work like Push's 64-pad melodic sequencer, each on the clip slot of its own **locked track**: Track 3, 4 and 5 by default (see [Track lock](#track-lock)). The first time you open one, it selects its track in Live and edits that track's highlighted slot. While it's shown, select another MIDI track or slot in Live (or with the track buttons) to move it. Everything below applies to all three.
 
 ```
 rows 1–7   seven notes of Live's scale, highest at the top      ← Up/Down: one octave
@@ -316,8 +332,9 @@ right column: 1 Patterns · 2 Steps (this grid) · 3 Pattern Settings   (same as
 Each sequencer is locked to its own track, so you can keep a drum track and a melodic track and switch between them.
 
 - **Choosing the track:** select a **MIDI** track while that sequencer is shown, in Live or with the track select buttons (bottom row). The sequencer locks to it, and Live's status bar shows `Paunchpad drum sequencer: track "…"` (or `melodic sequencer`).
-  - **Drum:** Track 1 until you choose another.
-  - **Melodic:** the selected track the first time you open it. Selecting a clip slot on that track also chooses the slot to edit (as do the Patterns pads).
+  - **Defaults:** Note = Track 1, Chord = Track 2, Custom = Track 3, Sequencer = Track 4, Projects = Track 5 (a melodic sequencer whose default isn't a MIDI track takes the selected track).
+  - **Melodic:** selecting a clip slot on its track also chooses the slot to edit (as do the Patterns pads).
+  - Each of the five sequencers has its own lock, so they never move each other.
 - **It stays locked:** selecting tracks in session mode or in the other sequencer doesn't move it.
 - **Coming back** to a sequencer re-selects its track in Live (and, for the melodic one, its clip slot), so Live shows what the Launchpad edits.
 - **Audio tracks** can't be sequenced: selecting one while in a sequencer keeps the current lock and shows a message.
@@ -472,7 +489,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 | `tests/` | Offline test harness (see below) |
 
 **Modes:**
-- *Main modes*: `session` / `sequencer` / `melodic`, on the Session, Sequencer and Projects buttons.
+- *Main modes*: `session`, then `note` / `chord` (drum sequencers) and `custom` / `sequencer` / `projects` (melodic sequencers), on the top-row buttons. `DRUM_SEQUENCERS` / `MELODIC_SEQUENCERS` in `Paunchpad.py` set which button opens which sequencer and its default track.
 - *Session modes*: `launch` / `overview`, on the Session button held.
 - *Mixer modes*: `track_select`, `arm`, `mute`, `solo`, `stop`, `volume`, `pan`, `sends`, `device`, on the bottom row.
 
@@ -487,6 +504,7 @@ cd tests
 /opt/local/bin/python3.11 test_session.py     # session mode: 78 checks
 /opt/local/bin/python3.11 test_sequencer.py   # drum sequencer: 242 checks
 /opt/local/bin/python3.11 test_melodic.py     # melodic sequencer: 124 checks
+/opt/local/bin/python3.11 test_live_setup.py  # the five sequencers together: 27 checks
 ```
 
 Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE_APP` if Live isn't in `/Applications/Ableton Live 12 Suite.app`. The tests don't replace trying it on the device: real timing and audio only happen in Live.
@@ -552,3 +570,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `30b0981` | Throw pads: hold to send the selected sound to Drum Rack return chain 1–4 (Shift = latch) |
 | `85370da` | Melodic: Duplicate + loop pads copies a page, Clear + loop pad erases one |
 | `42e7153` | Drum: Micro Steps view (6 positions per step, per sound); Shift + Micro Steps resets all sends |
+| next | Live setup: two drum sequencers (Note, Chord) and three melodic sequencers (Custom, Sequencer, Projects), each with its own default track |
