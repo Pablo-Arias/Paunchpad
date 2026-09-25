@@ -193,6 +193,61 @@ check('holding Session from volume still shows the overview', cs._session_modes.
 release(cs, 'cc', 93)
 check('...and releasing lands on the clips', cs._mixer_modes.selected_mode == 'track_select' and cs._session_modes.selected_mode == 'launch')
 
+# --- Fader glide (velocity) and micro values, as on the Launchpad X / Pro MK3
+from Paunchpad import Faders
+tap(cs, 'cc', 4)
+vol = song.tracks[cs._session_ring.track_offset].mixer_device.volume
+col0 = lambda: [led.get('note', r * 10 + 1).get(0) for r in range(1, 9)]
+tap(cs, 'note', 11)
+press(cs, 'note', 81, 127, settle=False)
+check('hard hit glides: not there at once', vol.value < 0.85, vol.value)
+H.step_faders(cs, 0.03)
+check('hard hit: half the range in 30 ms', 0.4 < vol.value < 0.85, vol.value)
+release(cs, 'note', 81)
+check('glide ends on the pad value', abs(vol.value - 0.85) < 1e-6, vol.value)
+tap(cs, 'note', 11)
+press(cs, 'note', 81, 20, settle=False)
+H.step_faders(cs, 0.1)
+soft = vol.value
+check('soft hit moves slowly', 0 < soft < 0.1, soft)
+release(cs, 'note', 81)
+check('released mid-glide: still ends on the pad value', abs(vol.value - 0.85) < 1e-6, vol.value)
+tap(cs, 'note', 11)
+press(cs, 'note', 81, 20, settle=False); H.step_faders(cs, 0.1)
+press(cs, 'note', 21, 127, settle=False); release(cs, 'note', 81); release(cs, 'note', 21)
+check('a new press retargets the glide', abs(vol.value - 0.25) < 1e-6, vol.value)
+check('sweep time: softest > medium > hardest',
+      Faders.sweep_time_for_velocity(1) > Faders.sweep_time_for_velocity(64) > Faders.sweep_time_for_velocity(127))
+
+tap(cs, 'note', 51)
+check('first press on a pad -> its full value', abs(vol.value - 0.62) < 1e-6, vol.value)
+micro = []
+for _ in range(5):
+    tap(cs, 'note', 51)
+    micro.append(round(vol.value, 4))
+check('pressing again steps through 4 micro values, then wraps', micro == [0.545, 0.57, 0.595, 0.62, 0.545], micro)
+lit = col0()
+check('micro value: pad dimmed, pads below lit, above dark',
+      lit[:4] == [21] * 4 and lit[4] not in (0, 21, None) and lit[5:] == [0] * 3, lit)
+check('dimmed colour is a darker palette colour', Faders.dimmed(21) not in (0, 21), Faders.dimmed(21))
+tap(cs, 'note', 61)
+check('another pad -> its full value again', abs(vol.value - 0.7) < 1e-6, vol.value)
+tap(cs, 'note', 11); tap(cs, 'note', 11)
+check('bottom pad has no micro values', vol.value == 0.0, vol.value)
+tap(cs, 'note', 51); vol.value = 0.3; tap(cs, 'note', 51)
+check('value moved elsewhere -> press gives the full value again', abs(vol.value - 0.62) < 1e-6, vol.value)
+tap(cs, 'cc', 4)
+
+tap(cs, 'cc', 5)
+pan = song.tracks[cs._session_ring.track_offset].mixer_device.panning
+tap(cs, 'note', 81); tap(cs, 'note', 81)
+check('pan top pad micro value steps out from its inner neighbour', abs(pan.value - 0.75) < 1e-6, pan.value)
+tap(cs, 'note', 11); tap(cs, 'note', 11)
+check('pan bottom pad micro value mirrors it', abs(pan.value + 0.75) < 1e-6, pan.value)
+tap(cs, 'note', 41); tap(cs, 'note', 41)
+check('pan centre pads have no micro values', pan.value == 0.0, pan.value)
+tap(cs, 'cc', 5)
+
 print()
 print('passed %d/%d' % (sum(r for _, r in results), len(results)))
 print('log warnings/errors:', len(Collect.records))

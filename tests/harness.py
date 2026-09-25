@@ -27,7 +27,34 @@ def make(num_tracks=10, num_scenes=10, num_returns=2):
     rebuild(cs)
     cs.port_settings_changed()
     tick(cs, 10)
+    for fader in faders(cs):
+        fader._clock = lambda: CLOCK[0]
     return cs, song, c
+
+
+# Fake time for fader glides, advanced by step_faders().
+CLOCK = [0.0]
+
+
+def faders(cs):
+    e = cs._elements
+    return [f for m in (e.volume_faders, e.pan_faders, e.send_faders, e.device_faders) for f in m.nested_control_elements()]
+
+
+def step_faders(cs, seconds=0.015):
+    """Advance fake time and fire the glide timer of every gliding fader."""
+    CLOCK[0] += seconds
+    for fader in faders(cs):
+        if fader._glide_target is not None:
+            fader._on_glide_timer()
+
+
+def settle_faders(cs):
+    """Run every fader glide to its end."""
+    for _ in range(10000):
+        if not any(f._glide_target is not None for f in faders(cs)):
+            return
+        step_faders(cs)
 
 
 def rebuild(cs):
@@ -66,8 +93,11 @@ class Led(object):
         return self.state().get((kind, ident), {})
 
 
-def press(cs, kind, ident, value=127, channel=0):
-    """Send a message from the device, translated the way Live's MIDI map would."""
+def press(cs, kind, ident, value=127, channel=0, settle=True):
+    """
+    Send a message from the device, translated the way Live's MIDI map would.
+    Fader glides run to their end unless `settle` is False.
+    """
     if cs._c_instance.needs_rebuild:
         rebuild(cs)
     from ableton.v2.control_surface import MIDI_CC_TYPE, MIDI_NOTE_TYPE
@@ -75,6 +105,8 @@ def press(cs, kind, ident, value=127, channel=0):
     channel, ident = cs._harness_translations.get((msg_type, channel, ident), (channel, ident))
     status = (0x90 if kind == 'note' else 0xB0) + channel
     cs.receive_midi((status, ident, value))
+    if settle:
+        settle_faders(cs)
 
 
 def release(cs, kind, ident):

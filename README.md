@@ -41,6 +41,7 @@ This list is updated as the project moves forward.
 | Track select buttons select tracks (lit in the track's colour when selected) | ✅ |
 | Record Arm / Mute / Solo / Stop Clip modes on the track select buttons (press again to return to track select) | 🧪 |
 | Volume / Pan / Sends / Device faders on the grid (8 pads per column) | 🧪 |
+| Faders are velocity sensitive (hard hit = fast glide, soft hit = slow glide) and have 4 micro values per pad (press the same pad again), as on the Launchpad X / Pro MK3 | 🧪 |
 | Sends: scene buttons choose the send, lit in the return track's colour | 🧪 |
 | Device: 8 parameters on the grid · scene buttons pick the bank · Left/Right change device | 🧪 |
 | Play / Record (session record) / Fixed Length (hold + track buttons to set the length) | 🧪 |
@@ -187,6 +188,11 @@ Button names follow the labels printed on the Launchpad Pro MK3.
 | Shift + Record / Play / Quantise | Capture MIDI / Continue / record quantisation |
 
 Fader details: volume tops out at 0 dB (the top pad) rather than +6 dB. Pan lights from the centre (pads 4–5) outwards. The mixer faders are lit in these colours: volume green, pan in the track colour, sends in the return track's colour. Device parameters are dark blue.
+
+As on Novation's own Launchpad X / Pro MK3 faders:
+- **Velocity sensitive:** the fader glides to the pad you press. Hit hard and it gets there almost at once (a full sweep takes 0.06 s); hit softly and it moves slowly (up to 2.5 s for a full sweep). You don't need to hold the pad, and pressing another pad mid-glide redirects it.
+- **Micro values, for finer settings:** press the pad the fader is already on again, and it steps through 4 values between that pad and the one below, a little higher each press (¼, ½, ¾, full, then back to ¼). The pad is shown dimmed while it holds a micro value. For pan, micro values go from the centre outwards, and the two centre pads have none. The bottom pad has none either.
+- Stepped (quantized) parameters jump straight to the pad's value.
 
 ### Drum sequencers (Note, Chord)
 
@@ -446,6 +452,8 @@ Components are wired together with **Layers**. When two components want the same
 ### Grid faders (`Faders.py`)
 Programmer mode has no hardware faders, so each column of 8 pads becomes a `ButtonFaderElement`. It is a v2 `CompoundElement` that owns its pads, so it only reacts and draws while a fader mode is active. It looks like a normal control to Live's mixer and device components (`connect_to` / `release_parameter` / `value`). Each pad has a fixed target value (see `VOLUME_STEPS`, `PAN_STEPS`, `LINEAR_STEPS`).
 
+A press sets a glide target, and a 15 ms `Live.Base.Timer` (created on the first glide) moves the parameter towards it at a speed set by the press velocity (`SOFTEST_SWEEP_TIME`, `HARDEST_SWEEP_TIME`, exponential in between; `VELOCITY_SENSITIVE = False` makes presses jump). Micro values are `MICRO_STEPS` evenly spaced values between a pad and its neighbour towards the rest position (the pad below, or the pad nearer the centre for pan). A repeated press only counts as a repeat while the fader still holds, or is still gliding to, the value that pad last set, so moving the parameter in Live starts again from the pad's full value. Partial pads use `dimmed()`: the nearest palette colour to the pad colour at 30% brightness.
+
 ### Sends (`Mixer.py`)
 The stock mixer waits for a hardware-fader message before switching sends. Paunchpad's mixer switches as soon as a scene button is pressed, and colours those buttons by return track.
 
@@ -571,3 +579,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `85370da` | Melodic: Duplicate + loop pads copies a page, Clear + loop pad erases one |
 | `42e7153` | Drum: Micro Steps view (6 positions per step, per sound); Shift + Micro Steps resets all sends |
 | `835f115` | Live setup: two drum sequencers (Note, Chord) and three melodic sequencers (Custom, Sequencer, Projects), each with its own default track |
+| next | Faders: velocity-sensitive glide and 4 micro values per pad, as on the Launchpad X / Pro MK3 |
