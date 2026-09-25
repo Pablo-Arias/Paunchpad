@@ -362,4 +362,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `9816fc5` | Selecting a sound shows its device in Live's device view |
 | `6c3dd09` | Mute sounds with Print to Clip + pad; muted pads red, still light when played |
 | `9d42e34` | Tapping Print to Clip mutes/unmutes the selected sound |
-| next | Orange note-repeat pads for the selected sound: 1/8, 1/8T, 1/16, 1/32 |
+| `bf105ed` | Orange note-repeat pads for the selected sound: 1/8, 1/8T, 1/16, 1/32 |
