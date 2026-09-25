@@ -294,9 +294,27 @@ rack.view.selected_drum_pad = rack.drum_pads[40]
 check('selecting a pad in Live selects it on the Launchpad', seq._selected_note == 40 and song.appointed_device is simpler(40))
 tap(cs, 'note', pad(7, 2))
 song.appointed_device = None
-check('no device under the blue hand -> controls unlit', led.get('note', pad(4, 4)).get(0) == 0, led.get('note', pad(4, 4)))
+check('blue hand moved away -> controls stay on the selected sound', led.get('note', pad(4, 4)).get(0) == 41, led.get('note', pad(4, 4)))
 tap(cs, 'note', pad(7, 0)); tap(cs, 'note', pad(7, 2))
 check('no drum device on an empty pad -> blue hand unchanged', True)
+
+# A library kit: Drum Rack with (renamed) macro mappings keeps the blue hand on the rack
+tap(cs, 'note', pad(7, 2))
+T0.view.selected_device = rack
+song.appointed_device = rack
+check('Live keeps the blue hand on a mapped Drum Rack', cs._device_provider.device is rack)
+row4 = [led.get('note', pad(4, c)).get(0) for c in range(4, 8)]
+check('controls still lit (target the selected sound directly)', row4 == [41, 5, 41, 5], row4)
+freq = param(38, 'Filter Freq'); f0 = freq.value
+tap(cs, 'note', pad(4, 5))
+check('+ still raises the selected sound\'s Filter Freq', freq.value > f0, (f0, freq.value))
+T0.devices = (M.Device(T0, 'Synth'),)   # no Drum Rack: controls follow the blue hand
+synth = T0.devices[0]
+song.appointed_device = synth
+p1 = synth.parameters[1]; v0 = p1.value
+tap(cs, 'note', pad(4, 5))
+check('no Drum Rack: controls act on the blue-hand device', p1.value > v0, (v0, p1.value))
+T0.devices = (rack,)
 seq._clock = time_module.time
 
 # Leaving

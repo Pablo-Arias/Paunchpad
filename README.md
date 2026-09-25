@@ -194,8 +194,10 @@ Press **Sequencer** to enter and **Session** to leave. The sequencer edits Track
 | 6–8 | Mutation, Micro Steps, Print to Clip: not implemented. Print to Clip isn't needed, because steps are written straight into Live clips |
 
 **Sound controls:**
-- Selecting a sound (tapping its pad, with Record off) moves Live's **blue hand** to the first device in that pad's chain, for example its Simpler. The control pads then act on that device's first 4 blue-hand parameters. For Simpler those are Filter Freq, Filter Res, S Start and S Length; for Sampler, Filter Freq, Filter Res, Fe < Env and Fe Decay.
-- The controls always follow the blue hand. If you put it on another device in Live, they control that device instead, and tapping the sound's pad brings it back.
+- The control pads act on the **selected sound's device**: the first device in that pad's chain, for example its Simpler. They use that device's first 4 blue-hand parameters. For Simpler those are Filter Freq, Filter Res, S Start and S Length; for Sampler, Filter Freq, Filter Res, Fe < Env and Fe Decay. If a device's standard parameter names aren't found, its first 4 parameters are used.
+- Selecting a sound (tapping its pad, with Record off) also moves Live's **blue hand** to that device, when Live allows it. Live keeps the blue hand on a Drum Rack that has macro mappings (as library kits do), which is why the controls target the sound's device directly rather than following the blue hand.
+- Without a Drum Rack on Track 1, the controls act on whatever device the blue hand is on.
+- Each time the controlled device changes, a `Paunchpad sound controls: <device> (<type>) -> [parameters]` line is written to Live's `Log.txt`.
 - Selecting a pad in Live's Drum Rack also selects it on the Launchpad.
 - In Pattern Settings, Velocity and Probability, the top two rows of the bottom half show those views' settings, so the controls are only fully visible in the Steps and Patterns views.
 
@@ -253,8 +255,8 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
   - While Record is on in the sequencer, Track 1 is armed automatically (`implicit_arm`, like Push) so it hears the pads.
 - **Sound controls (`ParameterControl.py`):**
   - Each held control pad runs a `ParameterRamp`. A press moves the parameter by `speed × 0.1 s` straight away. After 0.15 s of holding it keeps moving at `speed` (fraction of the range per second), where speed goes exponentially from 0.05/s (velocity 1) to 1.0/s (velocity 127), so soft hits give fine control. Stepped (quantized) parameters move one value per press and repeat every 0.4–0.08 s while held.
-  - The parameters are Live's "best of" bank for the device (`_Generic.Devices.best_of_parameter_bank`), the same 8 a generic controller gets under the blue hand. Devices without a definition use their first parameters.
-  - Selecting a sound sets `song.appointed_device`, which moves the blue hand.
+  - The parameters are Live's "best of" bank for the device (`_Generic.Devices.best_of_parameter_bank`), the same 8 a generic controller gets under the blue hand. Devices without a definition use their first parameters, as do devices whose bank names aren't found (for example renamed Drum Rack macros).
+  - The target is the selected pad's chain device, looked up directly. Setting `song.appointed_device` isn't enough on its own: Live's device tracking keeps the blue hand on a Drum Rack with macro mappings.
 - **Pad feedback:** each time the playhead moves to a new step, the script works out which sounds are playing (notes that started on that step or earlier and are still within their gate length) and lights their pads green.
 - **Leaving the sequencer** returns every pad to its programmer-mode note.
 
@@ -288,7 +290,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 ```
 cd tests
 /opt/local/bin/python3.11 test_session.py     # session mode: 70 checks
-/opt/local/bin/python3.11 test_sequencer.py   # sequencer: 112 checks
+/opt/local/bin/python3.11 test_sequencer.py   # sequencer: 116 checks
 ```
 
 Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE_APP` if Live isn't in `/Applications/Ableton Live 12 Suite.app`. The tests don't replace trying it on the device: real timing and audio only happen in Live.
@@ -320,3 +322,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `f9a4369` | README |
 | `9d85361` | Pads light while the pattern plays them; with Record off, pads are silent and select only |
 | `b843fed` | Bottom-right 4×4 = sound controls for the selected sound's blue-hand parameters; drum pads reduced to the bottom-left 4×4 |
+| next | Sound controls target the selected sound's device directly (they were dark with macro-mapped library kits) |

@@ -239,8 +239,14 @@ class DrumRack(Device):
         super(DrumRack, self).__init__(track, 'Drum Rack')
         object.__setattr__(self, 'can_have_drum_pads', True)
         object.__setattr__(self, 'can_have_chains', True)
+        object.__setattr__(self, 'class_name', 'DrumGroupDevice')
+        object.__setattr__(self, 'has_macro_mappings', True)
+        self.parameters = tuple([Parameter('Device On', 1.0, parent=self, is_quantized=True)] +
+                                [Parameter(n, 0.5, parent=self) for n in ('Kick Tune', 'Snare Decay', 'Hat Tone', 'Reverb')])
         self.drum_pads = tuple(DrumPad(i, i in filled_notes) for i in range(128))
-        self.view = LiveObj(selected_drum_pad=self.drum_pads[36], drum_pads_scroll_position=9, canonical_parent=self)
+        self.view = LiveObj(selected_drum_pad=self.drum_pads[36], drum_pads_scroll_position=9, canonical_parent=self,
+                            selected_chain=self.drum_pads[36].chains[0] if self.drum_pads[36].chains else None)
+        self.chains = tuple(c for p in self.drum_pads for c in p.chains)
         self.visible_drum_pads = self.drum_pads[36:52]
 
 

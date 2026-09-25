@@ -1,5 +1,6 @@
 from __future__ import absolute_import, print_function, unicode_literals
 from collections import defaultdict
+import logging
 import time
 import Live
 from _Generic.Devices import best_of_parameter_bank
@@ -11,6 +12,8 @@ from novation.colors import CLIP_COLOR_TABLE, RGB_COLOR_TABLE, Pulse, Rgb
 from novation.util import find_nearest_color, get_midi_color_value_for_track
 
 from .ParameterControl import ParameterRamp
+
+logger = logging.getLogger(__name__)
 
 WIDTH = 8
 NUM_STEPS = 32  # steps per page, as on the LPP MK3
@@ -113,6 +116,7 @@ class DrumSequencerComponent(Component):
         self._device_provider = device_provider
         self._clock = clock
         self._ramps = {}
+        self._logged_controls = None
         self._ramp_task = self._tasks.add(task.loop(task.sequence(task.wait(RAMP_INTERVAL), task.run(self._tick_ramps))))
         self._ramp_task.kill()
         self.__on_provided_device_changed.subject = device_provider
@@ -639,11 +643,33 @@ class DrumSequencerComponent(Component):
         self._stop_ramps()
         self._update_leds()
 
-    def _controlled_parameters(self):
+    def _controlled_device(self):
+        """The selected sound's device; without a Drum Rack, whatever the blue hand is on.
+        (Live keeps the blue hand on a Drum Rack that has macro mappings, so the
+        sound's device is targeted directly rather than through the blue hand.)"""
+        device = self._sound_device()
+        if liveobj_valid(device):
+            return device
         device = self._device_provider.device if self._device_provider is not None else None
-        if not liveobj_valid(device):
+        return device if liveobj_valid(device) else None
+
+    def _controlled_parameters(self):
+        device = self._controlled_device()
+        if device is None:
             return []
-        return list(best_of_parameter_bank(device))[:NUM_CONTROLLED_PARAMETERS]
+        parameters = list(best_of_parameter_bank(device))[:NUM_CONTROLLED_PARAMETERS]
+        if not any(liveobj_valid(p) for p in parameters):
+            # Blue-hand names not found (e.g. renamed rack macros): use the first parameters.
+            parameters = list(device.parameters)[1:1 + NUM_CONTROLLED_PARAMETERS]
+        self._log_controls(device, parameters)
+        return parameters
+
+    def _log_controls(self, device, parameters):
+        names = tuple(p.name if liveobj_valid(p) else None for p in parameters)
+        key = (device.name, device.class_name, names)
+        if key != self._logged_controls:
+            self._logged_controls = key
+            logger.info('Paunchpad sound controls: %s (%s) -> %s', device.name, device.class_name, list(names))
 
     def _controlled_parameter(self, index):
         parameters = self._controlled_parameters()
