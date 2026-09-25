@@ -131,7 +131,7 @@ This list is updated as the project moves forward.
 3. For the sequencer, Track 1 should be a MIDI track with a Drum Rack or an instrument, and its MIDI input set to *All Channels*. Drum pads send on channel 9, and the repeat pads on channels 10–13.
 4. For low latency, use wired audio output with a 128-sample buffer. Bluetooth headphones add around 200 ms.
 
-To load changes after editing the script, set Control Surface to None and back to Paunchpad. The script reloads its own files each time it's selected, because Live on its own keeps running the old code until you restart it. Log messages go to `~/Library/Preferences/Ableton/Live 12.x/Log.txt` (search for `Paunchpad`). Each load writes `Paunchpad: loaded (files modified <time>)`, so you can check which version is running.
+To load changes after editing the script, set Control Surface to None and back to Paunchpad. The script unloads and re-imports all its files each time it's selected, because Live on its own keeps running the old code until you restart it. The exception is `__init__.py` itself, which Live only re-reads on restart, so changes to it need one Live restart. Log messages go to `~/Library/Preferences/Ableton/Live 12.x/Log.txt` (search for `Paunchpad`). Each load writes `Paunchpad: loaded (files modified <time>)`, so you can check which version is running.
 
 ---
 
@@ -374,7 +374,8 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | Pad pressure (aftertouch) reaches armed tracks | Pad presses themselves are handled by the script, but aftertouch passes through. Turn aftertouch off in the Launchpad's settings, or set other tracks' MIDI input to something other than the Launchpad |
 | Play area silent in the sequencer | Pads only sound with **Record on** (with Record off they just select; the orange repeat pads always sound). Turn Track ✔ on for the LPProMK3 MIDI input. Track 1 must be a MIDI track with an instrument and its input on All Channels |
 | Sounds are late | Use wired audio output and a small buffer; Bluetooth adds about 200 ms |
-| A change doesn't show up after reloading | Check the `Paunchpad: loaded (files modified …)` line in Log.txt. Versions from before `__init__.py` reloaded its files need one Live restart |
+| A change doesn't show up after reloading | Check the `Paunchpad: loaded (files modified …)` line in Log.txt. After a change to `__init__.py`, restart Live once |
+| Launchpad behaves erratically | Make sure no other control surface slot uses the Launchpad (for example the stock *Launchpad_Pro_MK3* on the DAW port): it switches the device out of programmer mode |
 | No playhead | The pattern clip has to be playing: press Play in the sequencer, or launch the clip |
 
 ---
@@ -409,3 +410,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `e9703bf` | Muted sounds: dim red, flash bright red (never green), red steps |
 | `296b426` | Push-style melodic step sequencer on the Projects button |
 | `b61b96a` | Fix crash at load: no listener for Song.View.highlighted_clip_slot in Live; follow detail clip + poll. Mock Song.View now only allows Live's real listeners |
+| next | `__init__.py` unloads all package modules on load (new files like Melodic.py were never reloaded) |
