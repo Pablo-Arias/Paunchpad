@@ -35,6 +35,7 @@ This list is updated as the project moves forward.
 | Scene launch buttons | ✅ |
 | Arrows move the session box by one track or scene | ✅ |
 | Hold Session: overview (pads jump the session box, arrows move by 8) | 🧪 |
+| Pressing Session always returns to the clips, even from Volume/Pan/Sends/Device | 🧪 |
 | Shift + pad selects a clip slot · Clear + pad deletes · Duplicate + pad duplicates · Quantise + pad quantises | 🧪 |
 | Shift+Duplicate + pad doubles the loop · Clear/Duplicate + scene button deletes/duplicates the scene | 🧪 |
 | Track select buttons select tracks (lit in the track's colour when selected) | ✅ |
@@ -130,6 +131,7 @@ Button names follow the labels printed on the Launchpad Pro MK3.
 | Pads | Launch clips |
 | Scene buttons (right column) | Launch scenes |
 | ↑ ↓ ← → | Move the session box |
+| **Session** (press) | Back to the clips: leaves Volume/Pan/Sends/Device (Arm/Mute/Solo/Stop stay), and leaves the sequencer |
 | **Session** (hold) | Overview: pads jump the session box, arrows move by 8 |
 | Shift / Clear / Duplicate / Quantise + pad | Select / delete / duplicate / quantise the clip |
 | Shift + Duplicate + pad | Double the clip's loop |
@@ -302,7 +304,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 
 ```
 cd tests
-/opt/local/bin/python3.11 test_session.py     # session mode: 70 checks
+/opt/local/bin/python3.11 test_session.py     # session mode: 78 checks
 /opt/local/bin/python3.11 test_sequencer.py   # sequencer: 141 checks
 ```
 
@@ -342,3 +344,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `6dbbf51` | Velocity/Probability per sound and per step, with an 8-pad slider on the lower-left 4×4 |
 | `d603915` | Smoother, faster sound controls: 15 ms timer, sweeps 1.7–25 s |
 | `6c73e06` | Selected step flashes reliably (no resends); Velocity/Probability slider moved to the lower-right, below the sound controls |
+| next | Session button always returns to the clips (leaves grid fader modes) |

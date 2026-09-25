@@ -351,11 +351,18 @@ class Paunchpad(ControlSurface):
         self._main_modes.set_enabled(True)
         self.__on_main_mode_changed.subject = self._main_modes
         self.__on_mixer_mode_changed.subject = self._mixer_modes
+        self.__on_session_mode_changed.subject = self._session_modes
 
     @listens('selected_mode')
     def __on_main_mode_changed(self, mode):
         # The grid can't be both sequencer and faders.
         if mode == 'sequencer' and self._mixer_modes.selected_mode in GRID_MIXER_MODES:
+            self._mixer_modes.selected_mode = 'track_select'
+
+    @listens('selected_mode')
+    def __on_session_mode_changed(self, mode):
+        # Pressing Session always brings the clips back: leave any grid fader mode.
+        if mode == 'overview' and self._mixer_modes.selected_mode in GRID_MIXER_MODES:
             self._mixer_modes.selected_mode = 'track_select'
 
     @listens('selected_mode')

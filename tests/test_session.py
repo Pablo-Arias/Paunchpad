@@ -174,6 +174,25 @@ for _ in range(20): cs._task_group.update(0.1)
 tap(cs, 'cc', 104); release(cs, 'cc', 30)
 check('Fixed length + track btn 4 sets length', cs._fixed_length_setting.selected_index == 3, getattr(cs._fixed_length_setting, 'selected_index', None))
 
+# --- Session button always returns to the clips
+for cc, name in ((4, 'volume'), (6, 'sends'), (5, 'pan'), (7, 'device')):
+    tap(cs, 'cc', cc)
+    tap(cs, 'cc', 93)
+    check('Session from %s -> clips (track select)' % name, cs._mixer_modes.selected_mode == 'track_select'
+          and cs._session_modes.selected_mode == 'launch', cs._mixer_modes.selected_mode)
+tap(cs, 'cc', 4); tap(cs, 'cc', 93)
+slot = song.tracks[cs._session_ring.track_offset].clip_slots[cs._session_ring.scene_offset]
+fired = slot.fired
+tap(cs, 'note', 81)
+check('...and the top-left pad launches its clip again', slot.fired == fired + 1, (fired, slot.fired))
+tap(cs, 'cc', 2); tap(cs, 'cc', 93)
+check('Session keeps Mute mode (it does not use the grid)', cs._mixer_modes.selected_mode == 'mute')
+tap(cs, 'cc', 2)
+tap(cs, 'cc', 4); press(cs, 'cc', 93)
+check('holding Session from volume still shows the overview', cs._session_modes.selected_mode == 'overview')
+release(cs, 'cc', 93)
+check('...and releasing lands on the clips', cs._mixer_modes.selected_mode == 'track_select' and cs._session_modes.selected_mode == 'launch')
+
 print()
 print('passed %d/%d' % (sum(r for _, r in results), len(results)))
 print('log warnings/errors:', len(Collect.records))
