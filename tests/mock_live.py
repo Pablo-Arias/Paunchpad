@@ -345,6 +345,14 @@ class Song(LiveObj):
 
     def begin_undo_step(self): pass
     def end_undo_step(self): pass
+    def __setattr__(self, name, value):
+        if name == 'scale_name':  # Live keeps the intervals in step with the name
+            intervals = dict(LIVE_SCALES).get(value)
+            if intervals is None:
+                raise RuntimeError('unknown scale %r' % value)
+            object.__setattr__(self, 'scale_intervals', intervals)
+        LiveObj.__setattr__(self, name, value)
+
     def undo(self): self.log.append('undo')
     def redo(self): self.log.append('redo')
     def tap_tempo(self): self.log.append('tap_tempo')
@@ -365,6 +373,18 @@ class SongView(LiveObj):
     # Song.View listeners in Live 12's API (there is no highlighted_clip_slot listener).
     LISTENABLE = {'detail_clip', 'draw_mode', 'follow_song', 'selected_chain', 'selected_parameter',
                   'selected_scene', 'selected_track'}
+
+
+# Live 12's scales (a subset, with the names Live uses), for Live.Song.get_all_scales_ordered()
+LIVE_SCALES = (('Major', (0, 2, 4, 5, 7, 9, 11)), ('Minor', (0, 2, 3, 5, 7, 8, 10)),
+               ('Dorian', (0, 2, 3, 5, 7, 9, 10)), ('Mixolydian', (0, 2, 4, 5, 7, 9, 10)),
+               ('Lydian', (0, 2, 4, 6, 7, 9, 11)), ('Phrygian', (0, 1, 3, 5, 7, 8, 10)),
+               ('Locrian', (0, 1, 3, 5, 6, 8, 10)), ('Whole Tone', (0, 2, 4, 6, 8, 10)),
+               ('Half-whole Dim.', (0, 1, 3, 4, 6, 7, 9, 10)), ('Whole-half Dim.', (0, 2, 3, 5, 6, 8, 9, 11)),
+               ('Minor Blues', (0, 3, 5, 6, 7, 10)), ('Minor Pentatonic', (0, 3, 5, 7, 10)),
+               ('Major Pentatonic', (0, 2, 4, 7, 9)), ('Harmonic Minor', (0, 2, 3, 5, 7, 8, 11)),
+               ('Harmonic Major', (0, 2, 4, 5, 7, 8, 11)), ('Dorian #4', (0, 2, 3, 6, 7, 9, 10)))
+Live.Song.get_all_scales_ordered = staticmethod(lambda: LIVE_SCALES)
 
 
 class Application(LiveObj):

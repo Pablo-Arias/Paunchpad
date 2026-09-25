@@ -89,6 +89,8 @@ This list is updated as the project moves forward.
 | Bottom row = loop selector (one pad per 8-step page): tap = show page, hold + press = loop those pages | 🧪 |
 | Right column as in the drum sequencer (LPP MK3): 1 Patterns (the selected track's first 8 slots: select/launch, Shift = select only, Clear/Duplicate), 2 Steps, 3 Pattern Settings (32 steps = loop end, rate row 1/4 … 1/32T keeping the step count) | 🧪 |
 | Green playhead column (white over notes), view follows the playhead · Play launches/stops the clip | 🧪 |
+| Pattern Settings: choose the root note (piano keyboard, rows 6–7) and the scale (row 8, Shift = 8 more; tap the selected scale again = chromatic). Sets Live's key/scale and shows it in Live's status bar | 🧪 |
+| Up/Down/Shift+Up/Down show the note range in Live's status bar | 🧪 |
 
 ### Planned
 | Feature | Status |
@@ -104,7 +106,6 @@ This list is updated as the project moves forward.
 | Note / Chord / Custom modes on the top-row buttons | 📋 |
 | Tempo and swing (Shift + Device / Stop Clip on the LPP) | 📋 |
 | Show the current page when Shift is held | 📋 |
-| Melodic: choose root note and scale on the Launchpad (Pattern Settings rows 6–8), show the current octave | 📋 |
 | Sound controls rows 3–4: parameters 5–8 (or other functions) | 📋 |
 | Pad pressure (aftertouch) to change the ramp speed while holding | 📋 |
 | Show each controlled parameter's value on the control pads | 📋 |
@@ -292,7 +293,16 @@ row 5      step rate    1/4  1/4T  1/8  1/8T  1/16  1/16T  1/32  1/32T
                         light blue, the selected rate white
 ```
 
-Below that, in the drum sequencer, row 6 is unused and rows 7–8 keep the drum pads (left) and the sound controls / repeat pads (right). In the melodic sequencer, rows 6–8 are unused.
+Below that, in the drum sequencer, row 6 is unused and rows 7–8 keep the drum pads (left) and the sound controls / repeat pads (right). In the melodic sequencer, rows 6–8 choose the root note and scale:
+
+```
+row 6       C#  D#      F#  G#  A#       root note, as a piano keyboard
+row 7   C   D   E   F   G   A   B        (dim blue; the selected root bright blue)
+row 8   Major  Minor  Dorian  Mixolydian  Lydian  Phrygian  Locrian  Whole Tone
+        hold Shift: Half-whole Dim.  Whole-half Dim.  Minor Blues  Minor Pentatonic
+                    Major Pentatonic  Harmonic Minor  Harmonic Major  Dorian #4
+        (dim mint; the selected scale bright mint, or white while Scale mode is off)
+```
 
 #### Loop length = number of steps × step rate
 
@@ -340,7 +350,13 @@ Melodic sequencer only.
 - **The blue row is the root note.** Empty pads on rows whose note is the root are dim blue, like Push. At the start, that's the bottom note row (row 7), because the grid starts on the root from C3 up (C3 in the default C major). It's a horizontal row, one pitch across all 8 steps.
 - **Up / Down:** move the grid by one scale note.
 - **Shift + Up / Down:** move by one octave (7 rows in a 7-note scale, 12 when chromatic).
-- There's no way yet to change the scale or see the octave on the Launchpad itself (see Planned).
+- **Choosing them on the Launchpad:** in Pattern Settings (see above).
+  - Tap a **piano key** to set the root note, and a **scale pad** to set the scale. Hold **Shift** for the second 8 scales.
+  - **Tap the selected scale again** to turn Live's Scale mode off (chromatic rows), and again to turn it back on.
+  - These set Live's own key and scale, so the menus in Live's top bar change too. Live's **status bar** (bottom of the window) shows what you set, for example `Paunchpad: root D - scale Dorian`.
+  - The 16 scales are Novation's list (as on the Launchpad/Launchkey firmware). Their names come from Live (`Live.Song.get_all_scales_ordered()`, as in Ableton's Launchkey MK4 script).
+  - After a change, the grid moves to the new root in the same octave.
+- **Seeing the octave:** Up/Down and Shift+Up/Down show the range the grid covers in Live's status bar, for example `Paunchpad: notes C3 - B3`.
 
 ## How it works
 
@@ -425,7 +441,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 cd tests
 /opt/local/bin/python3.11 test_session.py     # session mode: 78 checks
 /opt/local/bin/python3.11 test_sequencer.py   # drum sequencer: 204 checks
-/opt/local/bin/python3.11 test_melodic.py     # melodic sequencer: 72 checks
+/opt/local/bin/python3.11 test_melodic.py     # melodic sequencer: 94 checks
 ```
 
 Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE_APP` if Live isn't in `/Applications/Ableton Live 12 Suite.app`. The tests don't replace trying it on the device: real timing and audio only happen in Live.
@@ -482,3 +498,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `89a3802` | Choosing a page by hand pins the view (both sequencers); the playing page or a new playback follows again |
 | `ffa35dd` | Pattern Settings: rate row light blue (was peach like the steps), loop changes go through one helper and are logged |
 | `3902458` | README: loop length / rate table, pages (follow and pin), scales, octaves and the blue root row |
+| next | Melodic Pattern Settings: root note (piano) and scale (16 Novation scales) on the Launchpad, shown in Live's status bar; note range shown on Up/Down |

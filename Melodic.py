@@ -1,7 +1,7 @@
 from __future__ import absolute_import, print_function, unicode_literals
 from collections import defaultdict
 import Live
-from ableton.v2.base import clamp, listens, listens_group, liveobj_valid, task
+from ableton.v2.base import clamp, depends, listens, listens_group, liveobj_valid, nop, task
 from ableton.v2.control_surface import Component
 from ableton.v2.control_surface.control import ButtonControl, control_list, control_matrix
 from novation.colors import Rgb
@@ -39,6 +39,42 @@ SETTINGS_STEP_ROWS = (0, 1, 2, 3)   # Pattern Settings: 32 steps to set the loop
 SETTINGS_STEPS = 32
 SYNC_RATE_ROW = 4                   # Pattern Settings: step rate 1/4 ... 1/32T
 
+# Pattern Settings, rows 6-8 (melodic only), inspired by the LPP MK3 scale page:
+# root note as a piano keyboard, then the scale type.
+BLACK_KEY_ROW, WHITE_KEY_ROW, SCALE_ROW = 5, 6, 7
+BLACK_KEYS = {1: 1, 2: 3, 4: 6, 5: 8, 6: 10}            # column -> semitone above C
+WHITE_KEYS = {0: 0, 1: 2, 2: 4, 3: 5, 4: 7, 5: 9, 6: 11}
+NOTE_NAMES = ('C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B')
+# Novation's scale list (as on the Launchpad/Launchkey firmware), by intervals.
+# Row 8 shows the first 8; hold Shift for the next 8. Names come from Live.
+SCALES = (
+    ((0, 2, 4, 5, 7, 9, 11), 'Major'), ((0, 2, 3, 5, 7, 8, 10), 'Minor'),
+    ((0, 2, 3, 5, 7, 9, 10), 'Dorian'), ((0, 2, 4, 5, 7, 9, 10), 'Mixolydian'),
+    ((0, 2, 4, 6, 7, 9, 11), 'Lydian'), ((0, 1, 3, 5, 7, 8, 10), 'Phrygian'),
+    ((0, 1, 3, 5, 6, 8, 10), 'Locrian'), ((0, 2, 4, 6, 8, 10), 'Whole Tone'),
+    ((0, 1, 3, 4, 6, 7, 9, 10), 'Half-whole Dim.'), ((0, 2, 3, 5, 6, 8, 9, 11), 'Whole-half Dim.'),
+    ((0, 3, 5, 6, 7, 10), 'Minor Blues'), ((0, 3, 5, 7, 10), 'Minor Pentatonic'),
+    ((0, 2, 4, 7, 9), 'Major Pentatonic'), ((0, 2, 3, 5, 7, 8, 11), 'Harmonic Minor'),
+    ((0, 2, 4, 5, 7, 8, 11), 'Harmonic Major'), ((0, 2, 3, 6, 7, 9, 10), 'Dorian #4'))
+ROOT_KEY = Rgb.BLUE_HALF.midi_value
+ROOT_SELECTED = Rgb.BLUE.midi_value
+SCALE_COLOR = Rgb.MINT_HALF.midi_value
+SCALE_SELECTED = Rgb.MINT.midi_value
+SCALE_SELECTED_OFF = WHITE                  # the selected scale while Scale mode is off (chromatic)
+
+
+def note_name(pitch):
+    """Live's note naming: middle C (60) is C3."""
+    return '%s%d' % (NOTE_NAMES[pitch % 12], pitch // 12 - 2)
+
+
+def live_scale_names():
+    """Live 12's scale names by intervals (the same source the Launchkey MK4 script uses)."""
+    try:
+        return dict((tuple(intervals), name) for name, intervals in Live.Song.get_all_scales_ordered())
+    except Exception:
+        return {}
+
 
 class MelodicSequencerComponent(Component):
     """
@@ -64,8 +100,12 @@ class MelodicSequencerComponent(Component):
     shift_button = ButtonControl(color='DefaultButton.Off', pressed_color='DefaultButton.Off')
     play_button = ButtonControl()
 
-    def __init__(self, *a, **k):
+    @depends(show_message=None)
+    def __init__(self, show_message=None, *a, **k):
         super(MelodicSequencerComponent, self).__init__(*a, **k)
+        self._show_message = show_message or nop
+        self._scale_names = live_scale_names()
+        self._bottom_pitch = None
         self._track = None
         self._slot = None
         self._clip = None
@@ -175,14 +215,22 @@ class MelodicSequencerComponent(Component):
 
     @listens('root_note')
     def __on_scale_changed(self):
-        self._update_leds()
+        self._realign_rows()
 
     @listens('scale_name')
     def __on_scale_changed_name(self):
-        self._update_leds()
+        self._realign_rows()
 
     @listens('scale_mode')
     def __on_scale_mode_changed(self):
+        self._realign_rows()
+
+    def _realign_rows(self):
+        # After a key/scale change, put the root of the same octave on the bottom row.
+        notes = self._scale_notes()
+        if self._bottom_pitch is not None and notes:
+            target = self._bottom_pitch - self._bottom_pitch % 12 + self._root_note()
+            self._row_offset = next((i for i, n in enumerate(notes) if n >= target), 0)
         self._update_leds()
 
     def _root_note(self):
@@ -209,7 +257,10 @@ class MelodicSequencerComponent(Component):
         if self._row_offset is None:
             self._row_offset = self._default_offset(notes)
         self._row_offset = clamp(self._row_offset, 0, max(0, len(notes) - NOTE_ROWS))
-        return notes[self._row_offset:self._row_offset + NOTE_ROWS]
+        pitches = notes[self._row_offset:self._row_offset + NOTE_ROWS]
+        if pitches:
+            self._bottom_pitch = pitches[0]
+        return pitches
 
     def _pitch_for_row(self, row):
         pitches = self._row_pitches()
@@ -326,6 +377,10 @@ class MelodicSequencerComponent(Component):
                 self._set_loop_end(self._settings_step(row, col))
             elif row == SYNC_RATE_ROW:
                 self._set_sync_rate(col)
+            elif row in (BLACK_KEY_ROW, WHITE_KEY_ROW):
+                self._on_root_key_pressed(row, col)
+            elif row == SCALE_ROW:
+                self._on_scale_pressed(self._scale_index(col))
         elif row == LOOP_ROW:
             self._on_loop_pad_pressed(col)
         else:
@@ -439,6 +494,15 @@ class MelodicSequencerComponent(Component):
     def duplicate_button(self, _):
         self._duplicate_source = None
 
+    # Shift shows the second page of scales on the scale row.
+    @shift_button.pressed
+    def shift_button(self, _):
+        self._update_leds()
+
+    @shift_button.released
+    def shift_button(self, _):
+        self._update_leds()
+
     def _settings_window(self):
         """First step of the 32 shown in Pattern Settings: the window holding the page shown."""
         return self._page * STEPS_PER_PAGE // SETTINGS_STEPS * SETTINGS_STEPS
@@ -476,8 +540,60 @@ class MelodicSequencerComponent(Component):
     def _scroll_rows(self, delta):
         self._row_pitches()
         self._row_offset += delta
-        self._row_pitches()  # clamps
+        pitches = self._row_pitches()  # clamps
+        if pitches:
+            self._show_message('Paunchpad: notes %s - %s' % (note_name(pitches[0]), note_name(pitches[-1])))
         self._update_leds()
+
+    # --- Root note and scale (Pattern Settings rows 6-8) ---------------------
+
+    def _root_for_key(self, row, col):
+        keys = BLACK_KEYS if row == BLACK_KEY_ROW else WHITE_KEYS
+        return keys.get(col)
+
+    def _scale_index(self, col):
+        return col + (WIDTH if self.shift_button.is_pressed else 0)
+
+    def _current_scale_index(self):
+        intervals = tuple(getattr(self.song, 'scale_intervals', ()) or ())
+        return next((i for i, (scale, _) in enumerate(SCALES) if scale == intervals), None)
+
+    def _scale_name(self, index):
+        intervals, fallback = SCALES[index]
+        return self._scale_names.get(intervals, fallback)
+
+    def _on_root_key_pressed(self, row, col):
+        root = self._root_for_key(row, col)
+        if root is None:
+            return
+        self.song.root_note = root
+        self._announce_scale()
+
+    def _on_scale_pressed(self, index):
+        if index >= len(SCALES):
+            return
+        song = self.song
+        try:
+            if index == self._current_scale_index():
+                # Tapping the selected scale again toggles Live's Scale mode (off = chromatic).
+                song.scale_mode = not song.scale_mode
+            else:
+                song.scale_name = self._scale_name(index)
+                song.scale_mode = True
+        except Exception:
+            self._show_message('Paunchpad: could not set scale "%s" in Live' % self._scale_name(index))
+            return
+        self._announce_scale()
+
+    def _announce_scale(self):
+        # Shown in Live's status bar, so you can see what you've set.
+        root = NOTE_NAMES[self._root_note()]
+        index = self._current_scale_index()
+        name = self._scale_name(index) if index is not None else getattr(self.song, 'scale_name', '')
+        if getattr(self.song, 'scale_mode', False):
+            self._show_message('Paunchpad: root %s  -  scale %s' % (root, name))
+        else:
+            self._show_message('Paunchpad: root %s  -  Scale mode off (chromatic)' % root)
 
     @up_button.pressed
     def up_button(self, _):
@@ -573,8 +689,22 @@ class MelodicSequencerComponent(Component):
         if self._view == PATTERN_SETTINGS:
             if row in SETTINGS_STEP_ROWS:
                 return self._settings_step_color(self._settings_step(row, col))
-            if row == SYNC_RATE_ROW and self._track is not None:
+            if self._track is None:
+                return BLACK
+            if row == SYNC_RATE_ROW:
                 return WHITE if col == self._resolution else RATE_COLOR
+            if row in (BLACK_KEY_ROW, WHITE_KEY_ROW):
+                root = self._root_for_key(row, col)
+                if root is None:
+                    return BLACK
+                return ROOT_SELECTED if root == self._root_note() else ROOT_KEY
+            if row == SCALE_ROW:
+                index = self._scale_index(col)
+                if index >= len(SCALES):
+                    return BLACK
+                if index == self._current_scale_index():
+                    return SCALE_SELECTED if getattr(self.song, 'scale_mode', False) else SCALE_SELECTED_OFF
+                return SCALE_COLOR
             return BLACK
         if row == LOOP_ROW:
             return self._loop_pad_color(col)
