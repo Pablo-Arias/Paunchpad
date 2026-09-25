@@ -408,4 +408,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `d20d5d0` | Track 1 armed for the whole sequencer session, so the repeat pads are heard with Record off |
 | `e9703bf` | Muted sounds: dim red, flash bright red (never green), red steps |
 | `296b426` | Push-style melodic step sequencer on the Projects button |
-| next | Fix crash at load: no listener for Song.View.highlighted_clip_slot in Live; follow detail clip + poll. Mock Song.View now only allows Live's real listeners |
+| `b61b96a` | Fix crash at load: no listener for Song.View.highlighted_clip_slot in Live; follow detail clip + poll. Mock Song.View now only allows Live's real listeners |
