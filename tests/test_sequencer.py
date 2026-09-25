@@ -246,12 +246,15 @@ check('control pads never sound (not translated)', pads[4][4]._msg_identifier ==
 
 freq = param(38, 'Filter Freq')
 freq.value = 0.5
+hard_tap = PC.MAX_SPEED * PC.TAP_TIME
+soft_tap = PC.MIN_SPEED * PC.TAP_TIME
+check('taps are small: hard <= 2%, soft <= 0.2%', hard_tap <= 0.02 and soft_tap <= 0.002, (hard_tap, soft_tap))
 press(cs, 'note', pad(4, 5), 127); release(cs, 'note', pad(4, 5))
-check('hard tap on + raises Filter Freq by 10%', abs(freq.value - 0.6) < 1e-6, freq.value)
+check('hard tap on + raises Filter Freq by one hard nudge', abs(freq.value - (0.5 + hard_tap)) < 1e-6, freq.value)
 press(cs, 'note', pad(4, 5), 1); release(cs, 'note', pad(4, 5))
-check('soft tap on + raises it by 0.5%', abs(freq.value - 0.605) < 1e-6, freq.value)
+check('soft tap on + raises it by one soft nudge', abs(freq.value - (0.5 + hard_tap + soft_tap)) < 1e-6, freq.value)
 press(cs, 'note', pad(4, 4), 127); release(cs, 'note', pad(4, 4))
-check('hard tap on - lowers it', abs(freq.value - 0.505) < 1e-6, freq.value)
+check('hard tap on - lowers it', abs(freq.value - (0.5 + soft_tap)) < 1e-6, freq.value)
 
 res = param(38, 'Filter Res')          # parameter 2: row 1, pads 3-4
 res.value = 0.2
@@ -263,15 +266,16 @@ advance(1.0)
 soft_rate = res.value - v_hold_delay
 release(cs, 'note', pad(4, 7)); advance(0.5)
 check('release stops the change', abs(res.value - (v_hold_delay + soft_rate)) < 1e-9)
-check('soft hold moves slowly (~5%/s)', 0.03 < soft_rate < 0.07, soft_rate)
+check('soft hold moves slowly (MIN_SPEED/s)', abs(soft_rate - PC.MIN_SPEED) < 0.01, soft_rate)
 res.value = 0.2
 press(cs, 'note', pad(4, 7), 127); advance(0.1); start = res.value; advance(0.3)
 hard_rate = (res.value - start) / 0.3
 release(cs, 'note', pad(4, 7))
-check('hard hold moves fast (~100%/s)', 0.8 < hard_rate < 1.2, hard_rate)
-press(cs, 'note', pad(4, 7), 127); advance(3.0); release(cs, 'note', pad(4, 7))
+check('hard hold moves at MAX_SPEED/s', abs(hard_rate - PC.MAX_SPEED) < 0.05, hard_rate)
+check('hard hold changes <= 4% per 100 ms Live update', PC.MAX_SPEED * 0.1 <= 0.04)
+press(cs, 'note', pad(4, 7), 127); advance(4.0); release(cs, 'note', pad(4, 7))
 check('value clamps at max', res.value == 1.0, res.value)
-press(cs, 'note', pad(4, 6), 127); advance(3.0); release(cs, 'note', pad(4, 6))
+press(cs, 'note', pad(4, 6), 127); advance(4.0); release(cs, 'note', pad(4, 6))
 check('blue pad ramps down to min', res.value == 0.0, res.value)
 
 start_p = param(38, 'S Start'); length_p = param(38, 'S Length')   # parameters 3 and 4: row 2

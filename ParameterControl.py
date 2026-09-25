@@ -2,11 +2,14 @@ from __future__ import absolute_import, print_function, unicode_literals
 from ableton.v2.base import clamp, liveobj_valid
 
 # How fast a held pad moves a parameter, as a fraction of its full range per
-# second: the softest hit sweeps the range in ~20 s, the hardest in ~1 s.
-MIN_SPEED = 0.05
-MAX_SPEED = 1.0
-# A tap moves the parameter as far as holding the pad this long would.
-TAP_TIME = 0.1
+# second: the softest hit sweeps the range in ~50 s, the hardest in ~3 s.
+# Live updates the script about every 100 ms, so the hardest hit moves ~3.5%
+# per update, small enough to feel continuous.
+MIN_SPEED = 0.02
+MAX_SPEED = 0.35
+# A tap moves the parameter as far as holding the pad this long would
+# (0.1% for the softest tap, ~1.75% for the hardest).
+TAP_TIME = 0.05
 # Holding starts the continuous change after this delay, so taps stay precise.
 HOLD_DELAY = 0.15
 # Stepped (quantized) parameters repeat one step every this many seconds.
