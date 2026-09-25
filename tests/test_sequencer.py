@@ -121,8 +121,13 @@ check('all 4 rows of the lower-left still select sounds (top row -> 50)', seq._s
 tap(cs, 'note', pad(7, 2))
 tap(cs, 'note', step_pad(4))
 check('selecting a step does not toggle notes', (1.0, 38) in notes() and (1.0, 36) in notes(), notes())
-st = led.get('note', step_pad(4))
-check('selected step flashes white over the track colour', st.get(0) == track_color and st.get(1) == 3, st)
+flash = seq._flash_timer
+check('selected step lights white at once', led.get('note', step_pad(4)).get(0) == 3, led.get('note', step_pad(4)))
+check('flash timer running, quick (<= 150 ms)', flash.running and flash.interval <= 150, (flash.running, flash.interval))
+flash.callback()
+check('flash: off phase shows the track colour', led.get('note', step_pad(4)).get(0) == track_color, led.get('note', step_pad(4)))
+flash.callback()
+check('flash: back to white', led.get('note', step_pad(4)).get(0) == 3)
 sent_before = [m for m in c.sent if m[1] == step_pad(4) and (m[0] & 0xF0) == 0x90]
 clip.is_playing = True
 for pos in (0.0, 0.25, 0.5, 0.75, 1.5, 1.75):
@@ -134,7 +139,7 @@ clip.playing_position = 1.0
 check('playhead over the selected step shows white', led.get('note', step_pad(4)).get(0) == 3)
 clip.playing_position = 1.25
 clip.is_playing = False
-check('back to flashing after the playhead passed', led.get('note', step_pad(4)).get(1) == 3)
+check('back to flashing after the playhead passed', led.get('note', step_pad(4)).get(0) in (3, track_color) and flash.running)
 tap(cs, 'note', slider(2))
 check('slider level 2 -> velocity 32 for sound 38 only', on_step5(38, 'velocity') == 32.0 and on_step5(36, 'velocity') == 100.0,
       (on_step5(38, 'velocity'), on_step5(36, 'velocity')))
@@ -169,9 +174,24 @@ tap(cs, 'note', pad(7, 0)); tap(cs, 'note', slider(2))
 check('select sound 36 on the same step -> 25% for 36 only', on_step5(36, 'probability') == 0.25 and on_step5(38, 'probability') == 0.125)
 tap(cs, 'note', step_pad(12))
 check('another step: sound 36 not there -> slider dark', slider_leds() == [0] * 8)
-st = led.get('note', step_pad(12))
-check('selected step without the sound flashes white over black', st.get(0) == 0 and st.get(1) == 3, st)
+st0 = led.get('note', step_pad(12)).get(0); flash.callback(); st1 = led.get('note', step_pad(12)).get(0)
+check('selected step without the sound flashes white / off', sorted([st0, st1]) == [0, 3], (st0, st1))
+
+# Slider follows the selected step, even when Live's notes notification comes late
+M.Clip.defer_notes = True
+tap(cs, 'note', pad(7, 2))                          # sound 38: on steps 5, 13, 14
+tap(cs, 'note', step_pad(12)); tap(cs, 'note', slider(3))
+check('slider shows the new value right away (notification deferred)', slider_leds() == [53] * 3 + [0] * 5, slider_leds())
+tap(cs, 'note', step_pad(13))
+check('selecting another step shows its value (100%)', slider_leds() == [53] * 8, slider_leds())
+tap(cs, 'note', step_pad(12))
+check('...and back: 3 of 8 (37.5%)', slider_leds() == [53] * 3 + [0] * 5, slider_leds())
+tap(cs, 'cc', 59)
+check('Velocity view on the same step shows its velocity', slider_leds() == [37] * 6 + [0] * 2, slider_leds())
+M.Clip.defer_notes = False
+clip.flush_notes()
 tap(cs, 'cc', 79)
+check('leaving the slider views stops the flash timer', not flash.running)
 check('Steps view: lower-right rows 3-4 unlit again', [led.get('note', pad(r, c)).get(0) for r in (6, 7) for c in range(4, 8)] == [0] * 8)
 tap(cs, 'note', pad(7, 2))
 

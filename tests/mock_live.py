@@ -119,6 +119,21 @@ class Clip(LiveObj):
 
     def quantize(self, *a): self.quantized = True
 
+    # When set, 'notes' notifications are held back (as Live may deliver them
+    # after the script's own edit), until flush_notes() is called.
+    defer_notes = False
+
+    def _notes_changed(self):
+        if Clip.defer_notes:
+            object.__setattr__(self, '_pending_notes', True)
+        else:
+            self.notify('notes')
+
+    def flush_notes(self):
+        if getattr(self, '_pending_notes', False):
+            object.__setattr__(self, '_pending_notes', False)
+            self.notify('notes')
+
     # --- Live 12 note API
     def get_notes_extended(self, from_pitch, pitch_span, from_time, time_span):
         return [n.copy() for n in self._notes
@@ -127,12 +142,12 @@ class Clip(LiveObj):
     def add_new_notes(self, specs):
         new = [MidiNote(sp) for sp in specs]
         self._notes.extend(new)
-        self.notify('notes')
+        self._notes_changed()
         return [n.note_id for n in new]
 
     def remove_notes_by_id(self, ids):
         self._notes = [n for n in self._notes if n.note_id not in ids]
-        self.notify('notes')
+        self._notes_changed()
 
     def remove_notes_extended(self, from_pitch, pitch_span, from_time, time_span):
         gone = set(n.note_id for n in self.get_notes_extended(from_pitch, pitch_span, from_time, time_span))
@@ -143,7 +158,7 @@ class Clip(LiveObj):
         for i, n in enumerate(self._notes):
             if n.note_id in by_id:
                 self._notes[i] = by_id[n.note_id].copy()
-        self.notify('notes')
+        self._notes_changed()
     def duplicate_loop(self): self.doubled = True
 
 

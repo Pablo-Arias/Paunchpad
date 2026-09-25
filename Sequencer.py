@@ -9,7 +9,7 @@ from ableton.v2.base import clamp, depends, find_if, listens, listens_group, liv
 from ableton.v2.control_surface import Component
 from ableton.v2.control_surface.control import ButtonControl, PlayableControl, control_list, control_matrix
 from ableton.v2.control_surface.elements import Color
-from novation.colors import CLIP_COLOR_TABLE, RGB_COLOR_TABLE, Blink, Pulse, Rgb
+from novation.colors import CLIP_COLOR_TABLE, RGB_COLOR_TABLE, Pulse, Rgb
 from novation.util import find_nearest_color, get_midi_color_value_for_track
 
 from .ParameterControl import ParameterRamp
@@ -31,6 +31,9 @@ RAMP_INTERVAL = 0.02
 # Held sound controls update from Live's millisecond timer (Live's regular
 # script updates only come every ~100 ms, which makes sweeps feel steppy).
 RAMP_TIMER_MS = 15
+# The selected step (Velocity/Probability views) flashes white this fast. The
+# Launchpad's own flashing is slower and restarts whenever a pad is resent.
+SELECT_FLASH_MS = 125
 DEFAULT_VELOCITY = 100
 # Play-area notes are translated onto their own MIDI channel (9), so a drum
 # note never collides with the programmer-mode note of another pad.
@@ -79,10 +82,6 @@ def pulse(value):
     return Pulse(color1=Rgb.BLACK, color2=Color(value))
 
 
-@lru_cache(maxsize=None)
-def blink(value, other=BLACK):
-    """Flashes between `other` and `value`."""
-    return Blink(color1=Color(other), color2=Color(value))
 
 
 def pad_note(row, col):
@@ -139,6 +138,9 @@ class DrumSequencerComponent(Component):
         self._ramp_task = self._tasks.add(task.loop(task.sequence(task.wait(RAMP_INTERVAL), task.run(self._tick_ramps))))
         self._ramp_task.kill()
         self._ramp_timer = Live.Base.Timer(callback=self._tick_ramps, interval=RAMP_TIMER_MS, repeat=True)
+        self._flash_on = True
+        self._flash_running = False
+        self._flash_timer = Live.Base.Timer(callback=self._on_flash_timer, interval=SELECT_FLASH_MS, repeat=True)
         self.__on_provided_device_changed.subject = device_provider
         self._target_track_index = target_track_index
         self._track = None
@@ -178,6 +180,7 @@ class DrumSequencerComponent(Component):
             self._disarm_track()
             self._reset_interaction()
             self._stop_ramps()
+            self._update_flash_timer()
 
     def _arm_track(self):
         # Implicit arm (like Push) so the play area's notes reach the track in record mode.
@@ -438,15 +441,18 @@ class DrumSequencerComponent(Component):
                 mute=False)
             for pitch in pitches)
         self._clip.add_new_notes(specs)
+        self._refresh_notes()
 
     def _remove_notes(self, step, pitches=None):
         ids = [n.note_id for n in self._steps.get(step, []) if pitches is None or n.pitch in pitches]
         if ids and liveobj_valid(self._clip):
             self._clip.remove_notes_by_id(ids)
+            self._refresh_notes()
 
     def _remove_pitch_everywhere(self, pitch):
         if liveobj_valid(self._clip):
             self._clip.remove_notes_extended(pitch, 1, self._pattern_start(), NUM_STEPS * self.step_length)
+            self._refresh_notes()
 
     def _toggle_notes(self, step, pitches):
         present = self._step_pitches(step)
@@ -466,6 +472,9 @@ class DrumSequencerComponent(Component):
             for name, value in changes.items():
                 setattr(note, name, value)
         clip.apply_note_modifications(notes)
+        # Re-read right away rather than waiting for Live's notes notification,
+        # so the slider shows the new value immediately.
+        self._refresh_notes()
 
     def _gate_length(self, step):
         notes = self._steps.get(step, [])
@@ -490,6 +499,7 @@ class DrumSequencerComponent(Component):
             for n in notes)
         self._remove_notes(target)
         self._clip.add_new_notes(specs)
+        self._refresh_notes()
 
     # --- Pad roles --------------------------------------------------------
 
@@ -577,6 +587,7 @@ class DrumSequencerComponent(Component):
             return
         if self._view != STEPS:
             self._selected_step = step
+            self._flash_on = True
             return
         if self.duplicate_button.is_pressed:
             if self._duplicate_source is None:
@@ -726,6 +737,7 @@ class DrumSequencerComponent(Component):
 
     def disconnect(self):
         self._ramp_timer.stop()
+        self._flash_timer.stop()
         super(DrumSequencerComponent, self).disconnect()
 
     def _on_setting_pressed(self, row, col):
@@ -888,7 +900,22 @@ class DrumSequencerComponent(Component):
         self._update_pad_modes()
         self._update_leds()
 
+    def _on_flash_timer(self):
+        self._flash_on = not self._flash_on
+        self._update_leds()
+
+    def _update_flash_timer(self):
+        should_flash = self.is_enabled() and self._view in NOTE_VIEWS and self._selected_step is not None
+        if should_flash != self._flash_running:
+            self._flash_running = should_flash
+            if should_flash:
+                self._flash_on = True
+                self._flash_timer.start()
+            else:
+                self._flash_timer.stop()
+
     def _update_leds(self):
+        self._update_flash_timer()
         if not self.is_enabled():
             return
         track_color = self._track_color()
@@ -955,8 +982,10 @@ class DrumSequencerComponent(Component):
             if first < step < first + self._gate_length(first):
                 return GATE
         if self._view in NOTE_VIEWS and step == self._selected_step:
-            # The selected step flashes white, over the track colour if the selected sound is on it.
-            return blink(WHITE, track_color if self._selected_note in self._step_pitches(step) else BLACK)
+            # The selected step flashes white, alternating with its normal look.
+            if self._flash_on:
+                return WHITE
+            return track_color if self._selected_note in self._step_pitches(step) else BLACK
         # Only the selected sound's steps are shown: select a sound, then place it.
         return track_color if self._selected_note in self._step_pitches(step) else BLACK
 
