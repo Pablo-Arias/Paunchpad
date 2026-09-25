@@ -545,4 +545,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `c704b89` | Repeat velocity follows pad pressure (Live's Note Repeat aftertouch ramp) |
 | `f021785` | Fix notes stretching / not removable: a pad's release now ends the cell it pressed, and the view never changes page under a held pad |
 | `80a5540` | Melodic: Up/Down = octave (Shift = note), hold a note + Up/Down moves it, tap a loop pad pins the page (tap again to follow) |
-| next | Throw pads: hold to send the selected sound to Drum Rack return chain 1–4 (Shift = latch) |
+| `30b0981` | Throw pads: hold to send the selected sound to Drum Rack return chain 1–4 (Shift = latch) |
