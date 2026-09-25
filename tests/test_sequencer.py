@@ -27,7 +27,7 @@ session_before = dict(led.state())
 tap(cs, 'cc', 97)
 check('Sequencer button -> sequencer mode', cs._main_modes.selected_mode == 'sequencer', cs._main_modes.selected_mode)
 check('Sequencer LED on, Session LED dim', led.get('cc', 97).get(0) == 3 and led.get('cc', 93).get(0) == 1, (led.get('cc', 97), led.get('cc', 93)))
-check('Record off: Track 1 not armed', T0.implicit_arm is False)
+check('Track 1 armed in the sequencer (repeat pads need it)', T0.implicit_arm is True)
 e = pads[7][0]
 check('Record off: play pad silent (not translated to the track)', e._msg_identifier == 11 and e._msg_channel == 0, (e._msg_identifier, e._msg_channel))
 check('Record off: play pad consumed by the script', e.script_forwarding == ScriptForwarding.exclusive, e.script_forwarding)
@@ -295,7 +295,7 @@ check('record when not playing adds nothing', not [n for n in clip._notes if n.p
 tap(cs, 'cc', 10)
 tap(cs, 'note', pad(7, 3))
 check('Record off: pad selects sound again', seq._selected_note == 39 and not seq._record_mode)
-check('Record off: pads silent again, Track 1 disarmed', pads[7][0]._msg_identifier == 11 and T0.implicit_arm is False)
+check('Record off: drum pads silent again (Track 1 stays armed)', pads[7][0]._msg_identifier == 11 and T0.implicit_arm is True)
 clip.loop_end = 4.0
 
 # Every step pad reaches the step grid (regression: drum-note collisions)
@@ -474,6 +474,7 @@ check('repeat pads play the selected sound on channels 10-13',
       [(e._msg_identifier, e._msg_channel) for e in rp] == [(38, 9), (38, 10), (38, 11), (38, 12)],
       [(e._msg_identifier, e._msg_channel) for e in rp])
 check('repeat pads sound on the track (non-consuming)', all(e.script_forwarding == ScriptForwarding.non_consuming for e in rp))
+check('with Record off, Track 1 is armed so the repeat pads are heard', not seq._record_mode and T0.implicit_arm is True)
 for cc, rate, name in ((4, 0.5, '1/8'), (5, 1.0 / 3, '1/8T'), (6, 0.25, '1/16'), (7, 0.125, '1/32')):
     press(cs, 'note', pad(7, cc))
     check('hold %s pad -> Note Repeat on at %s' % (name, name), nr.enabled and abs(nr.repeat_rate - rate) < 1e-9, (nr.enabled, nr.repeat_rate))

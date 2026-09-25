@@ -57,7 +57,7 @@ This list is updated as the project moves forward.
 | Selecting a sound on the Launchpad shows its device in Live (selects Track 1, opens the Drum Rack chain and the device view) | 🧪 |
 | Note repeat pads (bottom row of the lower-right, orange): hold to play the selected sound repeated at 1/8, 1/8T, 1/16, 1/32 (Live's Note Repeat) | 🧪 |
 | Mute sounds: tap Print to Clip = mute/unmute the selected sound; hold Print to Clip + tap drum pads = mute/unmute those (Drum Rack pad mute). Muted pads are red, still light green when their notes play, and pulse red when selected | 🧪 |
-| Play area plays sound on Track 1 in record mode (track armed automatically while Record is on) | ✅ |
+| Play area plays sound on Track 1 in record mode (Track 1 is armed automatically while in the sequencer) | ✅ |
 | Record off: play-area pads are silent and only select the sound | 🧪 |
 | Select a sound, then tap steps to place or remove it (grid shows only the selected sound) | ✅ |
 | Hold a pad + tap steps, or hold a step + tap pads, to assign notes | 🧪 |
@@ -275,7 +275,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
   - In record mode, each play-area pad is a `PlayableControl` in *playable and listenable* mode. Live's MIDI map translates the pad's note to the drum note on **channel 9** and passes it to the track, and the script also gets a copy to record the sound.
   - With Record off, the pads are *listenable* only: no translation, so they don't reach the track and only select.
   - The separate channel matters. On channel 1, a translated drum note (for example 52) would clash with the pad that really sends note 52, and Live would send that pad's presses to the wrong place.
-  - While Record is on in the sequencer, Track 1 is armed automatically (`implicit_arm`, like Push) so it hears the pads.
+  - While in the sequencer, Track 1 is armed automatically (`implicit_arm`, like Push) so it hears the pads that sound: the orange repeat pads always, the drum pads in record mode. It's disarmed when you leave. Track 1's Monitor should be on Auto.
 - **Sound controls (`ParameterControl.py`):**
   - Each held control pad runs a `ParameterRamp`. A press moves the parameter by `speed × 0.03 s` straight away, then keeps moving it at `speed` (fraction of the range per second) while held. Speed goes exponentially from 0.04/s (velocity 1) to 0.6/s (velocity 127), so soft hits give fine control. Live's regular script updates only come every ~100 ms, which felt steppy, so held pads are driven by a 15 ms `Live.Base.Timer` (the same timer Ableton's Push 2 and Move scripts use), and even the hardest hit moves under 1% per tick. Change `MIN_SPEED`, `MAX_SPEED` and `TAP_TIME` in `ParameterControl.py` to adjust the feel. Stepped (quantized) parameters move one value per press and repeat every 0.4–0.08 s while held.
   - The parameters are Live's "best of" bank for the device (`_Generic.Devices.best_of_parameter_bank`), the same 8 a generic controller gets under the blue hand. Devices without a definition use their first parameters, as do devices whose bank names aren't found (for example renamed Drum Rack macros).
@@ -363,3 +363,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `6c3dd09` | Mute sounds with Print to Clip + pad; muted pads red, still light when played |
 | `9d42e34` | Tapping Print to Clip mutes/unmutes the selected sound |
 | `bf105ed` | Orange note-repeat pads for the selected sound: 1/8, 1/8T, 1/16, 1/32 |
+| next | Track 1 armed for the whole sequencer session, so the repeat pads are heard with Record off |

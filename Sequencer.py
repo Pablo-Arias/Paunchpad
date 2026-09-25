@@ -194,8 +194,7 @@ class DrumSequencerComponent(Component):
         if self.is_enabled():
             self._select_initial_pattern()
             self._sync_selection_from_rack()
-            if self._record_mode:
-                self._arm_track()
+            self._arm_track()
         else:
             self._disarm_track()
             self._reset_interaction()
@@ -205,7 +204,8 @@ class DrumSequencerComponent(Component):
             self._update_flash_timer()
 
     def _arm_track(self):
-        # Implicit arm (like Push) so the play area's notes reach the track in record mode.
+        # Implicit arm (like Push) while in the sequencer, so notes from the pads
+        # that sound (repeat pads; drum pads in record mode) reach the track.
         track = self._track
         if liveobj_valid(track) and track.can_be_armed and not track.arm:
             track.implicit_arm = True
@@ -252,7 +252,7 @@ class DrumSequencerComponent(Component):
             self.__on_clip_slots_changed.subject = track
             self._update_drum_rack()
             self._update_clip_slots()
-            if self.is_enabled() and self._record_mode:
+            if self.is_enabled():
                 self._arm_track()
 
     @listens('devices')
@@ -930,10 +930,6 @@ class DrumSequencerComponent(Component):
     @record_button.pressed
     def record_button(self, _):
         self._record_mode = not self._record_mode
-        if self._record_mode:
-            self._arm_track()
-        else:
-            self._disarm_track()
         self._update_pad_modes()
         self._update_leds()
 
