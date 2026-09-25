@@ -45,6 +45,12 @@ PLAY_CHANNEL = 8
 REPEAT_ROW = 7
 REPEAT_RATES = (0.5, 1.0 / 3, 0.25, 0.125)
 REPEAT_FIRST_CHANNEL = 9
+# While repeating, Live's Note Repeat takes the velocity of repeated notes from
+# the pad's pressure (polyphonic aftertouch): after AFTERTOUCH_RAMP_START ms the
+# pressure takes over from the strike velocity, fading in over AFTERTOUCH_RAMP_LENGTH
+# ms (Ableton's Move script uses 300 / 250; shorter here so it reacts sooner).
+AFTERTOUCH_RAMP_START = 150
+AFTERTOUCH_RAMP_LENGTH = 150
 TIME_EPSILON = 1e-4
 
 # Pattern sync rates in beats, in LPP MK3 order: 1/4, 1/4T, 1/8, 1/8T, 1/16, 1/16T, 1/32, 1/32T
@@ -752,6 +758,12 @@ class DrumSequencerComponent(Component):
             return
         if self._held_repeat_pads:
             note_repeat.repeat_rate = REPEAT_RATES[self._held_repeat_pads[-1] - CONTROL_COLUMNS[0]]
+            if not note_repeat.enabled:
+                try:
+                    note_repeat.aftertouch_ramp_start = AFTERTOUCH_RAMP_START
+                    note_repeat.aftertouch_ramp_length = AFTERTOUCH_RAMP_LENGTH
+                except (AttributeError, RuntimeError):
+                    pass  # older Live: repeats keep the strike velocity
             note_repeat.enabled = True
         else:
             note_repeat.enabled = False

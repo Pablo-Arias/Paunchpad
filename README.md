@@ -57,6 +57,7 @@ This list is updated as the project moves forward.
 | Selecting a sound moves Live's blue hand to its device; selecting a pad in Live syncs back | 🧪 |
 | Selecting a sound on the Launchpad shows its device in Live (selects Track 1, opens the Drum Rack chain and the device view) | 🧪 |
 | Note repeat pads (bottom row of the lower-right, orange): hold to play the selected sound repeated at 1/8, 1/8T, 1/16, 1/32 (Live's Note Repeat) | 🧪 |
+| Repeat velocity follows pad pressure in real time (Live's Note Repeat aftertouch ramp; Launchpad aftertouch must be Polyphonic) | 🧪 |
 | Mute sounds: tap Print to Clip = mute/unmute the selected sound; hold Print to Clip + tap drum pads = mute/unmute those (Drum Rack pad mute). Muted pads are dim red, flash bright red when pressed or played (never green), pulse red when selected, and the muted sound's steps are red | 🧪 |
 | Play area plays sound on Track 1 in record mode (Track 1 is armed automatically while in the sequencer) | ✅ |
 | Record off: play-area pads are silent and only select the sound | 🧪 |
@@ -200,7 +201,7 @@ Press **Sequencer** to enter and **Session** to leave. The sequencer edits the c
 | ← → | Shift the drum pads by 4 notes (one row) |
 | Shift + ← → | Previous / next page (loops longer than 32 steps) |
 | Blue pad (−) / red pad (+), bottom-right | Lower / raise one of the selected sound's first 4 blue-hand parameters (P1–P4 in the diagram). Tap = small nudge, hold = keeps moving. The harder you hit, the faster: soft ≈ 25 s for the full range, hard ≈ 1.7 s. A tap moves 0.1% (soft) to about 2% (hard). Holding sweeps smoothly (about 66 updates a second). On/off and switch-type parameters step one value at a time. The pad turns white while held |
-| Orange pads (bottom row, lower-right) | Note repeat: hold to play the **selected sound** repeated at 1/8, 1/8T, 1/16 or 1/32, in time with Live's tempo (Live's Note Repeat, as on Push). Holding two: the last pressed rate wins. White while held. Not in Velocity/Probability/Mutation, where that row is the slider |
+| Orange pads (bottom row, lower-right) | Note repeat: hold to play the **selected sound** repeated at 1/8, 1/8T, 1/16 or 1/32, in time with Live's tempo (Live's Note Repeat, as on Push). Holding two: the last pressed rate wins. White while held. **Press harder or softer while holding** to change the velocity of the repeated notes (after the first 150 ms, the pressure takes over from how hard you hit). Not in Velocity/Probability/Mutation, where that row is the slider |
 | **Play** | Launch the selected pattern (starts Live). Press again to stop |
 | **Record** | Toggle record mode (red). In record mode pads sound, and pads played while the pattern runs go on the nearest step with their velocity. Record off = select mode: pads are silent |
 
@@ -418,6 +419,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 - **Selected-step flash:** the Launchpad's own flashing is slow and restarts whenever a pad is resent, so the selected step is flashed by the script from a 125 ms `Live.Base.Timer` that runs only in the slider views.
 - **Note refresh:** after every edit the script re-reads the pattern's notes itself instead of waiting for Live's notes notification, so the slider and steps update immediately.
 - **LED updates:** a pad is only sent a colour when its colour changes. Resending a flashing or pulsing colour restarts the animation, so a selected step used to stop flashing whenever the playhead moved. The animated colours are cached objects, so the same colour is recognised as unchanged.
+- **Repeat velocity from pressure:** while repeating, the script sets Live's Note Repeat `aftertouch_ramp_start` / `aftertouch_ramp_length` (150 / 150 ms; Ableton's Move script uses 300 / 250). Live then takes the repeated notes' velocity from the pad's polyphonic aftertouch. Scripts can't read aftertouch themselves, so this relies on Live translating the pad's aftertouch along with its note, as it does for Push's drum pads. The constants are `AFTERTOUCH_RAMP_START` / `AFTERTOUCH_RAMP_LENGTH` in `Sequencer.py`.
 - **Note repeat pads:** each is a *playable and listenable* pad translated to the selected sound's note, on its own channel (10–13). Four pads on one note/channel would leave only one reachable in Live's MIDI map. While one is held, the script turns on Live's Note Repeat (`c_instance.note_repeat`, as Push does) at that pad's rate (0.5, 1/3, 0.25, 0.125 beats), and turns it off on release. Changing the selected sound retargets them.
 - **Pad feedback:** each time the playhead moves to a new step, the script works out which sounds are playing (notes that started on that step or earlier and are still within their gate length) and lights their pads green.
 - **Leaving the sequencer** returns every pad to its programmer-mode note.
@@ -453,7 +455,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 ```
 cd tests
 /opt/local/bin/python3.11 test_session.py     # session mode: 78 checks
-/opt/local/bin/python3.11 test_sequencer.py   # drum sequencer: 210 checks
+/opt/local/bin/python3.11 test_sequencer.py   # drum sequencer: 211 checks
 /opt/local/bin/python3.11 test_melodic.py     # melodic sequencer: 100 checks
 ```
 
@@ -466,6 +468,7 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | Symptom | Fix |
 |---|---|
 | Launchpad dark or not responding | Control Surface input/output must be the **LPProMK3 MIDI** port, not DAW |
+| Repeated notes don't follow pad pressure | Set the Launchpad's aftertouch to **Polyphonic** (Setup/Settings page on the Launchpad, Aftertouch). Channel aftertouch can't be tied to the repeated note |
 | Pad pressure (aftertouch) reaches armed tracks | Pad presses themselves are handled by the script, but aftertouch passes through. Turn aftertouch off in the Launchpad's settings, or set other tracks' MIDI input to something other than the Launchpad |
 | Play area silent in the sequencer | Pads only sound with **Record on** (with Record off they just select; the orange repeat pads always sound). Turn Track ✔ on for the LPProMK3 MIDI input. Track 1 must be a MIDI track with an instrument and its input on All Channels |
 | Sounds are late | Use wired audio output and a small buffer; Bluetooth adds about 200 ms |
@@ -513,3 +516,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `3902458` | README: loop length / rate table, pages (follow and pin), scales, octaves and the blue root row |
 | `c038228` | Melodic Pattern Settings: root note (piano) and scale (16 Novation scales) on the Launchpad, shown in Live's status bar; note range shown on Up/Down |
 | `594ea03` | Track lock: each sequencer keeps its own track; set by selecting a MIDI track while it's shown |
+| next | Repeat velocity follows pad pressure (Live's Note Repeat aftertouch ramp) |
