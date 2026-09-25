@@ -1,0 +1,297 @@
+# Paunchpad
+
+A Push-style Ableton Live 12 remote script for the **Novation Launchpad Pro MK3**.
+
+Paunchpad puts the Launchpad in **programmer mode**, so the script controls every pad and LED itself, instead of using the firmware's DAW mode. On top of that it rebuilds the stock **Session mode** and adds a **drum step sequencer**, laid out like the Launchpad Pro MK3's built-in sequencer.
+
+- [Features](#features)
+- [Setup](#setup)
+- [Controls](#controls)
+- [How it works](#how-it-works)
+- [Project layout](#project-layout)
+- [Testing](#testing)
+- [Troubleshooting](#troubleshooting)
+- [History](#history)
+
+---
+
+## Features
+
+This list is updated as the project moves forward.
+✅ done and tested on the device · 🧪 done, tested offline only · 🚧 in progress · 📋 planned
+
+### Core
+| Feature | Status |
+|---|---|
+| Switches the Launchpad to programmer mode on load, and back to standalone mode on exit | ✅ |
+| Redraws all LEDs after the mode switch | ✅ |
+| Uses Live's own Launchpad Pro MK3 colours (skin) | ✅ |
+| Offline test harness that runs against Live's real framework code | ✅ |
+
+### Session mode
+| Feature | Status |
+|---|---|
+| 8×8 clip launching in Live's clip colours (playing, triggered and recording states) | ✅ |
+| Scene launch buttons | ✅ |
+| Arrows move the session box by one track or scene | ✅ |
+| Hold Session: overview (pads jump the session box, arrows move by 8) | 🧪 |
+| Shift + pad selects a clip slot · Clear + pad deletes · Duplicate + pad duplicates · Quantise + pad quantises | 🧪 |
+| Shift+Duplicate + pad doubles the loop · Clear/Duplicate + scene button deletes/duplicates the scene | 🧪 |
+| Track select buttons select tracks (lit in the track's colour when selected) | ✅ |
+| Record Arm / Mute / Solo / Stop Clip modes on the track select buttons (press again to return to track select) | 🧪 |
+| Volume / Pan / Sends / Device faders on the grid (8 pads per column) | 🧪 |
+| Sends: scene buttons choose the send, lit in the return track's colour | 🧪 |
+| Device: 8 parameters on the grid · scene buttons pick the bank · Left/Right change device | 🧪 |
+| Play / Record (session record) / Fixed Length (hold + track buttons to set the length) | 🧪 |
+| Shift + Record Arm = Undo · Shift + Mute = Redo · Shift + Solo = Metronome · Shift + Sends = Tap Tempo · Shift + Record = Capture MIDI · Shift + Play = Continue · Shift + Quantise = record quantisation on/off | 🧪 |
+
+### Drum sequencer
+| Feature | Status |
+|---|---|
+| Sequencer button enters it · Session button leaves it | ✅ |
+| Controls Track 1: its first 8 clip slots are the 8 patterns | ✅ |
+| 32 steps (top half) · play area of two 4×4 drum grids (bottom half) | ✅ |
+| Play area plays sound on Track 1 (track armed automatically while in the sequencer) | ✅ |
+| Select a sound, then tap steps to place or remove it (grid shows only the selected sound) | ✅ |
+| Hold a pad + tap steps, or hold a step + tap pads, to assign notes | 🧪 |
+| White playhead | ✅ |
+| Play launches the selected pattern (and starts Live) or stops | ✅ |
+| Gate length: hold a step, press a later step | 🧪 |
+| Clear + step clears it · Duplicate + step, then another step, copies it | 🧪 |
+| Up/Down move the drum grids by 16 notes · Left/Right by 4 | 🧪 |
+| Follows loop length and start changes made in Live | 🧪 |
+| Loops longer than 32 steps: pages follow the playhead · Shift+Left/Right changes page | 🧪 |
+| Record button: record mode (pads record to the nearest step with their velocity) or select mode | 🧪 |
+| Patterns view: select/launch · Shift + pattern selects without launching · Clear/Duplicate patterns | 🧪 |
+| Pattern Settings view: sync rate (1/4 … 1/32T) and pattern end point | 🧪 |
+| Velocity view: 16-level slider for the selected step | 🧪 |
+| Probability view: 8 levels (12.5–100%), using Live 12 note probability | 🧪 |
+| Play-area notes sent on MIDI channel 9, so they never collide with pad notes | 🧪 |
+
+### Planned
+| Feature | Status |
+|---|---|
+| Push to GitHub (`paunchpad` repo) | 📋 waiting on `gh auth login` |
+| Choose the sequencer's target track (for example with the track select buttons) | 📋 |
+| Chain patterns | 📋 |
+| Scenes (launch several patterns at once) | 📋 |
+| Pattern start point (Shift in Pattern Settings) | 📋 |
+| Playback direction (row 2 of Pattern Settings) | 📋 |
+| Mutation view | 📋 |
+| Micro Steps view | 📋 |
+| Chromatic / scale (melodic) sequencer tracks | 📋 |
+| Note / Chord / Custom modes on the top-row buttons | 📋 |
+| Tempo and swing (Shift + Device / Stop Clip on the LPP) | 📋 |
+| Show the current page when Shift is held | 📋 |
+
+---
+
+## Setup
+
+1. Put this folder in `~/Music/Ableton/User Library/Remote Scripts/Paunchpad`.
+2. In Live → **Settings → Tempo & MIDI**:
+
+   | | Setting |
+   |---|---|
+   | Control Surface | **Paunchpad** |
+   | Input | **Launchpad Pro MK3 (LPProMK3 MIDI)** |
+   | Output | **Launchpad Pro MK3 (LPProMK3 MIDI)** |
+
+   Ports:
+   - **LPProMK3 MIDI (input):** Remote ✔, **Track ✔** (needed so the sequencer's play area sounds on Track 1).
+   - **LPProMK3 MIDI (output):** Remote ✔, Track ✘, Sync ✘.
+   - **LPProMK3 DAW (input and output):** everything ✘.
+   - Don't load the stock *Launchpad_Pro_MK3* script at the same time.
+
+   Use the **MIDI** port, not the DAW port. In programmer mode the Launchpad only talks on the MIDI port. The dropdowns cut the names short ("Launchpad Pro M…"), so check the Ports list afterwards: the entry renamed "Paunchpad Input/Output (…)" must be the MIDI one.
+3. For the sequencer, Track 1 should be a MIDI track with a Drum Rack or an instrument, and its input set to *All Channels* (or channel 9).
+4. For low latency, use wired audio output with a 128-sample buffer. Bluetooth headphones add around 200 ms.
+
+To reload the script after editing it, set Control Surface to None and back to Paunchpad, or restart Live. Log messages go to `~/Library/Preferences/Ableton/Live 12.x/Log.txt` (search for `Paunchpad`).
+
+---
+
+## Controls
+
+Button names follow the labels printed on the Launchpad Pro MK3.
+
+### Session mode
+
+| Control | Action |
+|---|---|
+| Pads | Launch clips |
+| Scene buttons (right column) | Launch scenes |
+| ↑ ↓ ← → | Move the session box |
+| **Session** (hold) | Overview: pads jump the session box, arrows move by 8 |
+| Shift / Clear / Duplicate / Quantise + pad | Select / delete / duplicate / quantise the clip |
+| Shift + Duplicate + pad | Double the clip's loop |
+| Clear / Duplicate + scene button | Delete / duplicate the scene |
+| Track select buttons (bottom row) | Select tracks, or arm/mute/solo/stop in those modes |
+| Record Arm · Mute · Solo · Stop Clip | Track buttons become arm / mute / solo / stop. Press again to return to track select |
+| Volume · Pan · Sends · Device | Grid becomes 8 faders (one per column, bottom = min). Press again to go back |
+| Sends mode: scene buttons | Choose send A, B, … |
+| Device mode: ← → / scene buttons | Previous/next device / parameter bank |
+| Play · Record · Fixed Length | Play/stop · session record · fixed length (hold + track buttons to pick 1–8 bars) |
+| Shift + Record Arm / Mute | Undo / Redo |
+| Shift + Solo / Sends | Metronome / Tap tempo |
+| Shift + Record / Play / Quantise | Capture MIDI / Continue / record quantisation |
+
+Fader details: volume tops out at 0 dB (the top pad) rather than +6 dB. Pan lights from the centre (pads 4–5) outwards. The mixer faders are lit in these colours: volume green, pan in the track colour, sends in the return track's colour. Device parameters are dark blue.
+
+### Sequencer mode
+
+Press **Sequencer** to enter and **Session** to leave. The sequencer edits Track 1's clips.
+
+```
+┌──────────────── steps 1–32 (top 4 rows) ────────────────┐ Patterns
+│  1  2  3  4  5  6  7  8                                 │ Steps
+│  9 10 11 12 13 14 15 16                                 │ Pattern Settings
+│ 17 …                                                    │ Velocity
+│ 25 …                                  32                │ Probability
+├──────── play area: two 4×4 drum grids (bottom half) ────┤ (Mutation)
+│ C1+12 … C1+15 │ C1+28 … C1+31                           │ (Micro Steps)
+│  …            │  …                                      │ (Print to Clip)
+│ C1 … C1+3     │ C1+16 … C1+19                           │
+└─────────────────────────────────────────────────────────┘
+```
+
+| Control | Action |
+|---|---|
+| Play-area pad | Plays the sound. Record off: selects it (white). Record on: records it |
+| Step (tap) | Toggle the selected sound on that step |
+| Hold pad + tap steps | Toggle that sound on those steps |
+| Hold step + tap pads | Toggle those sounds on that step (they show red while the step is held) |
+| Hold step + press a later step | Gate length (green). Press the same end step again to reset to 1 step |
+| Clear + step | Clear the step |
+| Clear + pad | Remove that sound from the whole pattern |
+| Duplicate + step, then other steps | Copy the step (keep Duplicate held to paste several times) |
+| ↑ ↓ | Move the drum grids by 16 notes |
+| ← → | Move the drum grids by 4 notes |
+| Shift + ← → | Previous / next page (loops longer than 32 steps) |
+| **Play** | Launch the selected pattern (starts Live). Press again to stop |
+| **Record** | Toggle record mode (red). Pads played while the pattern runs go on the nearest step, with their velocity |
+
+**Colours:** steps with the selected sound are in the track colour, the playhead is white, and gate steps are green. Pads with a sound are in the track colour, the selected pad is white, empty Drum Rack pads are off, and pressed pads are green.
+
+**Views** (scene launch buttons, top to bottom, as labelled on the LPP):
+
+| Button | View |
+|---|---|
+| 1 Patterns | Row 1 = Track 1's clip slots 1–8. Tap to select and launch (Shift: select only). Clear + pattern deletes it; Duplicate + pattern, then another, copies it. The selected pattern pulses |
+| 2 Steps | Main view (default) |
+| 3 Pattern Settings | Row 5 = sync rate (1/4, 1/4T, 1/8, 1/8T, 1/16, 1/16T, 1/32, 1/32T). Tap a step to set the pattern end (the loop end in Live). Notes past the end show dim red |
+| 4 Velocity | Tap a step to select it. Rows 5–6 = 16-level velocity slider (lower row = 1–8) |
+| 5 Probability | Tap a step to select it. Row 5 = 8 levels, 12.5–100% |
+| 6–8 | Mutation, Micro Steps, Print to Clip: not implemented. Print to Clip isn't needed, because steps are written straight into Live clips |
+
+**Patterns** are Track 1's first 8 clip slots. Adding a step to an empty pattern creates a 2-bar clip, and launches it if Live is playing. The pattern shown is the playing clip, or else the first clip on Track 1.
+
+**Mixer interplay:** Record Arm, Mute, Solo and Stop Clip still work in the sequencer, on the track buttons. Volume, Pan, Sends and Device need the grid, so pressing one leaves the sequencer. Entering the sequencer turns off any fader mode.
+
+**Differences from the LPP MK3's built-in sequencer:**
+- Tapping a step places the *selected* sound, Push-style. On the LPP you hold a note while tapping steps; that also works here.
+- The step grid shows only the selected sound's steps.
+- Sync rate works as the grid resolution of a Live clip: notes keep their positions in beats. Changing it keeps the pattern's step count by adjusting the loop.
+- Patterns are Live clips, and there's no Print to Clip.
+
+---
+
+## How it works
+
+### Programmer mode
+On load and whenever the MIDI ports change, the script waits 0.3 s, sends `F0 00 20 29 02 0E 0E 01 F7` (programmer mode), then redraws every LED, because switching modes clears the Launchpad's lights. On exit it sends `… 0E 0E 00 F7` to return the Launchpad to its standalone (Live) mode.
+
+In programmer mode:
+- Pads send notes **11–88** (bottom-left = 11) on channel 1. Every other button sends a CC:
+
+  | Buttons | CCs |
+  |---|---|
+  | Shift | 90 |
+  | ← → | 91–92 |
+  | Session, Note, Chord, Custom, Sequencer, Projects | 93–98 |
+  | ↑ ↓ | 80, 70 |
+  | Clear, Duplicate, Quantise, Fixed Length, Play, Record | 60, 50, 40, 30, 20, 10 |
+  | Record Arm … Stop Clip | 1–8 |
+  | Track select | 101–108 |
+  | Scene launch (top to bottom) | 89 … 19 |
+- LEDs are set by sending the same note or CC, with the value = Novation palette colour. MIDI channel 1 = static, 2 = flashing, 3 = pulsing.
+
+### Reusing Live's own Launchpad code
+Rather than re-implementing session mode, Paunchpad builds on the classes Ableton ships for its own Launchpad Pro MK3 script (`Launchpad_Pro_MK3`, `novation`, `ableton.v2`). These include the session with its Shift/Clear/Duplicate/Quantise modifiers, the mixer channel strips, transport, fixed length, quantisation, device parameters and the colour skin. What it leaves out is the DAW-mode startup exchange and the hardware-fader messages, which don't exist in programmer mode. Button assignments are the same as the stock script's.
+
+Components are wired together with **Layers**. When two components want the same button, the one added most recently gets it, and when it lets go the previous one takes over again. That's how the sequencer or the faders take the grid over from the session and hand it back without any manual clean-up.
+
+### Grid faders (`Faders.py`)
+Programmer mode has no hardware faders, so each column of 8 pads becomes a `ButtonFaderElement`. It is a v2 `CompoundElement` that owns its pads, so it only reacts and draws while a fader mode is active. It looks like a normal control to Live's mixer and device components (`connect_to` / `release_parameter` / `value`). Each pad has a fixed target value (see `VOLUME_STEPS`, `PAN_STEPS`, `LINEAR_STEPS`).
+
+### Sends (`Mixer.py`)
+The stock mixer waits for a hardware-fader message before switching sends. Paunchpad's mixer switches as soon as a scene button is pressed, and colours those buttons by return track.
+
+### Sequencer (`Sequencer.py`)
+- **Notes** are read and written with Live 12's note API: `get_notes_extended`, `add_new_notes`, `remove_notes_by_id`, `apply_note_modifications`. That includes per-note `probability`.
+- **Steps** are positions from the clip's `loop_start`, spaced by the sync rate (default 1/16). The number of steps comes from the loop length, and the view shows 32 at a time (one page).
+- **Playhead** follows the clip's `playing_position`.
+- **Play area sound:**
+  - Each play-area pad is a `PlayableControl` in *playable and listenable* mode. Live's MIDI map translates the pad's note to the drum note on **channel 9** and passes it to the track, and the script also gets a copy to select or record the sound.
+  - The separate channel matters. On channel 1, a translated drum note (for example 52) would clash with the pad that really sends note 52, and Live would send that pad's presses to the wrong place.
+  - While in the sequencer, Track 1 is armed automatically (`implicit_arm`, like Push) so it hears the pads.
+- **Leaving the sequencer** returns every pad to its programmer-mode note.
+
+---
+
+## Project layout
+
+| File | Contents |
+|---|---|
+| `__init__.py` | Entry point Live calls (`create_instance`) |
+| `Paunchpad.py` | The control surface: programmer-mode handshake, creates and wires all components and modes |
+| `Elements.py` | Programmer-mode button map, Shift combinations, grid fader columns |
+| `Faders.py` | `ButtonFaderElement`: a column of pads used as a fader |
+| `Mixer.py` | Mixer with send selection on the scene buttons |
+| `Sequencer.py` | `DrumSequencerComponent`: the drum step sequencer |
+| `Skin.py` | Stock Launchpad Pro MK3 colours plus Paunchpad's mode-button colours |
+| `tests/` | Offline test harness (see below) |
+
+**Modes:**
+- *Main modes*: `session` / `sequencer`, on the Session and Sequencer buttons.
+- *Session modes*: `launch` / `overview`, on the Session button held.
+- *Mixer modes*: `track_select`, `arm`, `mute`, `solo`, `stop`, `volume`, `pan`, `sends`, `device`, on the bottom row.
+
+---
+
+## Testing
+
+`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device.
+
+```
+cd tests
+/opt/local/bin/python3.11 test_session.py     # session mode: 70 checks
+/opt/local/bin/python3.11 test_sequencer.py   # sequencer: 83 checks
+```
+
+Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE_APP` if Live isn't in `/Applications/Ableton Live 12 Suite.app`. The tests don't replace trying it on the device: real timing and audio only happen in Live.
+
+---
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| Launchpad dark or not responding | Control Surface input/output must be the **LPProMK3 MIDI** port, not DAW |
+| Pad pressure (aftertouch) reaches armed tracks | Pad presses themselves are handled by the script, but aftertouch passes through. Turn aftertouch off in the Launchpad's settings, or set other tracks' MIDI input to something other than the Launchpad |
+| Play area silent in the sequencer | Turn Track ✔ on for the LPProMK3 MIDI input. Track 1 must be a MIDI track with an instrument and its input on All Channels or channel 9 |
+| Sounds are late | Use wired audio output and a small buffer; Bluetooth adds about 200 ms |
+| No playhead | The pattern clip has to be playing: press Play in the sequencer, or launch the clip |
+
+---
+
+## History
+
+| Commit | Change |
+|---|---|
+| `3b856c2` | Original script (wrong button IDs, crashing faders, LEDs not redrawn) |
+| `441e725` | Session mode rebuilt on the stock Launchpad Pro MK3 components, correct programmer-mode IDs, grid faders |
+| `0b0877d` | Drum step sequencer for Track 1, offline test harness |
+| `46f0690` | Play launches the pattern; only the selected sound's steps shown; empty pads unlit |
+| `7177075` | Follows Live loop changes; pages; Record toggles record/select mode |
+| `c28e4a9` | Play-area notes on channel 9 (fixed the dead 4th step row) |
