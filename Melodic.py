@@ -32,6 +32,7 @@ PLAYHEAD_NOTE = WHITE
 PAGE_IN_LOOP = DIM
 PAGE_SHOWN = WHITE
 PAGE_PLAYING = Rgb.GREEN.midi_value
+PAGE_PINNED = pulse(WHITE)                # the page the view is pinned to
 # Right column, as in the drum sequencer (LPP MK3 labels): Patterns, Steps,
 # Pattern Settings. The others aren't used in melodic mode yet.
 AVAILABLE_VIEWS = (PATTERNS, STEPS, PATTERN_SETTINGS)
@@ -260,8 +261,6 @@ class MelodicSequencerComponent(Component):
 
     @listens('is_playing')
     def __on_song_is_playing_changed(self):
-        if self.song.is_playing:
-            self._follow = True  # a new playback follows the playhead again
         self._update_leds()
 
     # --- Scale ------------------------------------------------------------
@@ -500,7 +499,13 @@ class MelodicSequencerComponent(Component):
             first = self._page // WIDTH * WIDTH + self._held_loop_pads[0]
             self._set_loop_pages(min(first, page), max(first, page))
         elif page < self._num_pages() or not liveobj_valid(self._clip):
-            self._show_page(page)
+            if page == self._page and not self._follow:
+                # Tap the pinned page again: follow the playhead again.
+                self._follow = True
+                if self._playhead_step is not None:
+                    self._page = self._playhead_step // STEPS_PER_PAGE
+            else:
+                self._show_page(page)
         self._held_loop_pads.append(col)
 
     def _set_loop_pages(self, first, last):
@@ -660,22 +665,72 @@ class MelodicSequencerComponent(Component):
         else:
             self._show_message('Paunchpad: root %s  -  Scale mode off (chromatic)' % root)
 
+    # Up/Down: an octave. Shift + Up/Down (combo elements): one note of the scale.
+    # While a note is held, they move that note (and the grid, so it stays under the finger).
     @up_button.pressed
     def up_button(self, _):
-        self._scroll_rows(1)
+        self._arrow(len(self._intervals()))
 
     @down_button.pressed
     def down_button(self, _):
-        self._scroll_rows(-1)
+        self._arrow(-len(self._intervals()))
 
-    # Shift + Up/Down (combo elements): an octave.
     @octave_up_button.pressed
     def octave_up_button(self, _):
-        self._scroll_rows(len(self._intervals()))
+        self._arrow(1)
 
     @octave_down_button.pressed
     def octave_down_button(self, _):
-        self._scroll_rows(-len(self._intervals()))
+        self._arrow(-1)
+
+    def _arrow(self, rows):
+        if self._view == STEPS and self._held_notes_to_move():
+            self._move_held_notes(rows)
+        else:
+            self._scroll_rows(rows)
+
+    def _held_notes_to_move(self):
+        return [(cell, self._note_at(*cell)) for cell in self._held_cells if self._note_at(*cell)]
+
+    def _moved_pitch(self, pitch, rows):
+        if abs(rows) == len(self._intervals()):
+            return pitch + (12 if rows > 0 else -12)  # an octave, even for notes outside the scale
+        notes = self._scale_notes()
+        index = next((i for i, n in enumerate(notes) if n >= pitch), len(notes) - 1)
+        index = clamp(index + rows, 0, len(notes) - 1)
+        return notes[index]
+
+    def _move_held_notes(self, rows):
+        clip = self._clip
+        moves = []
+        for cell, (start, length, note) in self._held_notes_to_move():
+            new_pitch = self._moved_pitch(note.pitch, rows)
+            if not 0 <= new_pitch < 128 or new_pitch == note.pitch:
+                continue
+            moves.append((cell, note, new_pitch))
+        if not moves or not liveobj_valid(clip):
+            return
+        for cell, note, new_pitch in moves:
+            clip.remove_notes_by_id([note.note_id])
+            clip.add_new_notes((Live.Clip.MidiNoteSpecification(
+                pitch=new_pitch, start_time=note.start_time, duration=note.duration, velocity=note.velocity,
+                mute=note.mute, probability=note.probability, velocity_deviation=note.velocity_deviation),))
+            new_cell = (cell[0], new_pitch)
+            index = self._held_cells.index(cell)
+            self._held_cells[index] = new_cell
+            for pad, pressed in list(self._pressed_cells.items()):
+                if pressed == cell:
+                    self._pressed_cells[pad] = new_cell
+            # Moving counts as an edit: releasing the pad must not delete the note.
+            self._pending_removal.discard(cell)
+            self._edited_cells.discard(cell)
+            self._edited_cells.add(new_cell)
+        self._show_message('Paunchpad: note %s -> %s' % (note_name(moves[0][1].pitch), note_name(moves[0][2])))
+        # Scroll the grid with the note so it stays under the finger.
+        self._row_pitches()
+        self._row_offset += rows
+        self._row_pitches()
+        self._refresh_notes()
 
     @left_button.pressed
     def left_button(self, _):
@@ -688,10 +743,9 @@ class MelodicSequencerComponent(Component):
         self._update_leds()
 
     def _show_page(self, page):
-        # Choosing a page by hand pins the view there; choosing the playing page follows again.
+        # Choosing a page by hand pins the view there, until the pinned page is tapped again.
         self._page = page
-        playing_page = self._playhead_step // STEPS_PER_PAGE if self._playhead_step is not None else None
-        self._follow = playing_page is None or page == playing_page
+        self._follow = False
 
     @play_button.pressed
     def play_button(self, _):
@@ -829,6 +883,8 @@ class MelodicSequencerComponent(Component):
         page = self._page // WIDTH * WIDTH + col
         if page >= self._num_pages():
             return BLACK
+        if page == self._page and not self._follow:
+            return PAGE_PINNED
         if self._playhead_step is not None and page == self._playhead_step // STEPS_PER_PAGE:
             return PAGE_PLAYING
         return PAGE_SHOWN if page == self._page else PAGE_IN_LOOP

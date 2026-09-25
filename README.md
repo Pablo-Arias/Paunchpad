@@ -87,7 +87,9 @@ This list is updated as the project moves forward.
 | Edits the clip slot of its locked track (creates a 1-bar clip on the first note). Selecting a MIDI track/slot while in the melodic sequencer locks it there; selections made elsewhere don't move it | 🧪 |
 | 7 rows = 7 notes of Live's scale (chromatic with Scale mode off), root rows dim blue · 8 columns = steps | 🧪 |
 | Tap to add/remove a note · hold a note + press a later pad in its row = longer note · Clear + pad deletes | 🧪 |
-| Up/Down = one scale note · Shift+Up/Down = one octave · Left/Right = page | 🧪 |
+| Up/Down = one octave · Shift+Up/Down = one scale note · Left/Right = page | 🧪 |
+| Hold a note + Up/Down = move that note an octave (Shift: one scale note); the grid follows so it stays under the finger | 🧪 |
+| Tap a loop pad = pin the view on that page (pulsing white); tap the pinned page again = follow the playhead | 🧪 |
 | Bottom row = loop selector (one pad per 8-step page): tap = show page, hold + press = loop those pages | 🧪 |
 | Right column as in the drum sequencer (LPP MK3): 1 Patterns (the selected track's first 8 slots: select/launch, Shift = select only, Clear/Duplicate), 2 Steps, 3 Pattern Settings (32 steps = loop end, rate row 1/4 … 1/32T keeping the step count) | 🧪 |
 | Green playhead column (white over notes), view follows the playhead · Play launches/stops the clip | 🧪 |
@@ -257,8 +259,8 @@ The slider shows and sets the value of the **selected sound's note on the select
 Press **Projects** to enter, **Session** to leave (or **Sequencer** for the drum sequencer). It works like Push's 64-pad melodic sequencer, on the clip slot of its **locked track** (see [Track lock](#track-lock)). The first time you open it, it locks to the selected track and slot. While it's shown, select another MIDI track or slot in Live (or with the track buttons) to move it.
 
 ```
-rows 1–7   seven notes of Live's scale, highest at the top      ← Up/Down: one note
-           (root-note rows dim blue; chromatic if Scale is off)    Shift+Up/Down: octave
+rows 1–7   seven notes of Live's scale, highest at the top      ← Up/Down: one octave
+           (root-note rows dim blue; chromatic if Scale is off)    Shift+Up/Down: one note
            columns = 8 steps of the page shown                   ← Left/Right: page
 row 8      loop selector: one pad per page of 8 steps
            (white = page shown, green = page playing, dim = in the loop)
@@ -269,6 +271,7 @@ right column: 1 Patterns · 2 Steps (this grid) · 3 Pattern Settings   (same as
 |---|---|
 | Pad | Add a note (velocity 100, one step long), or remove the note there, including by tapping any part of a long note |
 | Hold a note + press a later pad in the same row | The note lasts until there |
+| Hold a note + Up / Down | Move that note up / down an **octave** (Shift + Up/Down: one scale note). The grid follows, so the note stays under your finger. Live's status bar shows the change, for example `note E3 -> E4` |
 | Clear + pad | Delete the note |
 | Loop pad (tap) | Show that page |
 | Hold a loop pad + press another | Loop those pages (the clip's loop changes in Live) |
@@ -348,10 +351,9 @@ In the melodic sequencer you can also set the loop from the Steps view: hold one
 A page is 32 steps in the drum sequencer and 8 steps in the melodic sequencer.
 
 - **While playing, the view follows the playhead** from page to page.
-- **To stay on a page and edit it, choose it by hand.** The view then stays there, while the loop keeps playing:
-  - drum: **Shift + Left/Right**;
-  - melodic: tap its **loop pad** (bottom row) or use **Left/Right**.
-- **To follow again:** choose the page that's playing (in the melodic sequencer, its loop pad is **green**), or start playback again.
+- **To stay on a page and edit it, choose it by hand.** The view then stays there while the loop keeps playing, and it never changes page while you're holding a pad.
+  - **Melodic:** tap the page's **loop pad** (bottom row), or use **Left/Right**. The pinned page's loop pad **pulses white**. The pin stays when you stop and restart playback. **Tap the pinned page's pad again** to follow the playhead again.
+  - **Drum:** **Shift + Left/Right**. To follow again, go to the page that's playing (Shift + Left/Right), or start playback again.
 
 #### Scales, octaves and the blue row
 
@@ -362,8 +364,9 @@ Melodic sequencer only.
   - With it **off**, they're chromatic (one semitone per row).
   - Changing the scale in Live updates the grid immediately.
 - **The blue row is the root note.** Empty pads on rows whose note is the root are dim blue, like Push. At the start, that's the bottom note row (row 7), because the grid starts on the root from C3 up (C3 in the default C major). It's a horizontal row, one pitch across all 8 steps.
-- **Up / Down:** move the grid by one scale note.
-- **Shift + Up / Down:** move by one octave (7 rows in a 7-note scale, 12 when chromatic).
+- **Up / Down:** move the grid by one octave (7 rows in a 7-note scale, 12 when chromatic).
+- **Shift + Up / Down:** move by one scale note.
+- **Changing one note's octave:** hold the note and press Up / Down (see the controls table).
 - **Choosing them on the Launchpad:** in Pattern Settings (see above).
   - Tap a **piano key** to set the root note, and a **scale pad** to set the scale. Hold **Shift** for the second 8 scales.
   - **Tap the selected scale again** to turn Live's Scale mode off (chromatic rows), and again to turn it back on.
@@ -456,7 +459,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 cd tests
 /opt/local/bin/python3.11 test_session.py     # session mode: 78 checks
 /opt/local/bin/python3.11 test_sequencer.py   # drum sequencer: 215 checks
-/opt/local/bin/python3.11 test_melodic.py     # melodic sequencer: 105 checks
+/opt/local/bin/python3.11 test_melodic.py     # melodic sequencer: 114 checks
 ```
 
 Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE_APP` if Live isn't in `/Applications/Ableton Live 12 Suite.app`. The tests don't replace trying it on the device: real timing and audio only happen in Live.
@@ -518,3 +521,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `594ea03` | Track lock: each sequencer keeps its own track; set by selecting a MIDI track while it's shown |
 | `c704b89` | Repeat velocity follows pad pressure (Live's Note Repeat aftertouch ramp) |
 | `f021785` | Fix notes stretching / not removable: a pad's release now ends the cell it pressed, and the view never changes page under a held pad |
+| next | Melodic: Up/Down = octave (Shift = note), hold a note + Up/Down moves it, tap a loop pad pins the page (tap again to follow) |

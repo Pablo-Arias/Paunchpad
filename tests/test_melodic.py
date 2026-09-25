@@ -59,12 +59,28 @@ press(cs, 'cc', 60); tap(cs, 'note', pad(0, 7)); release(cs, 'cc', 60)
 check('Clear + pad deletes', notes() == [])
 
 tap(cs, 'cc', 80)
-check('Up: one scale note (bottom row D3)', mel._row_pitches()[0] == 62, mel._row_pitches())
-check('...and Live shows the note range', [m for m in c.messages if 'notes D3 - C4' in m], c.messages[-1:])
+check('Up: an octave (bottom row C4)', mel._row_pitches()[0] == 72, mel._row_pitches())
+check('...and Live shows the note range', [m for m in c.messages if 'notes C4 - B4' in m], c.messages[-1:])
 press(cs, 'cc', 90); tap(cs, 'cc', 80); release(cs, 'cc', 90)
-check('Shift+Up: an octave (bottom row D4)', mel._row_pitches()[0] == 74, mel._row_pitches())
+check('Shift+Up: one scale note (bottom row D4)', mel._row_pitches()[0] == 74, mel._row_pitches())
 press(cs, 'cc', 90); tap(cs, 'cc', 70); release(cs, 'cc', 90); tap(cs, 'cc', 70)
 check('back down to C3', mel._row_pitches()[0] == 60)
+
+# Hold a note + Up/Down: move that note an octave (Shift: one scale note)
+tap(cs, 'note', pad(4, 1)); tap(cs, 'note', pad(4, 3))               # E3 on steps 2 and 4
+press(cs, 'note', pad(4, 1)); tap(cs, 'cc', 80)
+check('hold E3 + Up: the note becomes E4', sorted(n for _, n, _ in notes()) == [64, 76], notes())
+check('...the grid moved up an octave, so it stays under the finger', mel._row_pitches()[0] == 72 and cell(4, 1) == track_color)
+check('...Live shows "note E3 -> E4"', 'note E3 -> E4' in c.messages[-1], c.messages[-1:])
+release(cs, 'note', pad(4, 1))
+check('releasing the pad keeps the moved note', sorted(n for _, n, _ in notes()) == [64, 76], notes())
+press(cs, 'note', pad(4, 1)); press(cs, 'cc', 90); tap(cs, 'cc', 70); release(cs, 'cc', 90)
+check('hold + Shift+Down: one scale note down (E4 -> D4)', sorted(n for _, n, _ in notes()) == [64, 74], notes())
+tap(cs, 'cc', 70); release(cs, 'note', pad(4, 1))
+check('hold + Down: an octave down (D4 -> D3)', sorted(n for _, n, _ in notes()) == [62, 64], notes())
+check('the other note (step 4) never moved', (0.75, 64, 0.25) in notes(), notes())
+mel._row_offset = None; mel._update_leds()
+for n in list(clip._notes): clip.remove_notes_by_id([n.note_id])
 song.scale_mode = False
 check('Scale mode off -> chromatic rows', mel._row_pitches() == list(range(mel._row_pitches()[0], mel._row_pitches()[0] + 7)), mel._row_pitches())
 song.scale_mode = True
@@ -78,15 +94,18 @@ mel._update_leds()
 clip.loop_end = clip.end_marker = 16.0
 check('4-bar loop = 8 pages', [cell(7, cc) for cc in range(8)] == [3] + [1] * 7, [cell(7, cc) for cc in range(8)])
 tap(cs, 'note', pad(7, 3))
-check('loop pad 4 shows page 4', mel._page == 3)
+check('loop pad 4 shows page 4, pinned (pulsing white)', mel._page == 3 and not mel._follow and led.get('note', pad(7, 3)).get(2) == 3,
+      led.get('note', pad(7, 3)))
 tap(cs, 'note', pad(6, 0))
 check('...where step 1 is beat 6', notes() == [(6.0, 60, 0.25)], notes())
 tap(cs, 'cc', 91)
 check('Left: page 3', mel._page == 2)
 press(cs, 'note', pad(7, 0)); tap(cs, 'note', pad(7, 1)); release(cs, 'note', pad(7, 0))
 check('hold loop pad 1 + press 2: loop = 2 pages (2 beats... 4 beats)', (clip.loop_start, clip.loop_end) == (0.0, 4.0), (clip.loop_start, clip.loop_end))
-check('loop row shows 2 pages', [cell(7, cc) for cc in range(8)] == [3, 1] + [0] * 6, [cell(7, cc) for cc in range(8)])
+check('loop row shows 2 pages', [cell(7, cc) for cc in range(1, 8)] == [1] + [0] * 6, [cell(7, cc) for cc in range(8)])
 clip.loop_end = 16.0
+tap(cs, 'note', pad(7, 0))
+check('tapping the pinned page again: follow the playhead again', mel._follow)
 
 # Pattern Settings (3rd button, CC 69): LPP MK3 logic, as in the drum sequencer
 tap(cs, 'cc', 69)
@@ -171,19 +190,21 @@ check('loop row: playing page green', cell(7, 0) == 21, cell(7, 0))
 clip.playing_position = 2.0
 check('page follows the playhead', mel._page == 1 and cell(5, 0) == 27, (mel._page, cell(5, 0)))
 tap(cs, 'note', pad(7, 0))
-check('choosing another page pins the view there', mel._page == 0 and not mel._follow)
+check('tapping a loop pad pins the view there', mel._page == 0 and not mel._follow)
 for pos in (2.25, 3.75, 4.0, 5.0, 2.0, 2.5):
     clip.playing_position = pos
 check('pinned: the view stays on page 1 while the playhead moves', mel._page == 0, mel._page)
-check('...and the playing page shows green on the loop row', cell(7, 1) == 21, [cell(7, cc) for cc in range(8)])
+check('...the playing page shows green on the loop row', cell(7, 1) == 21, [cell(7, cc) for cc in range(8)])
 tap(cs, 'note', pad(7, 1))
-check('tapping the playing (green) page follows again', mel._follow and mel._page == 1)
+check('tapping the playing page pins it too (to stay there)', mel._page == 1 and not mel._follow)
+song.is_playing = False; song.is_playing = True
+check('restarting playback keeps the pin', not mel._follow and mel._page == 1)
+tap(cs, 'note', pad(7, 1))
+check('tapping the pinned page again follows again', mel._follow)
 clip.playing_position = 4.0
 check('following: the view moves on with the playhead', mel._page == 2, mel._page)
 tap(cs, 'cc', 91)
 check('Left pins too', not mel._follow and mel._page == 1)
-song.is_playing = False; song.is_playing = True
-check('restarting playback follows again', mel._follow)
 clip.is_playing = False
 song.is_playing = False
 f = slot.fired
