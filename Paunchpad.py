@@ -2,7 +2,7 @@ from __future__ import absolute_import, print_function, unicode_literals
 import logging
 from contextlib import contextmanager
 from functools import partial
-from ableton.v2.base import const, inject, task
+from ableton.v2.base import const, inject, listens, task
 from ableton.v2.control_surface import ControlSurface, Layer
 from ableton.v2.control_surface.components import (
     BackgroundComponent, SessionOverviewComponent, SessionRecordingComponent, SessionRingComponent,
@@ -22,6 +22,7 @@ from Launchpad_Pro_MK3.transport import TransportComponent
 
 from .Elements import Elements, SESSION_HEIGHT, SESSION_WIDTH
 from .Mixer import MixerComponent
+from .Sequencer import DrumSequencerComponent
 from .Skin import skin
 
 logger = logging.getLogger(__name__)
@@ -30,13 +31,16 @@ SYSEX_HEADER = (240, 0, 32, 41, 2, 14)
 SYSEX_PROGRAMMER_MODE = SYSEX_HEADER + (14, 1, 247)
 SYSEX_LIVE_MODE = SYSEX_HEADER + (14, 0, 247)
 PROGRAMMER_MODE_DELAY = 0.3
+GRID_MIXER_MODES = ('volume', 'pan', 'sends', 'device')
+SEQUENCER_TRACK_INDEX = 0
 
 
 class Paunchpad(ControlSurface):
     """
     Launchpad Pro MK3 in programmer mode, recreating the stock Session mode:
     clip launching, overview, mixer modes on the bottom row, software faders
-    on the grid, and the Shift functions of the stock script.
+    on the grid, and the Shift functions of the stock script. The Sequencer
+    button switches to a drum step sequencer for Track 1.
     """
 
     def __init__(self, *a, **k):
@@ -90,6 +94,8 @@ class Paunchpad(ControlSurface):
         self._create_device_components()
         self._create_session_modes()
         self._create_mixer_modes()
+        self._create_sequencer()
+        self._create_main_modes()
 
     def _create_background(self):
         # Swallows buttons that have no function (and Shift combos with none),
@@ -106,7 +112,6 @@ class Paunchpad(ControlSurface):
                 note_mode_button='note_mode_button',
                 chord_mode_button='chord_mode_button',
                 custom_mode_button='custom_mode_button',
-                sequencer_mode_button='sequencer_mode_button',
                 projects_button='projects_button',
                 priority=-1) + Layer(
                 track_select_buttons_with_shift='track_select_buttons_with_shift',
@@ -234,8 +239,7 @@ class Paunchpad(ControlSurface):
         self._session_modes = ModesComponent(
             name='Session_Modes',
             is_enabled=False,
-            enable_skinning=True,
-            layer=Layer(overview_button='session_mode_button'))
+            enable_skinning=True)
         self._session_modes.add_mode('launch', None)
         self._session_modes.add_mode(
             'overview',
@@ -247,7 +251,6 @@ class Paunchpad(ControlSurface):
                  page_right_button='right_button'))),
             behaviour=MomentaryBehaviour())
         self._session_modes.selected_mode = 'launch'
-        self._session_modes.set_enabled(True)
 
     def _create_mixer_modes(self):
         # Bottom row selects what the track buttons (arm/mute/solo/stop) or the
@@ -305,3 +308,46 @@ class Paunchpad(ControlSurface):
 
         self._mixer_modes.selected_mode = 'track_select'
         self._mixer_modes.set_enabled(True)
+
+    def _create_sequencer(self):
+        self._sequencer = DrumSequencerComponent(
+            name='Drum_Sequencer',
+            is_enabled=False,
+            target_track_index=SEQUENCER_TRACK_INDEX,
+            layer=Layer(
+                matrix='clip_launch_matrix',
+                view_buttons='scene_launch_buttons',
+                up_button='up_button',
+                down_button='down_button',
+                left_button='left_button',
+                right_button='right_button',
+                clear_button='clear_button',
+                duplicate_button='duplicate_button',
+                shift_button='shift_button'))
+
+    def _create_main_modes(self):
+        # Top row mode buttons, as on the stock firmware: Session and Sequencer.
+        # In session mode the Session button is handed to the overview modes.
+        self._main_modes = ModesComponent(
+            name='Main_Modes',
+            is_enabled=False,
+            enable_skinning=True,
+            layer=Layer(session_button='session_mode_button', sequencer_button='sequencer_mode_button'))
+        self._main_modes.add_mode(
+            'session', (self._session_modes, AddLayerMode(self._session_modes, Layer(overview_button='session_mode_button'))))
+        self._main_modes.add_mode('sequencer', self._sequencer)
+        self._main_modes.selected_mode = 'session'
+        self._main_modes.set_enabled(True)
+        self.__on_main_mode_changed.subject = self._main_modes
+        self.__on_mixer_mode_changed.subject = self._mixer_modes
+
+    @listens('selected_mode')
+    def __on_main_mode_changed(self, mode):
+        # The grid can't be both sequencer and faders.
+        if mode == 'sequencer' and self._mixer_modes.selected_mode in GRID_MIXER_MODES:
+            self._mixer_modes.selected_mode = 'track_select'
+
+    @listens('selected_mode')
+    def __on_mixer_mode_changed(self, mode):
+        if mode in GRID_MIXER_MODES and self._main_modes.selected_mode == 'sequencer':
+            self._main_modes.selected_mode = 'session'

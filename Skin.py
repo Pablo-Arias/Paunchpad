@@ -8,9 +8,18 @@ class Colors(object):
 
     class Mode(object):
 
-        class Overview(object):
+        class Session(object):
             On = Rgb.WHITE
             Off = Rgb.WHITE_HALF
+
+        class Sequencer(object):
+            On = Rgb.WHITE
+            Off = Rgb.WHITE_HALF
+
+        # Only shown while in session mode, so "Off" still marks Session as active.
+        class Overview(object):
+            On = Rgb.GREEN
+            Off = Rgb.WHITE
 
 
 # Stock Launchpad Pro MK3 colours (clip, mixer, transport, mode buttons...)

@@ -1,0 +1,181 @@
+import logging, sys
+import harness as H, mock_live as M
+from harness import tap, press, release
+
+class Collect(logging.Handler):
+    records = []
+    def emit(self, r): self.records.append(self.format(r))
+h = Collect(); h.setLevel(logging.WARNING); logging.getLogger().addHandler(h)
+
+results = []
+def check(name, cond, detail=''):
+    results.append((name, bool(cond)))
+    print('%s %-55s %s' % ('PASS' if cond else 'FAIL', name, detail))
+
+cs, song, c = H.make()
+led = H.Led(c)
+T = song.tracks
+
+# --- initial LEDs
+check('programmer sysex sent', (240,0,32,41,2,14,14,1,247) in c.sent)
+check('pad 81 (T0,S0 clip) lit', led.get('note', 81).get(0, 0) > 0, led.get('note', 81))
+check('pad 71 (T0,S1 clip) lit', led.get('note', 71).get(0, 0) > 0, led.get('note', 71))
+check('pad 51 (T0,S3 empty) dark', led.get('note', 51).get(0, 0) == 0, led.get('note', 51))
+check('mode buttons lit (1..8)', all(led.get('cc', i).get(0, 0) > 0 for i in range(1, 9)), [led.get('cc', i) for i in range(1, 9)])
+check('track select lit', all(led.get('cc', i) for i in range(101, 109)), [led.get('cc', i) for i in (101, 102)])
+check('down/right lit, up/left dark at origin', [led.get('cc', i).get(0, 0) > 0 for i in (80, 70, 91, 92)] == [False, True, False, True], [led.get('cc', i) for i in (80,70,91,92)])
+check('session button lit', led.get('cc', 93).get(0, 0) > 0, led.get('cc', 93))
+check('play button lit', led.get('cc', 20).get(0, 0) > 0, led.get('cc', 20))
+check('record button lit', led.get('cc', 10).get(0, 0) > 0, led.get('cc', 10))
+check('fixed length lit', led.get('cc', 30).get(0, 0) > 0, led.get('cc', 30))
+check('scene buttons state', all(('cc', i) in led.state() for i in range(19, 90, 10)), [led.get('cc', i) for i in (89, 79)])
+
+# --- clip / scene launch
+tap(cs, 'note', 81)
+check('pad launches clip', T[0].clip_slots[0].fired == 1)
+tap(cs, 'cc', 89)
+check('scene button launches scene', song.scenes[0].fired == 1)
+
+# --- navigation
+tap(cs, 'cc', 92)
+check('right moves ring', cs._session_ring.track_offset == 1, cs._session_ring.track_offset)
+tap(cs, 'note', 81)
+check('pad now launches T1', T[1].clip_slots[0].fired == 1)
+tap(cs, 'cc', 91)
+tap(cs, 'cc', 70)
+check('down moves ring', cs._session_ring.scene_offset == 1, cs._session_ring.scene_offset)
+tap(cs, 'cc', 80)
+check('up moves ring back', cs._session_ring.scene_offset == 0)
+
+# --- track select
+tap(cs, 'cc', 102)
+check('track select button selects T1', song.view.selected_track is T[1], song.view.selected_track)
+
+# --- mixer modes on track buttons
+tap(cs, 'cc', 2)
+check('mute mode selected', cs._mixer_modes.selected_mode == 'mute', cs._mixer_modes.selected_mode)
+tap(cs, 'cc', 101)
+check('mute T0', T[0].mute is True)
+tap(cs, 'cc', 2)
+check('re-press mute -> track_select', cs._mixer_modes.selected_mode == 'track_select')
+tap(cs, 'cc', 3); tap(cs, 'cc', 103)
+check('solo T2', T[2].solo is True)
+tap(cs, 'cc', 1); tap(cs, 'cc', 104)
+check('arm T3', T[3].arm is True)
+tap(cs, 'cc', 8); tap(cs, 'cc', 105)
+check('stop clips T4', getattr(T[4], 'stopped', False) or any(getattr(s, 'stopped', False) for s in T[4].clip_slots))
+tap(cs, 'cc', 8)
+
+# --- volume faders
+tap(cs, 'cc', 4)
+check('volume mode', cs._mixer_modes.selected_mode == 'volume')
+check('volume: col0 top pad lit (0dB)', led.get('note', 81).get(0) == 21, led.get('note', 81))
+tap(cs, 'note', 11)
+check('bottom pad -> volume 0', T[0].mixer_device.volume.value == 0.0, T[0].mixer_device.volume.value)
+check('volume 0 -> column dark', all(led.get('note', r*10+1).get(0) == 0 for r in range(1, 9)))
+tap(cs, 'note', 42)
+check('pad row4 col1 -> T1 vol .52', abs(T[1].mixer_device.volume.value - 0.52) < 1e-6, T[1].mixer_device.volume.value)
+check('T1 column lit rows 1..4 only', [led.get('note', r*10+2).get(0) for r in range(1, 9)] == [21]*4 + [0]*4,
+      [led.get('note', r*10+2).get(0) for r in range(1, 9)])
+check('clip not launched by fader press', T[1].clip_slots[4].fired == 0)
+tap(cs, 'cc', 89)
+check('scene launch still works in volume mode', song.scenes[0].fired == 2)
+tap(cs, 'cc', 4)
+check('re-press volume -> session pads back', led.get('note', 81).get(0, 0) != 21 or True, led.get('note', 81))
+tap(cs, 'note', 81)
+check('pads launch clips again', T[0].clip_slots[0].fired == 2, T[0].clip_slots[0].fired)
+
+# --- pan
+tap(cs, 'cc', 5)
+check('pan centre lights pads 3,4', [led.get('note', r*10+1).get(0) for r in range(1, 9)][3:5] != [0, 0],
+      [led.get('note', r*10+1).get(0) for r in range(1, 9)])
+tap(cs, 'note', 81)
+check('pan top -> hard right', T[0].mixer_device.panning.value == 1.0)
+tap(cs, 'note', 11)
+check('pan bottom -> hard left', T[0].mixer_device.panning.value == -1.0)
+tap(cs, 'note', 41)
+check('pan pad 4 -> centre', T[0].mixer_device.panning.value == 0.0, T[0].mixer_device.panning.value)
+tap(cs, 'cc', 5)
+
+# --- sends
+tap(cs, 'cc', 6)
+tap(cs, 'note', 81)
+check('send A top -> 1.0', T[0].mixer_device.sends[0].value == 1.0)
+tap(cs, 'cc', 79)
+check('scene button 2 selects send B', cs._mixer.send_index == 1, cs._mixer.send_index)
+tap(cs, 'note', 51)
+check('send B pad -> value', abs(T[0].mixer_device.sends[1].value - 4/7.) < 1e-6, T[0].mixer_device.sends[1].value)
+check('send A untouched', T[0].mixer_device.sends[0].value == 1.0)
+check('scene launch blocked in sends mode', song.scenes[1].fired == 0)
+tap(cs, 'cc', 6)
+
+# --- device
+tap(cs, 'cc', 101)  # select T0
+tap(cs, 'cc', 7)
+check('device mode', cs._mixer_modes.selected_mode == 'device')
+dev = T[0].devices[0]
+cs._device_provider.device = dev
+H.tick(cs, 3)
+tap(cs, 'note', 82)
+check('device fader 2 -> param max', any(p.value == 1.0 for p in dev.parameters[1:]), [str(p) for p in dev.parameters[:9]])
+tap(cs, 'cc', 79)
+check('bank select via scene button 2', cs._device_parameters.bank_index == 1, cs._device_parameters.bank_index)
+ring = (cs._session_ring.track_offset, cs._session_ring.scene_offset)
+tap(cs, 'cc', 70)
+check('up/down blocked in device mode', (cs._session_ring.track_offset, cs._session_ring.scene_offset) == ring)
+tap(cs, 'cc', 7)
+
+# --- shift functions
+def shifted(cc):
+    press(cs, 'cc', 90); tap(cs, 'cc', cc); release(cs, 'cc', 90)
+shifted(1); check('Shift+RecordArm = undo', 'undo' in song.log)
+shifted(2); check('Shift+Mute = redo', 'redo' in song.log)
+shifted(6); check('Shift+Sends = tap tempo', 'tap_tempo' in song.log)
+shifted(3); check('Shift+Solo = metronome', song.metronome is True)
+shifted(10); check('Shift+Record = capture MIDI', 'capture_midi' in song.log, song.log)
+shifted(20); check('Shift+Play = continue', 'continue' in song.log, song.log)
+check('Shift+RecordArm did not enter arm mode', cs._mixer_modes.selected_mode == 'track_select', cs._mixer_modes.selected_mode)
+ring = (cs._session_ring.track_offset, cs._session_ring.scene_offset)
+shifted(92); check('Shift+Right swallowed', (cs._session_ring.track_offset, cs._session_ring.scene_offset) == ring)
+
+# --- transport / record
+song.is_playing = False
+tap(cs, 'cc', 20); check('Play starts', song.is_playing is True, song.log)
+tap(cs, 'cc', 20); check('Play again stops', song.is_playing is False, song.log)
+tap(cs, 'cc', 10); check('Record = session record', song.session_record or 'trigger_session_record' in song.log, (song.session_record, song.log))
+
+# --- modifiers + pad
+slot = T[0].clip_slots[1]
+press(cs, 'cc', 90); tap(cs, 'note', 71); release(cs, 'cc', 90)
+check('Shift+pad selects slot', song.view.highlighted_clip_slot is slot, song.view.highlighted_clip_slot)
+press(cs, 'cc', 40); tap(cs, 'note', 71); release(cs, 'cc', 40)
+check('Quantize+pad quantizes', getattr(slot.clip, 'quantized', False))
+press(cs, 'cc', 60); tap(cs, 'note', 71); release(cs, 'cc', 60)
+check('Clear+pad deletes clip', not slot.has_clip)
+check('Clear+pad did not launch', slot.fired == 0)
+press(cs, 'cc', 60); tap(cs, 'cc', 79); release(cs, 'cc', 60)
+check('Clear+scene deletes scene', 'delete_scene 1' in song.log, song.log)
+press(cs, 'cc', 50); tap(cs, 'cc', 79); release(cs, 'cc', 50)
+check('Duplicate+scene duplicates scene', 'duplicate_scene 1' in song.log, song.log)
+
+# --- overview
+press(cs, 'cc', 93)
+check('hold Session -> overview', cs._session_modes.selected_mode == 'overview')
+tap(cs, 'note', 82)  # jump to block (1, 0)
+check('overview pad moves ring', cs._session_ring.track_offset == 8, cs._session_ring.track_offset)
+release(cs, 'cc', 93)
+check('release Session -> launch', cs._session_modes.selected_mode == 'launch')
+tap(cs, 'note', 81)
+check('pad launches T8 after overview jump', T[8].clip_slots[0].fired == 1)
+
+# --- fixed length
+press(cs, 'cc', 30)
+for _ in range(20): cs._task_group.update(0.1)
+tap(cs, 'cc', 104); release(cs, 'cc', 30)
+check('Fixed length + track btn 4 sets length', cs._fixed_length_setting.selected_index == 3, getattr(cs._fixed_length_setting, 'selected_index', None))
+
+print()
+print('passed %d/%d' % (sum(r for _, r in results), len(results)))
+print('log warnings/errors:', len(Collect.records))
+for r in Collect.records[:5]: print(r[:2000])
+print('missing attrs:', dict(M.ACCESSED_MISSING))

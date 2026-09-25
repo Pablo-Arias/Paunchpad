@@ -1,0 +1,668 @@
+from __future__ import absolute_import, print_function, unicode_literals
+from collections import defaultdict
+import Live
+from ableton.v2.base import clamp, find_if, listens, listens_group, liveobj_valid
+from ableton.v2.control_surface import Component
+from ableton.v2.control_surface.control import ButtonControl, PlayableControl, control_list, control_matrix
+from ableton.v2.control_surface.elements import Color
+from novation.colors import CLIP_COLOR_TABLE, RGB_COLOR_TABLE, Pulse, Rgb
+from novation.util import find_nearest_color, get_midi_color_value_for_track
+
+WIDTH = 8
+NUM_STEPS = 32
+NUM_PATTERNS = 8
+STEP_ROWS = (0, 1, 2, 3)
+SETTINGS_ROWS = (4, 5)
+DEFAULT_BASE_NOTE = 36
+MAX_BASE_NOTE = 96
+DEFAULT_VELOCITY = 100
+TIME_EPSILON = 1e-4
+
+# Pattern sync rates in beats, in LPP MK3 order: 1/4, 1/4T, 1/8, 1/8T, 1/16, 1/16T, 1/32, 1/32T
+SYNC_RATES = (1.0, 2.0 / 3, 0.5, 1.0 / 3, 0.25, 1.0 / 6, 0.125, 1.0 / 12)
+DEFAULT_SYNC_RATE = 4
+
+# Views, indexed like the sequencer labels on the scene launch buttons (top to bottom).
+PATTERNS, STEPS, PATTERN_SETTINGS, VELOCITY, PROBABILITY, MUTATION, MICRO_STEPS, PRINT_TO_CLIP = range(8)
+AVAILABLE_VIEWS = (PATTERNS, STEPS, PATTERN_SETTINGS, VELOCITY, PROBABILITY)
+
+BLACK = Rgb.BLACK.midi_value
+DIM = Rgb.DARK_GREY.midi_value
+WHITE = Rgb.WHITE.midi_value
+PLAYHEAD = WHITE
+GATE = Rgb.GREEN.midi_value
+PRESSED_PAD = Rgb.GREEN.midi_value
+ASSIGNED_NOTE = Rgb.RED.midi_value
+OUT_OF_RANGE_NOTES = Rgb.RED_HALF.midi_value
+PEACH = Rgb.CREAM.midi_value
+VELOCITY_COLOR = Rgb.LIGHT_BLUE.midi_value
+PROBABILITY_COLOR = Rgb.PURPLE.midi_value
+
+
+def color_for_live_color(live_color):
+    color = CLIP_COLOR_TABLE.get(live_color)
+    return color if color is not None else find_nearest_color(RGB_COLOR_TABLE, live_color)
+
+
+def pulse(value):
+    return Pulse(color1=Rgb.BLACK, color2=Color(value))
+
+
+def pad_note(row, col):
+    """Programmer-mode note of a pad, row 0 being the top row."""
+    return (8 - row) * 10 + col + 1
+
+
+class DrumSequencerComponent(Component):
+    """
+    A Launchpad Pro MK3 style drum step sequencer editing MIDI clips of one
+    Live track. Top half: 32 steps. Bottom half: play area of two 4x4 drum
+    grids, played through note translation so the pads sound on the track.
+    Patterns are the track's first eight clip slots.
+    """
+    matrix = control_matrix(PlayableControl)
+    view_buttons = control_list(ButtonControl, control_count=8)
+    up_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
+    down_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
+    left_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
+    right_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
+    clear_button = ButtonControl(color='Action.Delete', pressed_color='Action.DeletePressed')
+    duplicate_button = ButtonControl(color='Action.Duplicate', pressed_color='Action.DuplicatePressed')
+    shift_button = ButtonControl(color='DefaultButton.Off', pressed_color='DefaultButton.Off')
+
+    def __init__(self, target_track_index=0, *a, **k):
+        super(DrumSequencerComponent, self).__init__(*a, **k)
+        self._target_track_index = target_track_index
+        self._track = None
+        self._clip = None
+        self._drum_rack = None
+        self._view = STEPS
+        self._base_note = DEFAULT_BASE_NOTE
+        self._selected_note = DEFAULT_BASE_NOTE
+        self._pattern_index = 0
+        self._sync_rates = {}
+        self._steps = {}
+        self._held_steps = []
+        self._edited_steps = set()
+        self._pending_removal = set()
+        self._held_notes = []
+        self._selected_step = None
+        self._duplicate_source = None
+        self._playhead_step = None
+        self._armed_track = None
+        self.__on_tracks_changed.subject = self.song
+        self._update_target_track()
+
+    # --- Enabling -------------------------------------------------------
+
+    def on_enabled_changed(self):
+        super(DrumSequencerComponent, self).on_enabled_changed()
+        if self.is_enabled():
+            self._select_initial_pattern()
+            self._arm_track()
+        else:
+            self._disarm_track()
+            self._reset_interaction()
+
+    def _arm_track(self):
+        # Implicit arm (like Push) so the play area's notes reach the track.
+        track = self._track
+        if liveobj_valid(track) and track.can_be_armed and not track.arm:
+            track.implicit_arm = True
+            self._armed_track = track
+
+    def _disarm_track(self):
+        if liveobj_valid(self._armed_track):
+            self._armed_track.implicit_arm = False
+        self._armed_track = None
+
+    def _reset_interaction(self):
+        self._held_steps = []
+        self._edited_steps = set()
+        self._pending_removal = set()
+        self._held_notes = []
+        self._duplicate_source = None
+
+    def set_matrix(self, matrix):
+        # Give pads back their plain programmer-mode identity when we lose them.
+        for button in self.matrix:
+            element = button._control_element
+            if element is not None:
+                element.reset_state()
+        self.matrix.set_control_element(matrix)
+        self._update_pad_modes()
+        self._update_leds()
+
+    # --- Target track, patterns and clip -------------------------------
+
+    @listens('tracks')
+    def __on_tracks_changed(self):
+        self._update_target_track()
+
+    def _update_target_track(self):
+        tracks = self.song.tracks
+        track = tracks[self._target_track_index] if len(tracks) > self._target_track_index else None
+        if track != self._track:
+            if self._armed_track is not None:
+                self._disarm_track()
+            self._track = track
+            self.__on_devices_changed.subject = track
+            self.__on_track_color_changed.subject = track
+            self.__on_clip_slots_changed.subject = track
+            self._update_drum_rack()
+            self._update_clip_slots()
+            if self.is_enabled():
+                self._arm_track()
+
+    @listens('devices')
+    def __on_devices_changed(self):
+        self._update_drum_rack()
+
+    def _update_drum_rack(self):
+        devices = self._track.devices if liveobj_valid(self._track) else []
+        self._drum_rack = find_if(lambda d: d.can_have_drum_pads, devices)
+        self.__on_drum_chains_changed.replace_subjects(self._drum_rack.drum_pads if self._drum_rack else [])
+        self._update_leds()
+
+    @listens_group('chains')
+    def __on_drum_chains_changed(self, _):
+        self._update_leds()
+
+    @listens('color')
+    def __on_track_color_changed(self):
+        self._update_leds()
+
+    @listens('clip_slots')
+    def __on_clip_slots_changed(self):
+        self._update_clip_slots()
+
+    def _pattern_slots(self):
+        return list(self._track.clip_slots)[:NUM_PATTERNS] if liveobj_valid(self._track) else []
+
+    def _update_clip_slots(self):
+        slots = self._pattern_slots()
+        self.__on_slot_has_clip_changed.replace_subjects(slots)
+        self.__on_slot_playing_status_changed.replace_subjects(slots)
+        self._update_clip()
+
+    @listens_group('has_clip')
+    def __on_slot_has_clip_changed(self, _):
+        self._update_clip()
+
+    @listens_group('playing_status')
+    def __on_slot_playing_status_changed(self, _):
+        self._update_leds()
+
+    def _select_initial_pattern(self):
+        slots = self._pattern_slots()
+        playing = find_if(lambda s: s.has_clip and s.clip.is_playing, slots)
+        if playing is None and not (self._pattern_index < len(slots) and slots[self._pattern_index].has_clip):
+            playing = find_if(lambda s: s.has_clip, slots)
+        if playing is not None:
+            self._pattern_index = slots.index(playing)
+        self._update_clip()
+
+    def _pattern_slot(self):
+        slots = self._pattern_slots()
+        return slots[self._pattern_index] if self._pattern_index < len(slots) else None
+
+    def _update_clip(self):
+        slot = self._pattern_slot()
+        clip = slot.clip if slot is not None and slot.has_clip and slot.clip.is_midi_clip else None
+        if clip != self._clip:
+            self._clip = clip
+            self.__on_notes_changed.subject = clip
+            self.__on_playing_position_changed.subject = clip
+            self.__on_loop_changed.subject = clip
+            self.__on_clip_color_changed.subject = clip
+            self._selected_step = None
+        self._refresh_notes()
+
+    @listens('notes')
+    def __on_notes_changed(self):
+        self._refresh_notes()
+
+    @listens('loop_end')
+    def __on_loop_changed(self):
+        self._refresh_notes()
+
+    @listens('color')
+    def __on_clip_color_changed(self):
+        self._update_leds()
+
+    @listens('playing_position')
+    def __on_playing_position_changed(self):
+        step = self._current_playhead_step()
+        if step != self._playhead_step:
+            self._playhead_step = step
+            self._update_leds()
+
+    def _current_playhead_step(self):
+        clip = self._clip
+        if not liveobj_valid(clip) or not clip.is_playing:
+            return None
+        step = int((clip.playing_position - clip.loop_start) / self.step_length + TIME_EPSILON)
+        return step if 0 <= step < self._num_steps() else None
+
+    # --- Timing -------------------------------------------------------------
+
+    @property
+    def step_length(self):
+        return SYNC_RATES[self._sync_rates.get(self._pattern_index, DEFAULT_SYNC_RATE)]
+
+    def _pattern_start(self):
+        return self._clip.loop_start if liveobj_valid(self._clip) else 0.0
+
+    def _num_steps(self):
+        if not liveobj_valid(self._clip):
+            return NUM_STEPS
+        steps = int(round((self._clip.loop_end - self._clip.loop_start) / self.step_length))
+        return clamp(steps, 1, NUM_STEPS)
+
+    def _step_time(self, step):
+        return self._pattern_start() + step * self.step_length
+
+    # --- Notes ----------------------------------------------------------
+
+    def _refresh_notes(self):
+        steps = defaultdict(list)
+        clip = self._clip
+        if liveobj_valid(clip):
+            length = NUM_STEPS * self.step_length
+            for note in clip.get_notes_extended(0, 128, self._pattern_start(), length):
+                step = int((note.start_time - self._pattern_start()) / self.step_length + TIME_EPSILON)
+                if 0 <= step < NUM_STEPS:
+                    steps[step].append(note)
+        self._steps = steps
+        self._playhead_step = self._current_playhead_step()
+        self._update_leds()
+
+    def _step_pitches(self, step):
+        return set(note.pitch for note in self._steps.get(step, []))
+
+    def _ensure_clip(self):
+        if liveobj_valid(self._clip):
+            return True
+        slot = self._pattern_slot()
+        if slot is None or slot.has_clip:
+            return False
+        slot.create_clip(NUM_STEPS * self.step_length)
+        self._update_clip()
+        return liveobj_valid(self._clip)
+
+    def _add_notes(self, step, pitches):
+        if not pitches or not self._ensure_clip():
+            return
+        existing = self._steps.get(step, [])
+        template = existing[0] if existing else None
+        specs = tuple(
+            Live.Clip.MidiNoteSpecification(
+                pitch=pitch,
+                start_time=self._step_time(step),
+                duration=template.duration if template else self.step_length,
+                velocity=template.velocity if template else DEFAULT_VELOCITY,
+                probability=template.probability if template else 1.0,
+                mute=False)
+            for pitch in pitches)
+        self._clip.add_new_notes(specs)
+
+    def _remove_notes(self, step, pitches=None):
+        ids = [n.note_id for n in self._steps.get(step, []) if pitches is None or n.pitch in pitches]
+        if ids and liveobj_valid(self._clip):
+            self._clip.remove_notes_by_id(ids)
+
+    def _remove_pitch_everywhere(self, pitch):
+        if liveobj_valid(self._clip):
+            self._clip.remove_notes_extended(pitch, 1, self._pattern_start(), NUM_STEPS * self.step_length)
+
+    def _toggle_notes(self, step, pitches):
+        present = self._step_pitches(step)
+        if all(p in present for p in pitches):
+            self._remove_notes(step, set(pitches))
+        else:
+            self._add_notes(step, [p for p in pitches if p not in present])
+
+    def _modify_step(self, step, **changes):
+        clip = self._clip
+        if not liveobj_valid(clip) or not self._steps.get(step):
+            return
+        notes = clip.get_notes_extended(0, 128, self._step_time(step), self.step_length - TIME_EPSILON)
+        for note in notes:
+            for name, value in changes.items():
+                setattr(note, name, value)
+        clip.apply_note_modifications(notes)
+
+    def _gate_length(self, step):
+        notes = self._steps.get(step, [])
+        if not notes:
+            return 0
+        return max(1, int(round(max(n.duration for n in notes) / self.step_length)))
+
+    def _set_gate(self, step, length):
+        if self._gate_length(step) == length:
+            length = 1  # pressing the current gate end again resets to one step
+        self._modify_step(step, duration=length * self.step_length)
+
+    def _duplicate_step(self, source, target):
+        notes = self._steps.get(source, [])
+        if not notes or source == target or not liveobj_valid(self._clip):
+            return
+        offset = (target - source) * self.step_length
+        specs = tuple(
+            Live.Clip.MidiNoteSpecification(
+                pitch=n.pitch, start_time=n.start_time + offset, duration=n.duration,
+                velocity=n.velocity, probability=n.probability, mute=n.mute)
+            for n in notes)
+        self._remove_notes(target)
+        self._clip.add_new_notes(specs)
+
+    # --- Pad roles --------------------------------------------------------
+
+    def _pad_role(self, row, col):
+        if row in STEP_ROWS:
+            if self._view == PATTERNS:
+                return 'pattern' if row == 0 else None
+            return 'step'
+        if row in SETTINGS_ROWS and self._view in (PATTERN_SETTINGS, VELOCITY, PROBABILITY):
+            return 'setting'
+        return 'play'
+
+    def _play_note(self, row, col):
+        note = self._base_note + (col // 4) * 16 + (7 - row) * 4 + col % 4
+        return note if 0 <= note < 128 else None
+
+    def _update_pad_modes(self):
+        for button in self.matrix:
+            row, col = button.coordinate
+            note = self._play_note(row, col) if self._pad_role(row, col) == 'play' else None
+            if note is not None:
+                button.set_mode(PlayableControl.Mode.playable_and_listenable)
+                button.identifier = note
+            else:
+                button.set_mode(PlayableControl.Mode.listenable)
+                button.identifier = pad_note(row, col)
+            button.channel = 0
+
+    # --- Pads -----------------------------------------------------------
+
+    @matrix.pressed
+    def matrix(self, button):
+        row, col = button.coordinate
+        role = self._pad_role(row, col)
+        if role == 'step':
+            self._on_step_pressed(row * WIDTH + col)
+        elif role == 'play':
+            self._on_play_pad_pressed(self._play_note(row, col))
+        elif role == 'setting':
+            self._on_setting_pressed(row, col)
+        elif role == 'pattern':
+            self._on_pattern_pressed(col)
+        self._update_leds()
+
+    @matrix.released
+    def matrix(self, button):
+        row, col = button.coordinate
+        role = self._pad_role(row, col)
+        if role == 'step':
+            self._on_step_released(row * WIDTH + col)
+        elif role == 'play':
+            note = self._play_note(row, col)
+            if note in self._held_notes:
+                self._held_notes.remove(note)
+        self._update_leds()
+
+    def _on_step_pressed(self, step):
+        if self._view == PATTERN_SETTINGS:
+            if liveobj_valid(self._clip):
+                end = self._step_time(step + 1)
+                self._clip.loop_end = end
+                self._clip.end_marker = end
+            return
+        if self._view != STEPS:
+            self._selected_step = step
+            return
+        if self.duplicate_button.is_pressed:
+            if self._duplicate_source is None:
+                if self._steps.get(step):
+                    self._duplicate_source = step
+            else:
+                self._duplicate_step(self._duplicate_source, step)
+            return
+        if self.clear_button.is_pressed:
+            self._remove_notes(step)
+            return
+        if self._held_steps:
+            first = self._held_steps[0]
+            if step > first and self._steps.get(first):
+                self._set_gate(first, step - first + 1)
+                self._edited_steps.add(first)
+            return
+        self._selected_step = step
+        self._held_steps.append(step)
+        if self._held_notes:
+            self._toggle_notes(step, list(self._held_notes))
+            self._edited_steps.add(step)
+        elif self._selected_note in self._step_pitches(step):
+            self._pending_removal.add(step)
+        else:
+            self._add_notes(step, [self._selected_note])
+            self._edited_steps.add(step)
+
+    def _on_step_released(self, step):
+        if step in self._held_steps:
+            self._held_steps.remove(step)
+            if step in self._pending_removal and step not in self._edited_steps:
+                self._remove_notes(step, {self._selected_note})
+        self._pending_removal.discard(step)
+        self._edited_steps.discard(step)
+
+    def _on_play_pad_pressed(self, note):
+        if note is None:
+            return
+        if self._held_steps and self._view == STEPS:
+            step = self._held_steps[0]
+            self._toggle_notes(step, [note])
+            self._edited_steps.add(step)
+            return
+        if self.clear_button.is_pressed:
+            self._remove_pitch_everywhere(note)
+        self._held_notes.append(note)
+        self._select_note(note)
+
+    def _select_note(self, note):
+        self._selected_note = note
+        rack = self._drum_rack
+        if rack is not None:
+            pad = rack.drum_pads[note]
+            if liveobj_valid(pad):
+                rack.view.selected_drum_pad = pad
+
+    def _on_setting_pressed(self, row, col):
+        if self._view == PATTERN_SETTINGS:
+            if row == SETTINGS_ROWS[0]:
+                self._set_sync_rate(col)
+        elif self._view == VELOCITY:
+            value = col + 1 + (WIDTH if row == SETTINGS_ROWS[0] else 0)
+            self._modify_step(self._selected_step, velocity=float(round(value * 127.0 / 16)))
+        elif self._view == PROBABILITY and row == SETTINGS_ROWS[0]:
+            self._modify_step(self._selected_step, probability=(col + 1) / 8.0)
+
+    def _set_sync_rate(self, index):
+        clip = self._clip
+        num_steps = self._num_steps()
+        self._sync_rates[self._pattern_index] = index
+        if liveobj_valid(clip):
+            # Keep the same number of steps at the new rate, like the LPP MK3.
+            end = clip.loop_start + num_steps * self.step_length
+            if end > clip.loop_end:
+                clip.loop_end = end
+                clip.end_marker = end
+            else:
+                clip.end_marker = end
+                clip.loop_end = end
+        self._refresh_notes()
+
+    def _on_pattern_pressed(self, index):
+        slots = self._pattern_slots()
+        if index >= len(slots):
+            return
+        slot = slots[index]
+        if self.clear_button.is_pressed:
+            if slot.has_clip:
+                slot.delete_clip()
+            return
+        if self.duplicate_button.is_pressed:
+            if self._duplicate_source is None:
+                if slot.has_clip:
+                    self._duplicate_source = index
+            elif self._duplicate_source != index:
+                slots[self._duplicate_source].duplicate_clip_to(slot)
+            return
+        self._pattern_index = index
+        self._update_clip()
+        if slot.has_clip and not self.shift_button.is_pressed:
+            slot.fire()
+
+    @duplicate_button.released
+    def duplicate_button(self, _):
+        self._duplicate_source = None
+
+    # --- Other buttons ----------------------------------------------------
+
+    @view_buttons.pressed
+    def view_buttons(self, button):
+        if button.index in AVAILABLE_VIEWS:
+            self._view = button.index
+            self._reset_interaction()
+            self._update_pad_modes()
+            self._update_leds()
+
+    def _move_base_note(self, delta):
+        self._base_note = clamp(self._base_note + delta, 0, MAX_BASE_NOTE)
+        self._update_pad_modes()
+        self._update_leds()
+
+    @up_button.pressed
+    def up_button(self, _):
+        self._move_base_note(16)
+
+    @down_button.pressed
+    def down_button(self, _):
+        self._move_base_note(-16)
+
+    @right_button.pressed
+    def right_button(self, _):
+        self._move_base_note(4)
+
+    @left_button.pressed
+    def left_button(self, _):
+        self._move_base_note(-4)
+
+    # --- LEDs -------------------------------------------------------------
+
+    def _track_color(self):
+        return get_midi_color_value_for_track(self._track) if liveobj_valid(self._track) else DIM
+
+    def update(self):
+        super(DrumSequencerComponent, self).update()
+        self._update_pad_modes()
+        self._update_leds()
+
+    def _update_leds(self):
+        if not self.is_enabled():
+            return
+        track_color = self._track_color()
+        for button in self.matrix:
+            row, col = button.coordinate
+            button.color = self._pad_color(row, col, track_color)
+        for button in self.view_buttons:
+            if button.index == self._view:
+                button.color = WHITE
+            else:
+                button.color = DIM if button.index in AVAILABLE_VIEWS else BLACK
+        self.up_button.enabled = self._base_note < MAX_BASE_NOTE
+        self.down_button.enabled = self._base_note > 0
+        self.right_button.enabled = self._base_note < MAX_BASE_NOTE
+        self.left_button.enabled = self._base_note > 0
+
+    def _pad_color(self, row, col, track_color):
+        role = self._pad_role(row, col)
+        if role == 'step':
+            return self._step_color(row * WIDTH + col, track_color)
+        if role == 'play':
+            return self._play_pad_color(self._play_note(row, col), track_color)
+        if role == 'setting':
+            return self._setting_color(row, col)
+        if role == 'pattern':
+            return self._pattern_color(col)
+        return BLACK
+
+    def _step_color(self, step, track_color):
+        notes = self._steps.get(step)
+        in_range = step < self._num_steps()
+        if self._view == PATTERN_SETTINGS:
+            if in_range:
+                return PLAYHEAD if step == self._playhead_step else PEACH
+            return OUT_OF_RANGE_NOTES if notes else BLACK
+        if not in_range:
+            return BLACK
+        if step == self._playhead_step:
+            return PLAYHEAD
+        if self._held_steps and self._view == STEPS:
+            first = self._held_steps[0]
+            if step == first:
+                return Rgb.GREEN_PULSE
+            if first < step < first + self._gate_length(first):
+                return GATE
+        if self._view in (VELOCITY, PROBABILITY) and step == self._selected_step:
+            return pulse(track_color) if notes else Rgb.WHITE_HALF
+        if not notes:
+            return BLACK
+        return track_color if self._selected_note in self._step_pitches(step) else DIM
+
+    def _play_pad_color(self, note, track_color):
+        if note is None:
+            return BLACK
+        if self._held_steps and self._view == STEPS and note in self._step_pitches(self._held_steps[0]):
+            return ASSIGNED_NOTE
+        if note in self._held_notes:
+            return PRESSED_PAD
+        if note == self._selected_note:
+            return WHITE
+        rack = self._drum_rack
+        if rack is not None and not rack.drum_pads[note].chains:
+            return DIM
+        return track_color
+
+    def _setting_color(self, row, col):
+        if self._view == PATTERN_SETTINGS:
+            if row != SETTINGS_ROWS[0]:
+                return BLACK
+            index = self._sync_rates.get(self._pattern_index, DEFAULT_SYNC_RATE)
+            return WHITE if col == index else PEACH
+        notes = self._steps.get(self._selected_step) if self._selected_step is not None else None
+        if not notes:
+            return BLACK
+        if self._view == VELOCITY:
+            level = int(round(max(n.velocity for n in notes) * 16.0 / 127))
+            index = col + 1 + (WIDTH if row == SETTINGS_ROWS[0] else 0)
+            return VELOCITY_COLOR if index <= level else BLACK
+        if self._view == PROBABILITY and row == SETTINGS_ROWS[0]:
+            level = int(round(notes[0].probability * 8))
+            return PROBABILITY_COLOR if col + 1 <= level else BLACK
+        return BLACK
+
+    def _pattern_color(self, index):
+        slots = self._pattern_slots()
+        if index >= len(slots):
+            return BLACK
+        slot = slots[index]
+        if not slot.has_clip:
+            return pulse(DIM) if index == self._pattern_index else BLACK
+        clip = slot.clip
+        if clip.is_triggered and not clip.is_playing:
+            return Rgb.GREEN_BLINK
+        color = color_for_live_color(clip.color)
+        if index == self._pattern_index:
+            return pulse(color)
+        return Rgb.GREEN if clip.is_playing else color

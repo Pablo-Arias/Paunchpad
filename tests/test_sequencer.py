@@ -1,0 +1,159 @@
+import logging
+import harness as H, mock_live as M
+from harness import tap, press, release
+from ableton.v2.control_surface.input_control_element import ScriptForwarding
+
+class Collect(logging.Handler):
+    records = []
+    def emit(self, r): self.records.append(self.format(r))
+h = Collect(); h.setLevel(logging.WARNING); logging.getLogger().addHandler(h)
+results = []
+def check(name, cond, detail=''):
+    results.append(bool(cond)); print('%s %-58s %s' % ('PASS' if cond else 'FAIL', name, detail))
+
+cs, song, c = H.make()
+led = H.Led(c)
+T0 = song.tracks[0]
+rack = M.DrumRack(T0, set(range(36, 44)))
+T0.devices = (rack,)
+pads = cs._elements.pads_raw
+def pad(row, col): return (8 - row) * 10 + col + 1   # programmer note, row 0 = top
+def step_pad(i): return pad(i // 8, i % 8)
+def notes(clip=None): return sorted(((n.start_time, n.pitch) for n in (clip or T0.clip_slots[0].clip)._notes))
+seq = cs._sequencer
+session_before = dict(led.state())
+
+tap(cs, 'cc', 97)
+check('Sequencer button -> sequencer mode', cs._main_modes.selected_mode == 'sequencer', cs._main_modes.selected_mode)
+check('Sequencer LED on, Session LED dim', led.get('cc', 97).get(0) == 3 and led.get('cc', 93).get(0) == 1, (led.get('cc', 97), led.get('cc', 93)))
+check('Track 1 implicitly armed', T0.implicit_arm is True)
+e = pads[7][0]
+check('play pad (bottom-left) translated to note 36', e._msg_identifier == 36, e._msg_identifier)
+check('play pad forwarding non-consuming', e.script_forwarding == ScriptForwarding.non_consuming, e.script_forwarding)
+check('step pad keeps its note', pads[0][0]._msg_identifier == 81, pads[0][0]._msg_identifier)
+check('pattern = slot 1 clip', seq._clip is T0.clip_slots[0].clip)
+check('Steps view button lit', led.get('cc', 79).get(0) == 3, led.get('cc', 79))
+check('selected pad (36) white', led.get('note', 11).get(0) == 3, led.get('note', 11))
+check('empty drum pad dim (note 44 = row5 col0)', led.get('note', 31).get(0) == 1, led.get('note', 31))
+
+tap(cs, 'note', step_pad(0))
+check('tap step 1 adds C1 at 0.0', notes() == [(0.0, 36)], notes())
+check('step 1 LED = track colour', led.get('note', 81).get(0) not in (0, 1, 3), led.get('note', 81))
+tap(cs, 'note', step_pad(0))
+check('tap again removes it', notes() == [], notes())
+
+tap(cs, 'note', pad(7, 2))
+check('pad 3 selects note 38', seq._selected_note == 38 and rack.view.selected_drum_pad is rack.drum_pads[38])
+tap(cs, 'note', step_pad(4))
+check('tap step 5 adds 38 at 1.0', notes() == [(1.0, 38)], notes())
+
+press(cs, 'note', pad(7, 0)); tap(cs, 'note', step_pad(8)); release(cs, 'note', pad(7, 0))
+check('hold pad 36 + step 9 adds 36 at 2.0', (2.0, 36) in notes(), notes())
+press(cs, 'note', step_pad(8)); tap(cs, 'note', pad(7, 1)); release(cs, 'note', step_pad(8))
+check('hold step 9 + pad 37 adds 37, keeps 36', (2.0, 36) in notes() and (2.0, 37) in notes(), notes())
+
+press(cs, 'note', step_pad(8)); tap(cs, 'note', step_pad(11))
+check('gate: held step pulses, gate steps green', led.get('note', step_pad(9)).get(0) == 21, led.get('note', step_pad(9)))
+release(cs, 'note', step_pad(8))
+durs = [n.duration for n in T0.clip_slots[0].clip._notes if n.start_time == 2.0]
+check('gate: hold step 9 + step 12 -> 4 steps', durs == [1.0, 1.0], durs)
+check('gate edit did not delete the step', (2.0, 36) in notes())
+press(cs, 'note', step_pad(8)); tap(cs, 'note', step_pad(11)); release(cs, 'note', step_pad(8))
+durs = [n.duration for n in T0.clip_slots[0].clip._notes if n.start_time == 2.0]
+check('gate: same end again -> back to 1 step', durs == [0.25, 0.25], durs)
+
+press(cs, 'cc', 60); tap(cs, 'note', step_pad(8)); release(cs, 'cc', 60)
+check('Clear + step 9 clears it', all(t != 2.0 for t, _ in notes()), notes())
+press(cs, 'cc', 50); tap(cs, 'note', step_pad(4)); tap(cs, 'note', step_pad(12)); tap(cs, 'note', step_pad(13)); release(cs, 'cc', 50)
+check('Duplicate step 5 -> 13 and 14', (3.0, 38) in notes() and (3.25, 38) in notes(), notes())
+
+clip = T0.clip_slots[0].clip
+clip.is_playing = True; clip.playing_position = 0.5
+check('playhead white on step 3', led.get('note', step_pad(2)).get(0) == 3, led.get('note', step_pad(2)))
+clip.playing_position = 0.75
+check('playhead moves to step 4', led.get('note', step_pad(3)).get(0) == 3 and led.get('note', step_pad(2)).get(0) == 0)
+clip.is_playing = False; clip.playing_position = 0.0
+
+tap(cs, 'cc', 80)
+check('Up: base +16 (pad -> 52)', pads[7][0]._msg_identifier == 52, pads[7][0]._msg_identifier)
+tap(cs, 'cc', 91)
+check('Left: base -4 (pad -> 48)', pads[7][0]._msg_identifier == 48, pads[7][0]._msg_identifier)
+tap(cs, 'cc', 92); tap(cs, 'cc', 70)
+check('Right + Down back to 36', pads[7][0]._msg_identifier == 36)
+check('right 4x4 starts at 52', pads[7][4]._msg_identifier == 52, pads[7][4]._msg_identifier)
+
+# Velocity view (scene button 4 = CC 59)
+tap(cs, 'cc', 59)
+check('velocity view', seq._view == 3)
+check('settings rows no longer translated', pads[4][0]._msg_identifier == pad(4, 0), pads[4][0]._msg_identifier)
+tap(cs, 'note', step_pad(4))
+check('selecting a step in velocity view does not toggle', (1.0, 38) in notes(), notes())
+tap(cs, 'note', pad(5, 7))
+v = [n.velocity for n in clip._notes if n.start_time == 1.0]
+check('velocity 8/16 -> 64', v == [64.0], v)
+check('velocity slider lit 8 pads', [led.get('note', pad(5, i)).get(0) for i in range(8)].count(37) == 8 and led.get('note', pad(4, 0)).get(0) == 0)
+tap(cs, 'note', pad(4, 7))
+v = [n.velocity for n in clip._notes if n.start_time == 1.0]
+check('velocity 16/16 -> 127', v == [127.0], v)
+
+# Probability view (CC 49)
+tap(cs, 'cc', 49)
+tap(cs, 'note', step_pad(4)); tap(cs, 'note', pad(4, 3))
+pr = [n.probability for n in clip._notes if n.start_time == 1.0]
+check('probability 4/8 -> 50%', pr == [0.5], pr)
+
+# Pattern settings (CC 69)
+tap(cs, 'cc', 69)
+tap(cs, 'note', pad(4, 2))
+check('sync rate 1/8 -> step length 0.5, 16 steps kept', seq.step_length == 0.5 and clip.loop_end == 8.0, (seq.step_length, clip.loop_end))
+tap(cs, 'note', pad(4, 4))
+check('back to 1/16 -> loop 4 beats', clip.loop_end == 4.0, clip.loop_end)
+tap(cs, 'note', step_pad(7))
+check('end point step 8 -> loop 2 beats', clip.loop_end == 2.0, clip.loop_end)
+check('steps beyond end with notes dim red', led.get('note', step_pad(12)).get(0) == 7, led.get('note', step_pad(12)))
+tap(cs, 'note', step_pad(15))
+check('end point step 16 -> loop 4 beats', clip.loop_end == 4.0)
+
+# Patterns view (CC 89)
+tap(cs, 'cc', 89)
+check('patterns view', seq._view == 0)
+tap(cs, 'note', pad(0, 1))
+check('pattern 2 selected and launched', seq._pattern_index == 1 and T0.clip_slots[1].fired == 1)
+press(cs, 'cc', 50); tap(cs, 'note', pad(0, 0)); tap(cs, 'note', pad(0, 3)); release(cs, 'cc', 50)
+check('Duplicate pattern 1 -> 4', T0.clip_slots[3].has_clip and len(T0.clip_slots[3].clip._notes) == len(clip._notes))
+press(cs, 'cc', 60); tap(cs, 'note', pad(0, 3)); release(cs, 'cc', 60)
+check('Clear pattern 4 deletes clip', not T0.clip_slots[3].has_clip)
+tap(cs, 'note', pad(0, 5))
+check('empty pattern 6 selected', seq._pattern_index == 5 and seq._clip is None)
+tap(cs, 'cc', 79)
+tap(cs, 'note', step_pad(0))
+check('adding a step creates a 2-bar clip in slot 6', T0.clip_slots[5].has_clip and T0.clip_slots[5].clip.loop_end == 8.0 and notes(T0.clip_slots[5].clip) == [(0.0, 36)],
+      notes(T0.clip_slots[5].clip) if T0.clip_slots[5].has_clip else None)
+
+# Leaving
+tap(cs, 'cc', 93)
+check('Session button -> session mode', cs._main_modes.selected_mode == 'session')
+check('Track 1 implicit arm released', T0.implicit_arm is False)
+check('pads restored to programmer notes', all(pads[r][cc]._msg_identifier == pad(r, cc) for r in range(8) for cc in range(8)))
+check('pad forwarding restored', pads[7][0].script_forwarding == ScriptForwarding.exclusive, pads[7][0].script_forwarding)
+check('session pad LED back (T0 slot1 clip)', led.get('note', 81).get(0) not in (0, None), led.get('note', 81))
+f = T0.clip_slots[1].fired
+tap(cs, 'note', 71)
+check('session pads launch clips again', T0.clip_slots[1].fired == f + 1)
+press(cs, 'cc', 93); check('Session hold still opens overview', cs._session_modes.selected_mode == 'overview'); release(cs, 'cc', 93)
+
+# Mixer interplay
+tap(cs, 'cc', 4)
+tap(cs, 'cc', 97)
+check('entering sequencer drops volume faders', cs._mixer_modes.selected_mode == 'track_select')
+tap(cs, 'cc', 5)
+check('Pan from sequencer -> session + pan', cs._main_modes.selected_mode == 'session' and cs._mixer_modes.selected_mode == 'pan')
+check('pan faders own the pads (col0 centre lit)', led.get('note', 41).get(0) not in (0, None), led.get('note', 41))
+tap(cs, 'cc', 5)
+tap(cs, 'cc', 97); tap(cs, 'cc', 2)
+check('Mute mode works inside sequencer', cs._main_modes.selected_mode == 'sequencer' and cs._mixer_modes.selected_mode == 'mute')
+tap(cs, 'cc', 2); tap(cs, 'cc', 93)
+
+print('\npassed %d/%d' % (sum(results), len(results)))
+print('log warnings/errors:', len(Collect.records))
+for r in Collect.records[:3]: print(r[:3000])
