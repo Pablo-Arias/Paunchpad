@@ -414,4 +414,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `b61b96a` | Fix crash at load: no listener for Song.View.highlighted_clip_slot in Live; follow detail clip + poll. Mock Song.View now only allows Live's real listeners |
 | `0b27183` | `__init__.py` unloads all package modules on load (new files like Melodic.py were never reloaded) |
 | `fe1e7ef` | Melodic sequencer: Patterns / Steps / Pattern Settings on the right column, as in the drum sequencer |
-| next | Choosing a page by hand pins the view (both sequencers); the playing page or a new playback follows again |
+| `89a3802` | Choosing a page by hand pins the view (both sequencers); the playing page or a new playback follows again |
