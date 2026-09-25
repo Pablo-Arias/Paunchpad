@@ -363,4 +363,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `6c3dd09` | Mute sounds with Print to Clip + pad; muted pads red, still light when played |
 | `9d42e34` | Tapping Print to Clip mutes/unmutes the selected sound |
 | `bf105ed` | Orange note-repeat pads for the selected sound: 1/8, 1/8T, 1/16, 1/32 |
-| next | Track 1 armed for the whole sequencer session, so the repeat pads are heard with Record off |
+| `d20d5d0` | Track 1 armed for the whole sequencer session, so the repeat pads are heard with Record off |
