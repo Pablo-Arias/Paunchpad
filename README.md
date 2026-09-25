@@ -114,7 +114,7 @@ This list is updated as the project moves forward.
 3. For the sequencer, Track 1 should be a MIDI track with a Drum Rack or an instrument, and its input set to *All Channels* (or channel 9).
 4. For low latency, use wired audio output with a 128-sample buffer. Bluetooth headphones add around 200 ms.
 
-To reload the script after editing it, set Control Surface to None and back to Paunchpad, or restart Live. Log messages go to `~/Library/Preferences/Ableton/Live 12.x/Log.txt` (search for `Paunchpad`).
+To load changes after editing the script, set Control Surface to None and back to Paunchpad. The script reloads its own files each time it's selected, because Live on its own keeps running the old code until you restart it. Log messages go to `~/Library/Preferences/Ableton/Live 12.x/Log.txt` (search for `Paunchpad`). Each load writes `Paunchpad: loaded (files modified <time>)`, so you can check which version is running.
 
 ---
 
@@ -305,6 +305,7 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | Pad pressure (aftertouch) reaches armed tracks | Pad presses themselves are handled by the script, but aftertouch passes through. Turn aftertouch off in the Launchpad's settings, or set other tracks' MIDI input to something other than the Launchpad |
 | Play area silent in the sequencer | Pads only sound with **Record on** (with Record off they just select). Turn Track ✔ on for the LPProMK3 MIDI input. Track 1 must be a MIDI track with an instrument and its input on All Channels or channel 9 |
 | Sounds are late | Use wired audio output and a small buffer; Bluetooth adds about 200 ms |
+| A change doesn't show up after reloading | Check the `Paunchpad: loaded (files modified …)` line in Log.txt. Versions from before `__init__.py` reloaded its files need one Live restart |
 | No playhead | The pattern clip has to be playing: press Play in the sequencer, or launch the clip |
 
 ---
@@ -323,3 +324,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `9d85361` | Pads light while the pattern plays them; with Record off, pads are silent and select only |
 | `b843fed` | Bottom-right 4×4 = sound controls for the selected sound's blue-hand parameters; drum pads reduced to the bottom-left 4×4 |
 | `561b380` | Sound controls target the selected sound's device directly (they were dark with macro-mapped library kits) |
+| next | Reselecting the control surface reloads the script's files; the load line in Log.txt shows which version is running |

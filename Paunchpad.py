@@ -27,6 +27,13 @@ from .Skin import skin
 
 logger = logging.getLogger(__name__)
 
+
+def _files_modified():
+    """Newest modification time of the script's files, to tell in Log.txt which code is running."""
+    import glob, os, time
+    newest = max(os.path.getmtime(f) for f in glob.glob(os.path.join(os.path.dirname(__file__), '*.py')))
+    return time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(newest))
+
 SYSEX_HEADER = (240, 0, 32, 41, 2, 14)
 SYSEX_PROGRAMMER_MODE = SYSEX_HEADER + (14, 1, 247)
 SYSEX_LIVE_MODE = SYSEX_HEADER + (14, 0, 247)
@@ -51,7 +58,7 @@ class Paunchpad(ControlSurface):
         self._element_injector = inject(element_container=const(self._elements)).everywhere()
         with self.component_guard():
             self._create_components()
-        logger.info('Paunchpad: loaded')
+        logger.info('Paunchpad: loaded (files modified %s)', _files_modified())
 
     @contextmanager
     def _component_guard(self):
