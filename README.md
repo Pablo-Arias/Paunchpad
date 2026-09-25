@@ -319,4 +319,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `c28e4a9` | Play-area notes on channel 9 (fixed the dead 4th step row) |
 | `f9a4369` | README |
 | `9d85361` | Pads light while the pattern plays them; with Record off, pads are silent and select only |
-| next | Bottom-right 4×4 = sound controls for the selected sound's blue-hand parameters; drum pads reduced to the bottom-left 4×4 |
+| `b843fed` | Bottom-right 4×4 = sound controls for the selected sound's blue-hand parameters; drum pads reduced to the bottom-left 4×4 |
