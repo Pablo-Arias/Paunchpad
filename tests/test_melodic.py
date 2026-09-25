@@ -107,6 +107,36 @@ clip.loop_end = 16.0
 tap(cs, 'note', pad(7, 0))
 check('tapping the pinned page again: follow the playhead again', mel._follow)
 
+# Duplicate / Clear + loop pad: whole pages
+saved_notes = [(n.pitch, n.start_time, n.duration) for n in clip._notes]
+for n in list(clip._notes): clip.remove_notes_by_id([n.note_id])
+mel._show_page(0); mel._update_leds()
+tap(cs, 'note', pad(6, 0)); tap(cs, 'note', pad(4, 2))            # page 1: C3 step 1, E3 step 3
+mel._show_page(2); mel._update_leds()
+tap(cs, 'note', pad(0, 5))                                        # page 3: B3 step 6
+mel._show_page(0); mel._update_leds()
+page_before, loop_before = mel._page, (clip.loop_start, clip.loop_end)
+press(cs, 'cc', 50); tap(cs, 'note', pad(7, 0))
+check('Duplicate + page 1: source chosen, Live says so', 'copy page 1' in c.messages[-1], c.messages[-1:])
+tap(cs, 'note', pad(7, 2)); tap(cs, 'note', pad(7, 3)); release(cs, 'cc', 50)
+check('...+ page 3: page 1 copied there, replacing its notes', [x for x in notes() if 4.0 <= x[0] < 6.0] == [(4.0, 60, 0.25), (4.5, 64, 0.25)],
+      [x for x in notes() if 4.0 <= x[0] < 6.0])
+check('...+ page 4 (still holding): pasted again', [x for x in notes() if 6.0 <= x[0] < 8.0] == [(6.0, 60, 0.25), (6.5, 64, 0.25)],
+      [x for x in notes() if 6.0 <= x[0] < 8.0])
+check('page 1 unchanged', [x for x in notes() if x[0] < 2.0] == [(0.0, 60, 0.25), (0.5, 64, 0.25)], notes())
+check('the view and the loop did not change', mel._page == page_before and (clip.loop_start, clip.loop_end) == loop_before)
+check('Live confirms the copy', 'page 1 copied to page 4' in c.messages[-1], c.messages[-1:])
+tap(cs, 'note', pad(7, 5))
+check('after releasing Duplicate, a loop pad shows its page again', mel._page == 5)
+mel._show_page(0); mel._update_leds()
+press(cs, 'cc', 60); tap(cs, 'note', pad(7, 2)); release(cs, 'cc', 60)
+check('Clear + page 3: all its notes gone', not [x for x in notes() if 4.0 <= x[0] < 6.0], notes())
+check('...other pages kept', len([x for x in notes() if x[0] < 2.0 or 6.0 <= x[0] < 8.0]) == 4, notes())
+check('...Live confirms', 'page 3 cleared' in c.messages[-1], c.messages[-1:])
+for n in list(clip._notes): clip.remove_notes_by_id([n.note_id])
+clip.add_new_notes([M.MidiNoteSpecification(p_, t_, d_) for p_, t_, d_ in saved_notes])
+mel._follow = True
+
 # Pattern Settings (3rd button, CC 69): LPP MK3 logic, as in the drum sequencer
 tap(cs, 'cc', 69)
 check('Pattern Settings view', mel._view == 2 and led.get('cc', 69).get(0) == 3)

@@ -117,6 +117,7 @@ class MelodicSequencerComponent(Component):
         self._resolution = DEFAULT_SYNC_RATE
         self._view = STEPS
         self._duplicate_source = None
+        self._duplicate_page_source = None
         self._row_offset = None       # index into the scale notes of the bottom row
         self._page = 0
         self._follow = True           # the view follows the playhead until a page is chosen by hand
@@ -494,6 +495,17 @@ class MelodicSequencerComponent(Component):
 
     def _on_loop_pad_pressed(self, col):
         page = self._page // WIDTH * WIDTH + col
+        # Clear / Duplicate + loop pad work on whole pages (without changing the view).
+        if self.clear_button.is_pressed or self.duplicate_button.is_pressed:
+            if liveobj_valid(self._clip) and page < self._num_pages():
+                if self.clear_button.is_pressed:
+                    self._clear_page(page)
+                elif self._duplicate_page_source is None:
+                    self._duplicate_page_source = page
+                    self._show_message('Paunchpad: copy page %d - now tap the page(s) to paste to' % (page + 1))
+                elif page != self._duplicate_page_source:
+                    self._copy_page(self._duplicate_page_source, page)
+            return
         if self._held_loop_pads:
             # Hold one page and press another: loop that range, like Push.
             first = self._page // WIDTH * WIDTH + self._held_loop_pads[0]
@@ -563,6 +575,33 @@ class MelodicSequencerComponent(Component):
     @duplicate_button.released
     def duplicate_button(self, _):
         self._duplicate_source = None
+        self._duplicate_page_source = None
+
+    def _page_time_range(self, page):
+        length = STEPS_PER_PAGE * self.step_length
+        return self._loop_start() + page * length, length
+
+    def _clear_page(self, page):
+        start, length = self._page_time_range(page)
+        self._clip.remove_notes_extended(0, 128, start, length)
+        self._show_message('Paunchpad: page %d cleared' % (page + 1))
+        self._refresh_notes()
+
+    def _copy_page(self, source, target):
+        # The target page's notes are replaced by the source page's (all pitches).
+        clip = self._clip
+        source_start, length = self._page_time_range(source)
+        target_start, _ = self._page_time_range(target)
+        notes = clip.get_notes_extended(0, 128, source_start, length)
+        clip.remove_notes_extended(0, 128, target_start, length)
+        clip.add_new_notes(tuple(
+            Live.Clip.MidiNoteSpecification(
+                pitch=n.pitch, start_time=n.start_time - source_start + target_start, duration=n.duration,
+                velocity=n.velocity, mute=n.mute, probability=n.probability,
+                velocity_deviation=n.velocity_deviation)
+            for n in notes))
+        self._show_message('Paunchpad: page %d copied to page %d' % (source + 1, target + 1))
+        self._refresh_notes()
 
     # Shift shows the second page of scales on the scale row.
     @shift_button.pressed

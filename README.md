@@ -91,6 +91,7 @@ This list is updated as the project moves forward.
 | Up/Down = one octave · Shift+Up/Down = one scale note · Left/Right = page | 🧪 |
 | Hold a note + Up/Down = move that note an octave (Shift: one scale note); the grid follows so it stays under the finger | 🧪 |
 | Tap a loop pad = pin the view on that page (pulsing white); tap the pinned page again = follow the playhead | 🧪 |
+| Duplicate + loop pad, then other loop pads = copy that page onto them; Clear + loop pad = erase the page's notes | 🧪 |
 | Bottom row = loop selector (one pad per 8-step page): tap = show page, hold + press = loop those pages | 🧪 |
 | Right column as in the drum sequencer (LPP MK3): 1 Patterns (the selected track's first 8 slots: select/launch, Shift = select only, Clear/Duplicate), 2 Steps, 3 Pattern Settings (32 steps = loop end, rate row 1/4 … 1/32T keeping the step count) | 🧪 |
 | Green playhead column (white over notes), view follows the playhead · Play launches/stops the clip | 🧪 |
@@ -297,6 +298,8 @@ right column: 1 Patterns · 2 Steps (this grid) · 3 Pattern Settings   (same as
 | Clear + pad | Delete the note |
 | Loop pad (tap) | Show that page |
 | Hold a loop pad + press another | Loop those pages (the clip's loop changes in Live) |
+| Hold **Duplicate** + tap a loop pad, then tap other loop pads | Copy that page onto them: their notes are replaced by the first page's (all pitches, not only the 7 rows shown). Keep Duplicate held to paste onto several pages |
+| Hold **Clear** + tap a loop pad | Erase all the notes of that page |
 | Right column 1: **Patterns** | Row 1 = the selected track's first 8 clip slots. Tap to select (it becomes Live's highlighted slot) and launch; Shift + tap selects only. Clear + pattern deletes it; Duplicate + pattern, then another, copies it. The selected pattern pulses, playing ones are green |
 | Right column 2: **Steps** | The note grid above |
 | Right column 3: **Pattern Settings** | Loop length and step rate: see [Loop length, rate, pages and scales](#loop-length-rate-pages-and-scales) |
@@ -482,7 +485,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 cd tests
 /opt/local/bin/python3.11 test_session.py     # session mode: 78 checks
 /opt/local/bin/python3.11 test_sequencer.py   # drum sequencer: 228 checks
-/opt/local/bin/python3.11 test_melodic.py     # melodic sequencer: 114 checks
+/opt/local/bin/python3.11 test_melodic.py     # melodic sequencer: 124 checks
 ```
 
 Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE_APP` if Live isn't in `/Applications/Ableton Live 12 Suite.app`. The tests don't replace trying it on the device: real timing and audio only happen in Live.
@@ -546,3 +549,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `f021785` | Fix notes stretching / not removable: a pad's release now ends the cell it pressed, and the view never changes page under a held pad |
 | `80a5540` | Melodic: Up/Down = octave (Shift = note), hold a note + Up/Down moves it, tap a loop pad pins the page (tap again to follow) |
 | `30b0981` | Throw pads: hold to send the selected sound to Drum Rack return chain 1–4 (Shift = latch) |
+| next | Melodic: Duplicate + loop pads copies a page, Clear + loop pad erases one |
