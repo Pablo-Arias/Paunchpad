@@ -36,6 +36,7 @@ WHITE = Rgb.WHITE.midi_value
 PLAYHEAD = WHITE
 GATE = Rgb.GREEN.midi_value
 PRESSED_PAD = Rgb.GREEN.midi_value
+SOUNDING_PAD = Rgb.GREEN.midi_value
 ASSIGNED_NOTE = Rgb.RED.midi_value
 OUT_OF_RANGE_NOTES = Rgb.RED_HALF.midi_value
 PEACH = Rgb.CREAM.midi_value
@@ -76,8 +77,9 @@ class DrumSequencerComponent(Component):
     and the view follows the playhead). Bottom half: play area of two 4x4
     drum grids, played through note translation so the pads sound on the
     track. Patterns are the track's first eight clip slots. With Record on,
-    pads played while the pattern runs are recorded to the nearest step;
-    with Record off, pads select the sound to place on the steps.
+    pads sound and are recorded to the nearest step while the pattern runs;
+    with Record off, pads are silent and only select the sound to place.
+    Pads light up while the pattern plays their sound.
     """
     matrix = control_matrix(VelocityPlayableControl)
     view_buttons = control_list(ButtonControl, control_count=8)
@@ -114,6 +116,7 @@ class DrumSequencerComponent(Component):
         self._selected_step = None
         self._duplicate_source = None
         self._playhead_step = None
+        self._sounding_notes = frozenset()
         self._armed_track = None
         self.__on_tracks_changed.subject = self.song
         self.__on_song_is_playing_changed.subject = self.song
@@ -125,13 +128,14 @@ class DrumSequencerComponent(Component):
         super(DrumSequencerComponent, self).on_enabled_changed()
         if self.is_enabled():
             self._select_initial_pattern()
-            self._arm_track()
+            if self._record_mode:
+                self._arm_track()
         else:
             self._disarm_track()
             self._reset_interaction()
 
     def _arm_track(self):
-        # Implicit arm (like Push) so the play area's notes reach the track.
+        # Implicit arm (like Push) so the play area's notes reach the track in record mode.
         track = self._track
         if liveobj_valid(track) and track.can_be_armed and not track.arm:
             track.implicit_arm = True
@@ -177,7 +181,7 @@ class DrumSequencerComponent(Component):
             self.__on_clip_slots_changed.subject = track
             self._update_drum_rack()
             self._update_clip_slots()
-            if self.is_enabled():
+            if self.is_enabled() and self._record_mode:
                 self._arm_track()
 
     @listens('devices')
@@ -279,7 +283,16 @@ class DrumSequencerComponent(Component):
             # Follow the playhead to the next page, unless another page is being looked at.
             if step is not None and (previous is None or previous // NUM_STEPS == self._page):
                 self._page = step // NUM_STEPS
+            self._sounding_notes = self._notes_sounding_at(step)
             self._update_leds()
+
+    def _notes_sounding_at(self, step):
+        """Pitches the pattern is playing at a step, gate length included."""
+        if step is None:
+            return frozenset()
+        return frozenset(
+            note.pitch for start, notes in self._steps.items() for note in notes
+            if start <= step < start + max(1, int(round(note.duration / self.step_length))))
 
     def _current_playhead_step(self):
         clip = self._clip
@@ -329,6 +342,7 @@ class DrumSequencerComponent(Component):
         self._steps = steps
         self._page = clamp(self._page, 0, self._num_pages() - 1)
         self._playhead_step = self._current_playhead_step()
+        self._sounding_notes = self._notes_sounding_at(self._playhead_step)
         self._update_leds()
 
     def _step_pitches(self, step):
@@ -433,7 +447,8 @@ class DrumSequencerComponent(Component):
         for button in self.matrix:
             row, col = button.coordinate
             note = self._play_note(row, col) if self._pad_role(row, col) == 'play' else None
-            if note is not None:
+            # Play-area pads only sound on the track in record mode; otherwise they just select.
+            if note is not None and self._record_mode:
                 button.set_mode(PlayableControl.Mode.playable_and_listenable)
                 button.identifier = note
                 button.channel = PLAY_CHANNEL
@@ -616,6 +631,11 @@ class DrumSequencerComponent(Component):
     @record_button.pressed
     def record_button(self, _):
         self._record_mode = not self._record_mode
+        if self._record_mode:
+            self._arm_track()
+        else:
+            self._disarm_track()
+        self._update_pad_modes()
         self._update_leds()
 
     @prev_page_button.pressed
@@ -738,6 +758,8 @@ class DrumSequencerComponent(Component):
             return ASSIGNED_NOTE
         if note in self._held_notes:
             return PRESSED_PAD
+        if note in self._sounding_notes:
+            return SOUNDING_PAD
         if note == self._selected_note:
             return WHITE
         rack = self._drum_rack

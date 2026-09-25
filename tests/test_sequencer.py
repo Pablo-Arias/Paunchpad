@@ -26,10 +26,10 @@ session_before = dict(led.state())
 tap(cs, 'cc', 97)
 check('Sequencer button -> sequencer mode', cs._main_modes.selected_mode == 'sequencer', cs._main_modes.selected_mode)
 check('Sequencer LED on, Session LED dim', led.get('cc', 97).get(0) == 3 and led.get('cc', 93).get(0) == 1, (led.get('cc', 97), led.get('cc', 93)))
-check('Track 1 implicitly armed', T0.implicit_arm is True)
+check('Record off: Track 1 not armed', T0.implicit_arm is False)
 e = pads[7][0]
-check('play pad (bottom-left) translated to note 36, channel 9', e._msg_identifier == 36 and e._msg_channel == 8, (e._msg_identifier, e._msg_channel))
-check('play pad forwarding non-consuming', e.script_forwarding == ScriptForwarding.non_consuming, e.script_forwarding)
+check('Record off: play pad silent (not translated to the track)', e._msg_identifier == 11 and e._msg_channel == 0, (e._msg_identifier, e._msg_channel))
+check('Record off: play pad consumed by the script', e.script_forwarding == ScriptForwarding.exclusive, e.script_forwarding)
 check('step pad keeps its note', pads[0][0]._msg_identifier == 81, pads[0][0]._msg_identifier)
 check('pattern = slot 1 clip', seq._clip is T0.clip_slots[0].clip)
 check('Steps view button lit', led.get('cc', 79).get(0) == 3, led.get('cc', 79))
@@ -84,15 +84,23 @@ clip.is_playing = True; clip.playing_position = 0.5
 check('playhead white on step 3', led.get('note', step_pad(2)).get(0) == 3, led.get('note', step_pad(2)))
 clip.playing_position = 0.75
 check('playhead moves to step 4', led.get('note', step_pad(3)).get(0) == 3 and led.get('note', step_pad(2)).get(0) == 0)
+clip.playing_position = 1.0
+check('pattern plays 38 at step 5 -> its pad lights green', led.get('note', pad(7, 2)).get(0) == 21, led.get('note', pad(7, 2)))
+check('pads not playing stay unlit/track colour', led.get('note', pad(7, 1)).get(0) != 21, led.get('note', pad(7, 1)))
+clip.playing_position = 1.25
+check('one step later (gate 1) -> no longer lit green', led.get('note', pad(7, 2)).get(0) != 21, led.get('note', pad(7, 2)))
 clip.is_playing = False; clip.playing_position = 0.0
+check('stopped -> no sounding pads', not seq._sounding_notes)
 
-tap(cs, 'cc', 80)
-check('Up: base +16 (pad -> 52)', pads[7][0]._msg_identifier == 52, pads[7][0]._msg_identifier)
-tap(cs, 'cc', 91)
-check('Left: base -4 (pad -> 48)', pads[7][0]._msg_identifier == 48, pads[7][0]._msg_identifier)
-tap(cs, 'cc', 92); tap(cs, 'cc', 70)
-check('Right + Down back to 36', pads[7][0]._msg_identifier == 36)
-check('right 4x4 starts at 52', pads[7][4]._msg_identifier == 52, pads[7][4]._msg_identifier)
+tap(cs, 'cc', 80); tap(cs, 'note', pad(7, 0))
+check('Up: base +16 (pad selects 52)', seq._selected_note == 52, seq._selected_note)
+tap(cs, 'cc', 91); tap(cs, 'note', pad(7, 0))
+check('Left: base -4 (pad selects 48)', seq._selected_note == 48, seq._selected_note)
+tap(cs, 'cc', 92); tap(cs, 'cc', 70); tap(cs, 'note', pad(7, 0))
+check('Right + Down back to 36', seq._selected_note == 36)
+tap(cs, 'note', pad(7, 4))
+check('right 4x4 starts at 52', seq._selected_note == 52, seq._selected_note)
+tap(cs, 'note', pad(7, 2))
 
 # Velocity view (scene button 4 = CC 59)
 tap(cs, 'cc', 59)
@@ -142,7 +150,7 @@ song.is_playing = True
 tap(cs, 'note', step_pad(0))
 check('new pattern clip is launched when Live is playing', T0.clip_slots[5].has_clip and T0.clip_slots[5].clip.fired == 1)
 song.is_playing = False
-check('adding a step creates a 2-bar clip in slot 6', T0.clip_slots[5].has_clip and T0.clip_slots[5].clip.loop_end == 8.0 and notes(T0.clip_slots[5].clip) == [(0.0, 36)],
+check('adding a step creates a 2-bar clip in slot 6', T0.clip_slots[5].has_clip and T0.clip_slots[5].clip.loop_end == 8.0 and notes(T0.clip_slots[5].clip) == [(0.0, 38)],
       notes(T0.clip_slots[5].clip) if T0.clip_slots[5].has_clip else None)
 
 # Loop length changes in Live, pages
@@ -159,7 +167,7 @@ tap(cs, 'note', step_pad(0))
 check('tap on page 2 adds at beat 8', (8.0, 38) in notes(), notes())
 press(cs, 'cc', 90); tap(cs, 'cc', 91); release(cs, 'cc', 90)
 check('Shift+Left -> page 1', seq._page == 0)
-check('Shift+Right did not move drum area', pads[7][0]._msg_identifier == 36)
+check('Shift+Right did not move drum area', seq._base_note == 36)
 clip.is_playing = True
 clip.playing_position = 7.75
 clip.playing_position = 8.0
@@ -176,6 +184,10 @@ before = notes()
 tap(cs, 'cc', 10)
 check('Record toggles record mode, LED red', seq._record_mode and led.get('cc', 10).get(0) == 5, led.get('cc', 10))
 check('Record in sequencer does not start session record', not song.session_record)
+check('Record on: Track 1 armed', T0.implicit_arm is True)
+check('Record on: play pad sounds (note 36, channel 9, non-consuming)',
+      (pads[7][0]._msg_identifier, pads[7][0]._msg_channel, pads[7][0].script_forwarding) == (36, 8, ScriptForwarding.non_consuming),
+      (pads[7][0]._msg_identifier, pads[7][0]._msg_channel, pads[7][0].script_forwarding))
 clip.playing_position = 1.1  # just after step 5 (beat 1.0)
 press(cs, 'note', pad(7, 1), 90); release(cs, 'note', pad(7, 1))
 rec = [n for n in clip._notes if n.pitch == 37]
@@ -190,6 +202,7 @@ check('record when not playing adds nothing', not [n for n in clip._notes if n.p
 tap(cs, 'cc', 10)
 tap(cs, 'note', pad(7, 3))
 check('Record off: pad selects sound again', seq._selected_note == 39 and not seq._record_mode)
+check('Record off: pads silent again, Track 1 disarmed', pads[7][0]._msg_identifier == 11 and T0.implicit_arm is False)
 clip.loop_end = 4.0
 
 # Every step pad reaches the step grid (regression: drum-note collisions)

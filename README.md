@@ -51,17 +51,19 @@ This list is updated as the project moves forward.
 | Sequencer button enters it · Session button leaves it | ✅ |
 | Controls Track 1: its first 8 clip slots are the 8 patterns | ✅ |
 | 32 steps (top half) · play area of two 4×4 drum grids (bottom half) | ✅ |
-| Play area plays sound on Track 1 (track armed automatically while in the sequencer) | ✅ |
+| Play area plays sound on Track 1 in record mode (track armed automatically while Record is on) | ✅ |
+| Record off: play-area pads are silent and only select the sound | 🧪 |
 | Select a sound, then tap steps to place or remove it (grid shows only the selected sound) | ✅ |
 | Hold a pad + tap steps, or hold a step + tap pads, to assign notes | 🧪 |
 | White playhead | ✅ |
+| Play-area pads light green while the pattern plays their sound (for the note's gate length) | 🧪 |
 | Play launches the selected pattern (and starts Live) or stops | ✅ |
 | Gate length: hold a step, press a later step | 🧪 |
 | Clear + step clears it · Duplicate + step, then another step, copies it | 🧪 |
 | Up/Down move the drum grids by 16 notes · Left/Right by 4 | 🧪 |
 | Follows loop length and start changes made in Live | 🧪 |
 | Loops longer than 32 steps: pages follow the playhead · Shift+Left/Right changes page | 🧪 |
-| Record button: record mode (pads record to the nearest step with their velocity) or select mode | 🧪 |
+| Record button: record mode (pads sound and record to the nearest step with their velocity) or select mode (pads silent, select only) | 🧪 |
 | Patterns view: select/launch · Shift + pattern selects without launching · Clear/Duplicate patterns | 🧪 |
 | Pattern Settings view: sync rate (1/4 … 1/32T) and pattern end point | 🧪 |
 | Velocity view: 16-level slider for the selected step | 🧪 |
@@ -98,7 +100,7 @@ This list is updated as the project moves forward.
    | Output | **Launchpad Pro MK3 (LPProMK3 MIDI)** |
 
    Ports:
-   - **LPProMK3 MIDI (input):** Remote ✔, **Track ✔** (needed so the sequencer's play area sounds on Track 1).
+   - **LPProMK3 MIDI (input):** Remote ✔, **Track ✔** (needed so the sequencer's play area sounds on Track 1 in record mode).
    - **LPProMK3 MIDI (output):** Remote ✔, Track ✘, Sync ✘.
    - **LPProMK3 DAW (input and output):** everything ✘.
    - Don't load the stock *Launchpad_Pro_MK3* script at the same time.
@@ -157,7 +159,7 @@ Press **Sequencer** to enter and **Session** to leave. The sequencer edits Track
 
 | Control | Action |
 |---|---|
-| Play-area pad | Plays the sound. Record off: selects it (white). Record on: records it |
+| Play-area pad | Record off: selects the sound (white), silently. Record on: plays and records it |
 | Step (tap) | Toggle the selected sound on that step |
 | Hold pad + tap steps | Toggle that sound on those steps |
 | Hold step + tap pads | Toggle those sounds on that step (they show red while the step is held) |
@@ -169,9 +171,9 @@ Press **Sequencer** to enter and **Session** to leave. The sequencer edits Track
 | ← → | Move the drum grids by 4 notes |
 | Shift + ← → | Previous / next page (loops longer than 32 steps) |
 | **Play** | Launch the selected pattern (starts Live). Press again to stop |
-| **Record** | Toggle record mode (red). Pads played while the pattern runs go on the nearest step, with their velocity |
+| **Record** | Toggle record mode (red). In record mode pads sound, and pads played while the pattern runs go on the nearest step with their velocity. Record off = select mode: pads are silent |
 
-**Colours:** steps with the selected sound are in the track colour, the playhead is white, and gate steps are green. Pads with a sound are in the track colour, the selected pad is white, empty Drum Rack pads are off, and pressed pads are green.
+**Colours:** steps with the selected sound are in the track colour, the playhead is white, and gate steps are green. Pads with a sound are in the track colour, the selected pad is white, empty Drum Rack pads are off, and pads light **green** when you press them or when the pattern plays their sound (for as long as the note's gate lasts).
 
 **Views** (scene launch buttons, top to bottom, as labelled on the LPP):
 
@@ -232,9 +234,11 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 - **Steps** are positions from the clip's `loop_start`, spaced by the sync rate (default 1/16). The number of steps comes from the loop length, and the view shows 32 at a time (one page).
 - **Playhead** follows the clip's `playing_position`.
 - **Play area sound:**
-  - Each play-area pad is a `PlayableControl` in *playable and listenable* mode. Live's MIDI map translates the pad's note to the drum note on **channel 9** and passes it to the track, and the script also gets a copy to select or record the sound.
+  - In record mode, each play-area pad is a `PlayableControl` in *playable and listenable* mode. Live's MIDI map translates the pad's note to the drum note on **channel 9** and passes it to the track, and the script also gets a copy to record the sound.
+  - With Record off, the pads are *listenable* only: no translation, so they don't reach the track and only select.
   - The separate channel matters. On channel 1, a translated drum note (for example 52) would clash with the pad that really sends note 52, and Live would send that pad's presses to the wrong place.
-  - While in the sequencer, Track 1 is armed automatically (`implicit_arm`, like Push) so it hears the pads.
+  - While Record is on in the sequencer, Track 1 is armed automatically (`implicit_arm`, like Push) so it hears the pads.
+- **Pad feedback:** each time the playhead moves to a new step, the script works out which sounds are playing (notes that started on that step or earlier and are still within their gate length) and lights their pads green.
 - **Leaving the sequencer** returns every pad to its programmer-mode note.
 
 ---
@@ -266,7 +270,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 ```
 cd tests
 /opt/local/bin/python3.11 test_session.py     # session mode: 70 checks
-/opt/local/bin/python3.11 test_sequencer.py   # sequencer: 83 checks
+/opt/local/bin/python3.11 test_sequencer.py   # sequencer: 90 checks
 ```
 
 Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE_APP` if Live isn't in `/Applications/Ableton Live 12 Suite.app`. The tests don't replace trying it on the device: real timing and audio only happen in Live.
@@ -279,7 +283,7 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 |---|---|
 | Launchpad dark or not responding | Control Surface input/output must be the **LPProMK3 MIDI** port, not DAW |
 | Pad pressure (aftertouch) reaches armed tracks | Pad presses themselves are handled by the script, but aftertouch passes through. Turn aftertouch off in the Launchpad's settings, or set other tracks' MIDI input to something other than the Launchpad |
-| Play area silent in the sequencer | Turn Track ✔ on for the LPProMK3 MIDI input. Track 1 must be a MIDI track with an instrument and its input on All Channels or channel 9 |
+| Play area silent in the sequencer | Pads only sound with **Record on** (with Record off they just select). Turn Track ✔ on for the LPProMK3 MIDI input. Track 1 must be a MIDI track with an instrument and its input on All Channels or channel 9 |
 | Sounds are late | Use wired audio output and a small buffer; Bluetooth adds about 200 ms |
 | No playhead | The pattern clip has to be playing: press Play in the sequencer, or launch the clip |
 
@@ -295,3 +299,5 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `46f0690` | Play launches the pattern; only the selected sound's steps shown; empty pads unlit |
 | `7177075` | Follows Live loop changes; pages; Record toggles record/select mode |
 | `c28e4a9` | Play-area notes on channel 9 (fixed the dead 4th step row) |
+| `f9a4369` | README |
+| next | Pads light while the pattern plays them; with Record off, pads are silent and select only |
