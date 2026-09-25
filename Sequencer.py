@@ -27,6 +27,9 @@ MAX_BASE_NOTE = 112
 CONTROL_COLUMNS = (4, 5, 6, 7)
 NUM_CONTROLLED_PARAMETERS = 4
 RAMP_INTERVAL = 0.02
+# Held sound controls update from Live's millisecond timer (Live's regular
+# script updates only come every ~100 ms, which makes sweeps feel steppy).
+RAMP_TIMER_MS = 15
 DEFAULT_VELOCITY = 100
 # Play-area notes are translated onto their own MIDI channel (9), so a drum
 # note never collides with the programmer-mode note of another pad.
@@ -128,6 +131,7 @@ class DrumSequencerComponent(Component):
         self._logged_controls = None
         self._ramp_task = self._tasks.add(task.loop(task.sequence(task.wait(RAMP_INTERVAL), task.run(self._tick_ramps))))
         self._ramp_task.kill()
+        self._ramp_timer = Live.Base.Timer(callback=self._tick_ramps, interval=RAMP_TIMER_MS, repeat=True)
         self.__on_provided_device_changed.subject = device_provider
         self._target_track_index = target_track_index
         self._track = None
@@ -553,6 +557,7 @@ class DrumSequencerComponent(Component):
         self._ramps.pop((row, col), None)
         if not self._ramps:
             self._ramp_task.kill()
+            self._ramp_timer.stop()
         self._update_leds()
 
     def _on_step_pressed(self, step):
@@ -697,8 +702,11 @@ class DrumSequencerComponent(Component):
         if parameter is not None:
             self._ramps[(row, col)] = ParameterRamp(parameter, direction, button.velocity, self._clock())
             self._ramp_task.restart()
+            self._ramp_timer.start()
 
     def _tick_ramps(self):
+        # Called by the fast timer and, as a fallback, by the component's tasks.
+        # Ramps move by elapsed time, so extra ticks don't change the speed.
         now = self._clock()
         for ramp in list(self._ramps.values()):
             ramp.tick(now)
@@ -706,6 +714,11 @@ class DrumSequencerComponent(Component):
     def _stop_ramps(self):
         self._ramps = {}
         self._ramp_task.kill()
+        self._ramp_timer.stop()
+
+    def disconnect(self):
+        self._ramp_timer.stop()
+        super(DrumSequencerComponent, self).disconnect()
 
     def _on_setting_pressed(self, row, col):
         if self._view == PATTERN_SETTINGS:

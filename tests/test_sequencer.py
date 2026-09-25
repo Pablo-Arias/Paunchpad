@@ -282,6 +282,8 @@ freq.value = 0.5
 hard_tap = PC.MAX_SPEED * PC.TAP_TIME
 soft_tap = PC.MIN_SPEED * PC.TAP_TIME
 check('taps are small: hard <= 2%, soft <= 0.2%', hard_tap <= 0.02 and soft_tap <= 0.002, (hard_tap, soft_tap))
+timer = seq._ramp_timer
+check('fast ramp timer (<= 20 ms, repeating), idle until a pad is held', timer.interval <= 20 and timer.repeat and not timer.running, (timer.interval, timer.running))
 press(cs, 'note', pad(4, 5), 127); release(cs, 'note', pad(4, 5))
 check('hard tap on + raises Filter Freq by one hard nudge', abs(freq.value - (0.5 + hard_tap)) < 1e-6, freq.value)
 press(cs, 'note', pad(4, 5), 1); release(cs, 'note', pad(4, 5))
@@ -293,19 +295,25 @@ res = param(38, 'Filter Res')          # parameter 2: row 1, pads 3-4
 res.value = 0.2
 press(cs, 'note', pad(4, 7), 1)
 check('held control pad lights white', led.get('note', pad(4, 7)).get(0) == 3, led.get('note', pad(4, 7)))
+check('holding starts the fast timer', timer.running)
+v = res.value; now[0] += 0.015; timer.callback()
+check('each 15 ms timer tick moves the value a tiny amount (< 1%)', 0 < res.value - v < 0.01, res.value - v)
 advance(0.1)
 v_hold_delay = res.value
 advance(1.0)
 soft_rate = res.value - v_hold_delay
 release(cs, 'note', pad(4, 7)); advance(0.5)
 check('release stops the change', abs(res.value - (v_hold_delay + soft_rate)) < 1e-9)
+check('release stops the fast timer', not timer.running)
 check('soft hold moves slowly (MIN_SPEED/s)', abs(soft_rate - PC.MIN_SPEED) < 0.01, soft_rate)
 res.value = 0.2
 press(cs, 'note', pad(4, 7), 127); advance(0.1); start = res.value; advance(0.3)
 hard_rate = (res.value - start) / 0.3
 release(cs, 'note', pad(4, 7))
 check('hard hold moves at MAX_SPEED/s', abs(hard_rate - PC.MAX_SPEED) < 0.05, hard_rate)
-check('hard hold changes <= 4% per 100 ms Live update', PC.MAX_SPEED * 0.1 <= 0.04)
+check('hard hold changes < 1% per 15 ms timer tick', PC.MAX_SPEED * 0.015 < 0.01)
+hard_sweep, soft_sweep = 1 / PC.MAX_SPEED, 1 / PC.MIN_SPEED
+check('full sweep: hard ~1.7 s, soft ~25 s', 1.5 < hard_sweep < 2.0 and 20 < soft_sweep < 30, (hard_sweep, soft_sweep))
 press(cs, 'note', pad(4, 7), 127); advance(4.0); release(cs, 'note', pad(4, 7))
 check('value clamps at max', res.value == 1.0, res.value)
 press(cs, 'note', pad(4, 6), 127); advance(4.0); release(cs, 'note', pad(4, 6))

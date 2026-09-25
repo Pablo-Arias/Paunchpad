@@ -56,11 +56,15 @@ Live.MidiMap = MidiMap
 
 
 class _Timer(object):
-    def __init__(self, callback=None, interval=0, repeat=False, start=False): self.callback = callback
-    def start(self): pass
-    def stop(self): pass
-    def restart(self): pass
-    running = False
+    instances = []
+
+    def __init__(self, callback=None, interval=0, repeat=False, start=False):
+        self.callback, self.interval, self.repeat, self.running = callback, interval, repeat, False
+        _Timer.instances.append(self)
+
+    def start(self): self.running = True
+    def stop(self): self.running = False
+    def restart(self): self.running = True
 
 
 Base = _Mod('Live.Base')

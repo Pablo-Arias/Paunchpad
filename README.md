@@ -177,7 +177,7 @@ Press **Sequencer** to enter and **Session** to leave. The sequencer edits Track
 | ↑ ↓ | Previous / next bank of 16 drum pads |
 | ← → | Shift the drum pads by 4 notes (one row) |
 | Shift + ← → | Previous / next page (loops longer than 32 steps) |
-| Blue pad (−) / red pad (+), bottom-right | Lower / raise one of the selected sound's first 4 blue-hand parameters (P1–P4 in the diagram). Tap = small nudge, hold = keeps moving. The harder you hit, the faster: soft ≈ 50 s for the full range, hard ≈ 3 s. A tap moves 0.1% (soft) to about 1.75% (hard). On/off and switch-type parameters step one value at a time. The pad turns white while held |
+| Blue pad (−) / red pad (+), bottom-right | Lower / raise one of the selected sound's first 4 blue-hand parameters (P1–P4 in the diagram). Tap = small nudge, hold = keeps moving. The harder you hit, the faster: soft ≈ 25 s for the full range, hard ≈ 1.7 s. A tap moves 0.1% (soft) to about 2% (hard). Holding sweeps smoothly (about 66 updates a second). On/off and switch-type parameters step one value at a time. The pad turns white while held |
 | **Play** | Launch the selected pattern (starts Live). Press again to stop |
 | **Record** | Toggle record mode (red). In record mode pads sound, and pads played while the pattern runs go on the nearest step with their velocity. Record off = select mode: pads are silent |
 
@@ -265,7 +265,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
   - The separate channel matters. On channel 1, a translated drum note (for example 52) would clash with the pad that really sends note 52, and Live would send that pad's presses to the wrong place.
   - While Record is on in the sequencer, Track 1 is armed automatically (`implicit_arm`, like Push) so it hears the pads.
 - **Sound controls (`ParameterControl.py`):**
-  - Each held control pad runs a `ParameterRamp`. A press moves the parameter by `speed × 0.05 s` straight away. After 0.15 s of holding it keeps moving at `speed` (fraction of the range per second), where speed goes exponentially from 0.02/s (velocity 1) to 0.35/s (velocity 127), so soft hits give fine control. Live updates the script about every 100 ms, so even the hardest hit moves only about 3.5% per update. Change `MIN_SPEED`, `MAX_SPEED` and `TAP_TIME` in `ParameterControl.py` to adjust the feel. Stepped (quantized) parameters move one value per press and repeat every 0.4–0.08 s while held.
+  - Each held control pad runs a `ParameterRamp`. A press moves the parameter by `speed × 0.03 s` straight away, then keeps moving it at `speed` (fraction of the range per second) while held. Speed goes exponentially from 0.04/s (velocity 1) to 0.6/s (velocity 127), so soft hits give fine control. Live's regular script updates only come every ~100 ms, which felt steppy, so held pads are driven by a 15 ms `Live.Base.Timer` (the same timer Ableton's Push 2 and Move scripts use), and even the hardest hit moves under 1% per tick. Change `MIN_SPEED`, `MAX_SPEED` and `TAP_TIME` in `ParameterControl.py` to adjust the feel. Stepped (quantized) parameters move one value per press and repeat every 0.4–0.08 s while held.
   - The parameters are Live's "best of" bank for the device (`_Generic.Devices.best_of_parameter_bank`), the same 8 a generic controller gets under the blue hand. Devices without a definition use their first parameters, as do devices whose bank names aren't found (for example renamed Drum Rack macros).
   - The target is the selected pad's chain device, looked up directly. Setting `song.appointed_device` isn't enough on its own: Live's device tracking keeps the blue hand on a Drum Rack with macro mappings.
 - **Pad feedback:** each time the playhead moves to a new step, the script works out which sounds are playing (notes that started on that step or earlier and are still within their gate length) and lights their pads green.
@@ -301,7 +301,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 ```
 cd tests
 /opt/local/bin/python3.11 test_session.py     # session mode: 70 checks
-/opt/local/bin/python3.11 test_sequencer.py   # sequencer: 131 checks
+/opt/local/bin/python3.11 test_sequencer.py   # sequencer: 136 checks
 ```
 
 Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE_APP` if Live isn't in `/Applications/Ableton Live 12 Suite.app`. The tests don't replace trying it on the device: real timing and audio only happen in Live.
@@ -338,3 +338,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `266257d` | Reselecting the control surface reloads the script's files; the load line in Log.txt shows which version is running |
 | `0fa00cf` | Finer sound controls: slower ramps (3–50 s full range) and smaller taps |
 | `6dbbf51` | Velocity/Probability per sound and per step, with an 8-pad slider on the lower-left 4×4 |
+| next | Smoother, faster sound controls: 15 ms timer, sweeps 1.7–25 s |
