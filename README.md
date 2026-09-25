@@ -68,7 +68,7 @@ This list is updated as the project moves forward.
 | Clear + step clears it · Duplicate + step, then another step, copies it | 🧪 |
 | Up/Down change the 16-pad bank · Left/Right shift by 4 | 🧪 |
 | Follows loop length and start changes made in Live | 🧪 |
-| Loops longer than 32 steps: pages follow the playhead · Shift+Left/Right changes page | 🧪 |
+| Loops longer than 32 steps: pages follow the playhead · Shift+Left/Right changes page and pins the view there (Shift+Left/Right to the playing page, or restarting playback, follows again) | 🧪 |
 | Record button: record mode (pads sound and record to the nearest step with their velocity) or select mode (pads silent, select only) | 🧪 |
 | Patterns view: select/launch · Shift + pattern selects without launching · Clear/Duplicate patterns | 🧪 |
 | Pattern Settings view: sync rate (1/4 … 1/32T) and pattern end point | 🧪 |
@@ -275,7 +275,7 @@ right column: 1 Patterns · 2 Steps (this grid) · 3 Pattern Settings   (same as
 
 - **Adding the first note:** if the slot is empty, a 1-bar clip is created, and launched if Live is playing.
 - **Rows:** the bottom row starts on the root note from C3 up, following Live's key and scale (Live 12 Scale settings).
-- **Playhead:** a green column (white over notes). The view follows it to the next page, unless you're looking at another page.
+- **Playhead:** a green column (white over notes). The view follows it from page to page. Choosing a page by hand (loop pad, Left/Right) **pins the view** on that page so you can edit it while the loop plays. Tapping the playing page (the green loop pad) follows again, and so does starting playback.
 - **Following the selected slot:** Live has no listener for the highlighted clip slot, so the sequencer follows the detail clip (instant when you click a clip) and checks the selected slot every 0.2 s (for empty slots).
 
 ## How it works
@@ -360,8 +360,8 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 ```
 cd tests
 /opt/local/bin/python3.11 test_session.py     # session mode: 78 checks
-/opt/local/bin/python3.11 test_sequencer.py   # drum sequencer: 202 checks
-/opt/local/bin/python3.11 test_melodic.py     # melodic sequencer: 65 checks
+/opt/local/bin/python3.11 test_sequencer.py   # drum sequencer: 204 checks
+/opt/local/bin/python3.11 test_melodic.py     # melodic sequencer: 72 checks
 ```
 
 Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE_APP` if Live isn't in `/Applications/Ableton Live 12 Suite.app`. The tests don't replace trying it on the device: real timing and audio only happen in Live.
@@ -414,3 +414,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `b61b96a` | Fix crash at load: no listener for Song.View.highlighted_clip_slot in Live; follow detail clip + poll. Mock Song.View now only allows Live's real listeners |
 | `0b27183` | `__init__.py` unloads all package modules on load (new files like Melodic.py were never reloaded) |
 | `fe1e7ef` | Melodic sequencer: Patterns / Steps / Pattern Settings on the right column, as in the drum sequencer |
+| next | Choosing a page by hand pins the view (both sequencers); the playing page or a new playback follows again |

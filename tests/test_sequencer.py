@@ -268,6 +268,11 @@ check('page follows playhead into page 2', seq._page == 1 and led.get('note', st
 press(cs, 'cc', 90); tap(cs, 'cc', 91); release(cs, 'cc', 90)
 clip.playing_position = 8.25
 check('manual page choice not overridden while playhead elsewhere', seq._page == 0)
+for pos in (0.5, 7.5, 8.0, 9.0):
+    clip.playing_position = pos
+check('pinned page stays even when the playhead passes through it and leaves', seq._page == 0, seq._page)
+press(cs, 'cc', 90); tap(cs, 'cc', 92); release(cs, 'cc', 90)
+check('Shift+Right to the playing page follows again', seq._follow and seq._page == 1)
 clip.loop_start = 4.0
 check('loop start moved -> steps re-read from new start', seq._pattern_start() == 4.0 and seq._num_steps() == 48)
 clip.loop_start = 0.0

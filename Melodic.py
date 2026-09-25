@@ -74,6 +74,7 @@ class MelodicSequencerComponent(Component):
         self._duplicate_source = None
         self._row_offset = None       # index into the scale notes of the bottom row
         self._page = 0
+        self._follow = True           # the view follows the playhead until a page is chosen by hand
         self._notes = []              # notes in the loop: (start step, length in steps, note)
         self._playhead_step = None
         self._held_cells = []         # (step, pitch) in press order
@@ -166,6 +167,8 @@ class MelodicSequencerComponent(Component):
 
     @listens('is_playing')
     def __on_song_is_playing_changed(self):
+        if self.song.is_playing:
+            self._follow = True  # a new playback follows the playhead again
         self._update_leds()
 
     # --- Scale ------------------------------------------------------------
@@ -248,8 +251,7 @@ class MelodicSequencerComponent(Component):
         if step != self._playhead_step:
             previous = self._playhead_step
             self._playhead_step = step
-            # Follow the playhead to the next page, unless another page is being looked at.
-            if step is not None and (previous is None or previous // STEPS_PER_PAGE == self._page):
+            if step is not None and self._follow:
                 self._page = step // STEPS_PER_PAGE
             self._update_leds()
 
@@ -384,7 +386,7 @@ class MelodicSequencerComponent(Component):
             first = self._page // WIDTH * WIDTH + self._held_loop_pads[0]
             self._set_loop_pages(min(first, page), max(first, page))
         elif page < self._num_pages() or not liveobj_valid(self._clip):
-            self._page = page
+            self._show_page(page)
         self._held_loop_pads.append(col)
 
     def _set_loop_pages(self, first, last):
@@ -506,13 +508,19 @@ class MelodicSequencerComponent(Component):
 
     @left_button.pressed
     def left_button(self, _):
-        self._page = max(0, self._page - 1)
+        self._show_page(max(0, self._page - 1))
         self._update_leds()
 
     @right_button.pressed
     def right_button(self, _):
-        self._page = min(self._num_pages() - 1, self._page + 1)
+        self._show_page(min(self._num_pages() - 1, self._page + 1))
         self._update_leds()
+
+    def _show_page(self, page):
+        # Choosing a page by hand pins the view there; choosing the playing page follows again.
+        self._page = page
+        playing_page = self._playhead_step // STEPS_PER_PAGE if self._playhead_step is not None else None
+        self._follow = playing_page is None or page == playing_page
 
     @play_button.pressed
     def play_button(self, _):

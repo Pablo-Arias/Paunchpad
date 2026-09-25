@@ -134,6 +134,20 @@ check('playhead over a note: white', cell(6, 2) == 3)
 check('loop row: playing page green', cell(7, 0) == 21, cell(7, 0))
 clip.playing_position = 2.0
 check('page follows the playhead', mel._page == 1 and cell(5, 0) == 27, (mel._page, cell(5, 0)))
+tap(cs, 'note', pad(7, 0))
+check('choosing another page pins the view there', mel._page == 0 and not mel._follow)
+for pos in (2.25, 3.75, 4.0, 5.0, 2.0, 2.5):
+    clip.playing_position = pos
+check('pinned: the view stays on page 1 while the playhead moves', mel._page == 0, mel._page)
+check('...and the playing page shows green on the loop row', cell(7, 1) == 21, [cell(7, cc) for cc in range(8)])
+tap(cs, 'note', pad(7, 1))
+check('tapping the playing (green) page follows again', mel._follow and mel._page == 1)
+clip.playing_position = 4.0
+check('following: the view moves on with the playhead', mel._page == 2, mel._page)
+tap(cs, 'cc', 91)
+check('Left pins too', not mel._follow and mel._page == 1)
+song.is_playing = False; song.is_playing = True
+check('restarting playback follows again', mel._follow)
 clip.is_playing = False
 song.is_playing = False
 f = slot.fired

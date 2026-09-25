@@ -174,6 +174,7 @@ class DrumSequencerComponent(Component):
         self._selected_note = DEFAULT_BASE_NOTE
         self._pattern_index = 0
         self._page = 0
+        self._follow = True
         self._record_mode = False
         self._mute_combo_used = False
         self._sync_rates = {}
@@ -376,8 +377,7 @@ class DrumSequencerComponent(Component):
         if step != self._playhead_step:
             previous = self._playhead_step
             self._playhead_step = step
-            # Follow the playhead to the next page, unless another page is being looked at.
-            if step is not None and (previous is None or previous // NUM_STEPS == self._page):
+            if step is not None and self._follow:
                 self._page = step // NUM_STEPS
             self._sounding_notes = self._notes_sounding_at(step)
             self._update_leds()
@@ -929,6 +929,8 @@ class DrumSequencerComponent(Component):
 
     @listens('is_playing')
     def __on_song_is_playing_changed(self):
+        if self.song.is_playing:
+            self._follow = True  # a new playback follows the playhead again
         self._update_leds()
 
     @record_button.pressed
@@ -946,7 +948,10 @@ class DrumSequencerComponent(Component):
         self._set_page(self._page + 1)
 
     def _set_page(self, page):
+        # Choosing a page by hand pins the view there; choosing the playing page follows again.
         self._page = clamp(page, 0, self._num_pages() - 1)
+        playing_page = self._playhead_step // NUM_STEPS if self._playhead_step is not None else None
+        self._follow = playing_page is None or self._page == playing_page
         self._reset_interaction()
         self._update_leds()
 
