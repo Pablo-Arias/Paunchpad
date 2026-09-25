@@ -549,4 +549,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `f021785` | Fix notes stretching / not removable: a pad's release now ends the cell it pressed, and the view never changes page under a held pad |
 | `80a5540` | Melodic: Up/Down = octave (Shift = note), hold a note + Up/Down moves it, tap a loop pad pins the page (tap again to follow) |
 | `30b0981` | Throw pads: hold to send the selected sound to Drum Rack return chain 1–4 (Shift = latch) |
-| next | Melodic: Duplicate + loop pads copies a page, Clear + loop pad erases one |
+| `85370da` | Melodic: Duplicate + loop pads copies a page, Clear + loop pad erases one |
