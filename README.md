@@ -344,4 +344,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `6dbbf51` | Velocity/Probability per sound and per step, with an 8-pad slider on the lower-left 4×4 |
 | `d603915` | Smoother, faster sound controls: 15 ms timer, sweeps 1.7–25 s |
 | `6c73e06` | Selected step flashes reliably (no resends); Velocity/Probability slider moved to the lower-right, below the sound controls |
-| next | Session button always returns to the clips (leaves grid fader modes) |
+| `38fc040` | Session button always returns to the clips (leaves grid fader modes) |
