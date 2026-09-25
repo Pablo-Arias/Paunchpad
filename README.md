@@ -55,6 +55,7 @@ This list is updated as the project moves forward.
 | Sound controls (bottom-right 4×4): blue −/red + pads for the selected sound's first 4 blue-hand parameters, speed depends on velocity (soft = slow, hard = fast), tap = nudge, hold = continuous | 🧪 |
 | Selecting a sound moves Live's blue hand to its device; selecting a pad in Live syncs back | 🧪 |
 | Selecting a sound on the Launchpad shows its device in Live (selects Track 1, opens the Drum Rack chain and the device view) | 🧪 |
+| Mute sounds: hold Print to Clip + tap a drum pad (Drum Rack pad mute). Muted pads are red, still light green when their notes play, and pulse red when selected | 🧪 |
 | Play area plays sound on Track 1 in record mode (track armed automatically while Record is on) | ✅ |
 | Record off: play-area pads are silent and only select the sound | 🧪 |
 | Select a sound, then tap steps to place or remove it (grid shows only the selected sound) | ✅ |
@@ -176,6 +177,7 @@ Press **Sequencer** to enter and **Session** to leave. The sequencer edits Track
 | Hold step + press a later step | Gate length (green). Press the same end step again to reset to 1 step |
 | Clear + step | Clear the step |
 | Clear + pad | Remove that sound from the whole pattern |
+| Print to Clip + pad | Mute / unmute that sound (the Drum Rack pad's mute) |
 | Duplicate + step, then other steps | Copy the step (keep Duplicate held to paste several times) |
 | ↑ ↓ | Previous / next bank of 16 drum pads |
 | ← → | Shift the drum pads by 4 notes (one row) |
@@ -184,7 +186,7 @@ Press **Sequencer** to enter and **Session** to leave. The sequencer edits Track
 | **Play** | Launch the selected pattern (starts Live). Press again to stop |
 | **Record** | Toggle record mode (red). In record mode pads sound, and pads played while the pattern runs go on the nearest step with their velocity. Record off = select mode: pads are silent |
 
-**Colours:** steps with the selected sound are in the track colour, the playhead is white, and gate steps are green. Pads with a sound are in the track colour, the selected pad is white, empty Drum Rack pads are off, and pads light **green** when you press them or when the pattern plays their sound (for as long as the note's gate lasts). Sound controls are blue (−) and red (+), and unlit when the device under the blue hand has no such parameter.
+**Colours:** steps with the selected sound are in the track colour, the playhead is white, and gate steps are green. Pads with a sound are in the track colour, the selected pad is white, empty Drum Rack pads are off, and pads light **green** when you press them or when the pattern plays their sound (for as long as the note's gate lasts). **Muted** sounds are red (pulsing red when selected), and still light green when the pattern plays them, so you can see their notes are still there. Sound controls are blue (−) and red (+), and unlit when the device under the blue hand has no such parameter.
 
 **Views** (scene launch buttons, top to bottom, as labelled on the LPP):
 
@@ -196,7 +198,8 @@ Press **Sequencer** to enter and **Session** to leave. The sequencer edits Track
 | 4 Velocity | Edit one sound on one step (see below). Slider levels = velocity 16, 32 … 127 |
 | 5 Probability | Edit one sound on one step (see below). Slider levels = 12.5%, 25% … 100% (first row full = 50%, both rows = 100%) |
 | 6 Mutation | Edit one sound on one step (see below). Level 1 = no mutation … level 8 = each hit plays up to 100 velocity softer, at random (Live 12's velocity range on the note). Unlike the LPP, it varies dynamics, not which note plays: Live notes have no pitch randomisation |
-| 7–8 | Micro Steps, Print to Clip: not implemented. Print to Clip isn't needed, because steps are written straight into Live clips |
+| 7 Micro Steps | Not implemented |
+| 8 Print to Clip | **Mute button** (lit dim red): hold it and tap a drum pad to mute/unmute that sound. Printing isn't needed, because steps are written straight into Live clips |
 
 **Velocity, Probability and Mutation views** (per sound, per step):
 ```
@@ -310,7 +313,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 ```
 cd tests
 /opt/local/bin/python3.11 test_session.py     # session mode: 78 checks
-/opt/local/bin/python3.11 test_sequencer.py   # sequencer: 162 checks
+/opt/local/bin/python3.11 test_sequencer.py   # sequencer: 174 checks
 ```
 
 Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE_APP` if Live isn't in `/Applications/Ableton Live 12 Suite.app`. The tests don't replace trying it on the device: real timing and audio only happen in Live.
@@ -353,3 +356,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `2aff695` | Selected step flashes quickly (script timer); slider re-reads notes after edits and follows the selected step |
 | `8803c96` | Mutation view (Live 12 velocity range); velocity slider in the track colour |
 | `9816fc5` | Selecting a sound shows its device in Live's device view |
+| next | Mute sounds with Print to Clip + pad; muted pads red, still light when played |

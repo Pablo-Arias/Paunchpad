@@ -68,6 +68,10 @@ OUT_OF_RANGE_NOTES = Rgb.RED_HALF.midi_value
 PEACH = Rgb.CREAM.midi_value
 PROBABILITY_COLOR = Rgb.PURPLE.midi_value
 MUTATION_COLOR = Rgb.AQUA.midi_value
+MUTED_PAD = Rgb.RED.midi_value
+# Print to Clip isn't needed (steps are written straight into clips), so it's
+# the mute modifier: hold it and tap a drum pad to mute/unmute that sound.
+MUTE_BUTTON_COLOR = Rgb.RED_HALF.midi_value
 DECREASE_COLOR = Rgb.BLUE.midi_value
 INCREASE_COLOR = Rgb.RED.midi_value
 HELD_CONTROL_COLOR = WHITE
@@ -244,6 +248,7 @@ class DrumSequencerComponent(Component):
         devices = self._track.devices if liveobj_valid(self._track) else []
         self._drum_rack = find_if(lambda d: d.can_have_drum_pads, devices)
         self.__on_drum_chains_changed.replace_subjects(self._drum_rack.drum_pads if self._drum_rack else [])
+        self.__on_drum_pad_mute_changed.replace_subjects(self._drum_rack.drum_pads if self._drum_rack else [])
         self.__on_rack_selected_pad_changed.subject = self._drum_rack.view if self._drum_rack else None
         self._update_leds()
 
@@ -263,6 +268,10 @@ class DrumSequencerComponent(Component):
 
     @listens_group('chains')
     def __on_drum_chains_changed(self, _):
+        self._update_leds()
+
+    @listens_group('mute')
+    def __on_drum_pad_mute_changed(self, _):
         self._update_leds()
 
     @listens('color')
@@ -632,6 +641,9 @@ class DrumSequencerComponent(Component):
     def _on_play_pad_pressed(self, note, velocity):
         if note is None:
             return
+        if self.view_buttons[PRINT_TO_CLIP].is_pressed:
+            self._toggle_mute(note)
+            return
         if self._held_steps and self._view == STEPS:
             step = self._held_steps[0]
             self._toggle_notes(step, [note])
@@ -644,6 +656,17 @@ class DrumSequencerComponent(Component):
             self._record_note(note, velocity)
         else:
             self._select_note(note)
+
+    def _toggle_mute(self, note):
+        # Mutes the Drum Rack pad itself: silent at once, shown in Live, steps kept.
+        rack = self._drum_rack
+        pad = rack.drum_pads[note] if rack is not None else None
+        if liveobj_valid(pad):
+            pad.mute = not pad.mute
+
+    def _is_muted(self, note):
+        rack = self._drum_rack
+        return rack is not None and rack.drum_pads[note].mute
 
     def _record_note(self, note, velocity):
         # Quantize to the nearest step, so hits slightly early still land on the beat.
@@ -959,6 +982,8 @@ class DrumSequencerComponent(Component):
         for button in self.view_buttons:
             if button.index == self._view:
                 button.color = WHITE
+            elif button.index == PRINT_TO_CLIP:
+                button.color = MUTE_BUTTON_COLOR
             else:
                 button.color = DIM if button.index in AVAILABLE_VIEWS else BLACK
         self.up_button.enabled = self._base_note < MAX_BASE_NOTE
@@ -1027,7 +1052,9 @@ class DrumSequencerComponent(Component):
         if note in self._held_notes:
             return PRESSED_PAD
         if note in self._sounding_notes:
-            return SOUNDING_PAD
+            return SOUNDING_PAD  # muted pads light too, showing their notes still run
+        if self._is_muted(note):
+            return pulse(MUTED_PAD) if note == self._selected_note else MUTED_PAD
         if note == self._selected_note:
             return WHITE
         rack = self._drum_rack
