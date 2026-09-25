@@ -410,4 +410,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `e9703bf` | Muted sounds: dim red, flash bright red (never green), red steps |
 | `296b426` | Push-style melodic step sequencer on the Projects button |
 | `b61b96a` | Fix crash at load: no listener for Song.View.highlighted_clip_slot in Live; follow detail clip + poll. Mock Song.View now only allows Live's real listeners |
-| next | `__init__.py` unloads all package modules on load (new files like Melodic.py were never reloaded) |
+| `0b27183` | `__init__.py` unloads all package modules on load (new files like Melodic.py were never reloaded) |
