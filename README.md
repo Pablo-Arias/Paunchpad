@@ -845,3 +845,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `f3a2541` | LFO mode on Shift + Sequencer (was Shift + Chord); a status-bar message when it opens |
 | `70a0e9a` | Melodic: long notes need a 0.3 s hold, so fast programming no longer stretches notes |
 | `84c151a` | LFO mode: Duplicate + Quantise works whichever button is let go first |
+| `d8051cb` | LFO mode: pads use their Custom mode pad's control automatically |
