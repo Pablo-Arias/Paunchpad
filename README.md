@@ -759,3 +759,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `601eeb2` | `Config.py`: any mode on any top-row button (press or Shift), extra sequencers; fixes Shift + Note from Custom mode |
 | `9d93318` | Melodic: after a root change the grid stays with the notes (no octave jump) |
 | `718834e` | Scale pads read the current scale by name, so every change transposes (not only the first) |
+| `b54794a` | Custom mode: Up / Down move the last selected scene row (lit brighter) |
