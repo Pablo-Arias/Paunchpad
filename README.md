@@ -803,3 +803,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `8401497` | Melodic: arrows light for notes above / below, the rows jump to a clip's notes, off-scale notes are flagged |
 | `7b044ee` | Drum: record sound controls and throws as clip automation (Shift + Record); Clear, hand moves, Duplicate; rainbow for automated pads |
 | `6848140` | LFO mode (Shift + Chord): 64 slow LFOs (25 s to 4 s) on Live controls; tap Quantise for the rate view |
+| `f141c2a` | LFO mode: 8 shapes on the bottom row (random = one per LFO); pads follow their LFO's wave, in Custom mode's colours |
