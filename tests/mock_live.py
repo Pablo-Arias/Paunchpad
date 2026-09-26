@@ -126,6 +126,11 @@ class Parameter(LiveObj):
 
     def __str__(self): return '%s=%.2f' % (self.name, self.value)
 
+    def re_enable_automation(self):
+        # Live: back from "overridden" (2) to playing its automation (1).
+        self.automation_state = 1
+        self.reenabled = self.__dict__.get('reenabled', 0) + 1
+
     def str_for_value(self, value):
         # Mixer volumes and sends show dB, on a curve like Live's (0.85 = 0 dB).
         if self.name == 'Volume' or self.name.startswith('Send'):

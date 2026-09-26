@@ -819,6 +819,7 @@ class DrumSequencerComponent(Component):
         ramp = self._ramps.pop((row, col), None)
         if ramp is not None:
             self._automation.forget(ramp._parameter)
+            self._finish_recording(ramp._parameter)
         if not self._ramps:
             self._ramp_task.kill()
             if not self._automation_timer_needed():
@@ -985,6 +986,7 @@ class DrumSequencerComponent(Component):
                 send.value = value
                 self._record_automation(send)     # back down, from here on
                 self._automation.forget(send)
+                self._finish_recording(send)
 
     def _end_all_throws(self):
         for pad in list(self._throws):
@@ -1000,6 +1002,7 @@ class DrumSequencerComponent(Component):
             send.value = self._latched_sends.pop(send)
             self._record_automation(send)
             self._automation.forget(send)
+            self._finish_recording(send)
         else:
             if self._automation_record:
                 self._begin_recording(send)
@@ -1215,6 +1218,21 @@ class DrumSequencerComponent(Component):
         self._show_envelope(clip, parameter)
         self._show_message('Paunchpad: recording %s automation' % name)
         logger.info('Paunchpad automation: recording %s into the pattern at beat %.2f', name, clip.playing_position)
+
+    def _finish_recording(self, parameter):
+        # Setting a parameter while it has automation makes Live override it (grey,
+        # "Re-Enable Automation"), so the envelope just recorded wouldn't play back.
+        # Letting go of the control hands it back to its automation.
+        if not (self._automation_record and liveobj_valid(parameter)):
+            return
+        if AutomationRecorder.envelope(self._clip, parameter) is None:
+            return
+        try:
+            parameter.re_enable_automation()
+            logger.info('Paunchpad automation: %s recorded; its automation plays back (state %s)',
+                        automation_name(parameter), getattr(parameter, 'automation_state', '?'))
+        except (AttributeError, RuntimeError) as e:
+            logger.info('Paunchpad automation: could not re-enable the automation of %s (%s)', automation_name(parameter), e)
 
     def _show_envelope(self, clip, parameter):
         # Live's clip view, on this pattern, showing this parameter's envelope.

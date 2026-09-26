@@ -342,6 +342,7 @@ The slider shows and sets the value of the **selected sound's note on the select
 - **Playing an automated parameter by hand** (recording off) deletes its automation: you take it over. The same goes for a throw pad on an automated send.
 - **Duplicate + step, then other steps** copies the automation of every sound over that step too. Duplicating a pattern copies its automation (Live's clip duplicate does).
 - **You see what's recorded:** touching a control while recording opens the pattern in Live's clip view with that parameter's envelope showing, and the status bar says `recording Bass Drum: Level automation`. If the pattern isn't playing, it says so instead (`… not recorded - automation records while the pattern plays (press Play)`). Log.txt has a `Paunchpad automation:` line for each.
+- **Plays back straight away:** the script moves the parameter while writing it (so you hear it), and Live treats that as overriding its automation (grey, *Re-Enable Automation*). Letting go of the control re-enables that parameter's automation, so what you just recorded plays back.
 - The pattern must be playing for anything to be recorded. Code: `Automation.py`, using Live's clip envelope API (`create_automation_envelope`, `insert_step`, as Ableton's Push and Move scripts do).
 
 #### Throw pads
@@ -707,12 +708,12 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 
 ## Testing
 
-`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **801 checks** in eight files:
+`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **803 checks** in eight files:
 
 | File | Covers | Checks |
 |---|---|---|
 | `test_session.py` | Session mode: clip and scene launch, navigation, overview, track select, Record Arm / Mute / Solo / Stop Clip, Volume / Pan / Sends / Device faders (velocity glide, micro values), transport, Shift functions | 95 |
-| `test_sequencer.py` | Drum sequencer: steps, pages, patterns, Pattern Settings, Velocity / Probability / Mutation / Micro Steps views, sound controls, note repeat, throw pads, mute, record mode, the hidden arm and other armed tracks, recording automation (touch, throws, Clear, hand moves, Duplicate, rainbow) | 282 |
+| `test_sequencer.py` | Drum sequencer: steps, pages, patterns, Pattern Settings, Velocity / Probability / Mutation / Micro Steps views, sound controls, note repeat, throw pads, mute, record mode, the hidden arm and other armed tracks, recording automation (touch, throws, Clear, hand moves, Duplicate, rainbow) | 284 |
 | `test_melodic.py` | Melodic sequencer: notes and lengths, pages (follow / pin, double-tap, loop any page, switching at the end of the playing page), Duplicate / Clear / Shift (randomise) + page, Pattern Settings (loop, rate, root, scale), octaves, Shift not left stuck | 161 |
 | `test_live_setup.py` | The five sequencers together: one track each, track locks (saved in the Set, moving tracks), selecting a track to relock, following the playing clip, a key change moving the playing clips' notes | 71 |
 | `test_config.py` | `Config.py`: both formats (one line per button, and (press, Shift) pairs), modes moved between buttons and Shift slots, a new sequencer, start tracks, a button left empty, mistakes skipped and logged, a broken config, the shipped defaults | 17 |

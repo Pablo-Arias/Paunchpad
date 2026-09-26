@@ -685,6 +685,7 @@ values = [env.value_at_time(i * 0.0625 + 0.01) for i in range(9)]
 check('...and writes its value at the playhead as it moves (rising)', all(b >= a_ for a_, b in zip(values, values[1:])) and values[-1] > 0.5,
       [round(v_, 3) for v_ in values])
 check('...only while touched: later in the pattern it keeps the untouched value', env.value_at_time(3.0) == 0.5)
+check('...letting go hands the parameter back to its automation (Live would show it overridden)', freq.__dict__.get('reenabled', 0) >= 1)
 res = param(38, 'Filter Res'); res.value = 0.2
 pclip.is_playing = False
 press(cs, 'note', pad(4, 7), 127); tick_at(1.0); release(cs, 'note', pad(4, 7))
@@ -702,6 +703,7 @@ senv = pclip.automation_envelope(send1)
 check('a throw records the send up while held...', senv is not None and senv.value_at_time(2.01) == 1.0 and senv.value_at_time(2.13) == 1.0,
       senv and sorted(senv.steps.items()))
 check('...and back down where it was released', senv.value_at_time(2.26) == 0.1 and senv.value_at_time(0.5) == 0.1)
+check('...and the send plays its automation back after the throw', send1.__dict__.get('reenabled', 0) >= 1)
 other = pclip.create_automation_envelope(param(36, 'Filter Freq'))
 press(cs, 'cc', 60); tap(cs, 'note', pad(4, 5)); release(cs, 'cc', 60)
 check('Clear + a sound control: that parameter\'s automation deleted, the others kept',
