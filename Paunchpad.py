@@ -383,7 +383,8 @@ class Paunchpad(ControlSurface):
             layer=Layer(
                 matrix='clip_launch_matrix',
                 row_buttons='scene_launch_buttons',
-                page_buttons='track_select_buttons',
+                column_buttons='track_select_buttons',
+                shift_column_buttons='track_select_buttons_with_shift',
                 up_button='up_button',
                 down_button='down_button',
                 shift_up_button='up_button_with_shift',
@@ -438,4 +439,8 @@ class Paunchpad(ControlSurface):
     @listens('selected_mode')
     def __on_mixer_mode_changed(self, mode):
         if mode in GRID_MIXER_MODES and self._main_modes.selected_mode in GRID_MAIN_MODES:
+            self._main_modes.selected_mode = 'session'
+        elif mode != 'track_select' and self._main_modes.selected_mode == 'custom_controls':
+            # Record Arm / Mute / Solo / Stop Clip act on the track buttons, which are
+            # the column buttons in Custom mode: go to Session for them.
             self._main_modes.selected_mode = 'session'

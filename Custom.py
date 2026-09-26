@@ -97,18 +97,20 @@ def set_normalized(target, amount):
 
 class CustomModeComponent(Component):
     """
-    Custom mode (Shift + Custom), after the LPP MK3's custom modes: 8 pages on the
-    track select buttons. Page 1: the 64 pads are sliders. Hold a pad to raise its
-    value (faster the harder you hit, like the sound controls); scene buttons raise
-    a row, Up/Down raise/lower all 64. Shift or Clear + pad zeroes it, Shift + scene
+    Custom mode (Shift + Custom), after the LPP MK3's custom modes (8 pages; only
+    page 1 is used for now). Page 1: the 64 pads are sliders. Hold a pad to raise
+    its value (faster the harder you hit, like the sound controls); scene buttons
+    raise a row, the buttons below the pads a column, Up/Down all 64. Shift or Clear + pad zeroes it, Shift + scene
     a row, Shift + Up/Down all 64 to max/0; Duplicate + pad copies a value to other
     pads. Quantise + pad links the pad to the Live control clicked last, so the pad
     moves that control (and follows it); unlinked pads just keep their own value.
     Links and values are saved in the Live Set.
     """
     matrix = control_matrix(VelocityButtonControl)
-    row_buttons = control_list(ButtonControl, control_count=WIDTH)
-    page_buttons = control_list(ButtonControl, control_count=NUM_PAGES)
+    row_buttons = control_list(ButtonControl, control_count=WIDTH)      # scene buttons: one per row
+    column_buttons = control_list(ButtonControl, control_count=WIDTH)   # row below the pads: one per column
+    shift_column_buttons = control_list(ButtonControl, control_count=WIDTH)  # the same with Shift held
+    page_buttons = control_list(ButtonControl, control_count=NUM_PAGES)  # not assigned for now (page 1 only)
     up_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
     down_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
     shift_up_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
@@ -129,7 +131,7 @@ class CustomModeComponent(Component):
         self._links = [[None] * NUM_PADS for _ in range(NUM_PAGES)]
         self._ramps = {}                # key -> [ParameterRamp]
         self._held_pads = set()
-        self._row_presses = {}          # scene button -> (time, direction, row was all at max, values)
+        self._line_presses = {}         # ('row' | 'col', index) -> (time, direction, line was all at max)
         self._link_colors = {}          # linked parameter -> RGB of its track
         self._duplicate_source = None
         self._pad_colors = {}
@@ -208,37 +210,75 @@ class CustomModeComponent(Component):
 
     # --- Rows, all pads, pages -----------------------------------------------
 
-    def _row_pads(self, row):
-        return [row * WIDTH + col for col in range(WIDTH)]
+    # Scene buttons act on rows, the buttons below the pads on columns, the same way:
+    # hold = raise slowly, Shift + hold = lower slowly, Shift + tap = 0, a tap on a
+    # line that's all at max = 0, Clear + button = 0.
+
+    def _line_pads(self, key):
+        kind, index = key
+        if kind == 'row':
+            return [index * WIDTH + col for col in range(WIDTH)]
+        return [row * WIDTH + index for row in range(WIDTH)]
 
     @row_buttons.pressed
     def row_buttons(self, button):
-        if not self._is_slider_page():
-            return
-        pads = self._row_pads(button.index)
-        if self.clear_button.is_pressed:
-            self._set_row(button.index, 0.0)
-            return
-        # Hold: raise the row slowly (Shift: lower it). A quick tap jumps, on release.
-        direction = -1 if self.shift_button.is_pressed else 1
-        at_max = all(normalized(self._target(index)) >= 1.0 - 1e-6 for index in pads)
-        self._row_presses[button.index] = (self._clock(), direction, at_max,
-                                           [self._target(index).value for index in pads])
-        self._start_ramp(('row', button.index), pads, direction, BUTTON_VELOCITY)
+        self._on_line_pressed(('row', button.index))
 
     @row_buttons.released
     def row_buttons(self, button):
-        self._stop_ramp(('row', button.index))
-        press = self._row_presses.pop(button.index, None)
+        self._on_line_released(('row', button.index))
+
+    @column_buttons.pressed
+    def column_buttons(self, button):
+        self._on_line_pressed(('col', button.index))
+
+    @column_buttons.released
+    def column_buttons(self, button):
+        self._on_line_released(('col', button.index))
+
+    # Shift + a button below the pads arrives on its own (Shift combination) element.
+    @shift_column_buttons.pressed
+    def shift_column_buttons(self, button):
+        self._on_line_pressed(('col', button.index))
+
+    @shift_column_buttons.released
+    def shift_column_buttons(self, button):
+        self._on_line_released(('col', button.index))
+
+    def _on_line_pressed(self, key):
+        if not self._is_slider_page():
+            return
+        pads = self._line_pads(key)
+        if self.clear_button.is_pressed:
+            self._set_line(key, 0.0)
+            return
+        direction = -1 if self.shift_button.is_pressed else 1
+        at_max = all(normalized(self._target(index)) >= 1.0 - 1e-6 for index in pads)
+        self._line_presses[key] = (self._clock(), direction, at_max)
+        self._start_ramp(key, pads, direction, BUTTON_VELOCITY)
+
+    def _on_line_released(self, key):
+        self._stop_ramp(key)
+        press = self._line_presses.pop(key, None)
         if press is None:
             return
-        pressed_at, direction, at_max, _ = press
+        pressed_at, direction, at_max = press
         if self._clock() - pressed_at <= TAP_TIME and (direction < 0 or at_max):
-            # Tap: Shift = row to 0; without Shift, a row that was all at max goes to 0.
-            self._set_row(button.index, 0.0)
+            # Tap: Shift = line to 0; without Shift, a line that was all at max goes to 0.
+            self._set_line(key, 0.0)
 
-    def _set_row(self, row, amount):
-        for index in self._row_pads(row):
+    @shift_button.released
+    def shift_button(self, _):
+        # Shift let go before a button pressed with it: that button's release never
+        # arrives (it came through the Shift combination), and it would stay
+        # "pressed" (a column lowering forever, the next Shift + press ignored).
+        # Release those buttons here.
+        for button in list(self.shift_column_buttons) + [self.shift_up_button, self.shift_down_button]:
+            if button.is_pressed:
+                button._release_button()
+
+    def _set_line(self, key, amount):
+        for index in self._line_pads(key):
             self._set_to(self._target(index), amount)
         self._update_leds()
 
@@ -325,7 +365,7 @@ class CustomModeComponent(Component):
     def _stop_all_ramps(self):
         self._ramps = {}
         self._held_pads = set()
-        self._row_presses = {}
+        self._line_presses = {}
         self._ramp_timer.stop()
 
     def _tick_ramps(self):
@@ -358,7 +398,7 @@ class CustomModeComponent(Component):
             if self._pad_colors.get((row, col)) != color:
                 self._pad_colors[(row, col)] = color
                 button.color = color
-        for button in self.row_buttons:
+        for button in list(self.row_buttons) + list(self.column_buttons):
             button.color = ROW_BUTTON if self._is_slider_page() else BLACK
         for button in self.page_buttons:
             if button.index == self._page:

@@ -109,9 +109,10 @@ This list is updated as the project moves forward.
 ### Custom mode (Shift + Custom)
 | Feature | Status |
 |---|---|
-| 8 custom pages on the track select buttons (like the LPP MK3's custom modes); page 1 = 64 slider pads, pages 2–8 not set up yet | 🧪 |
+| Page 1 = 64 slider pads (the LPP MK3 has 8 custom pages; choosing other pages isn't assigned yet) | 🧪 |
 | Hold a pad to raise its value, faster the harder you hit (same feel as the drum sequencer's sound controls); brightness shows the value | 🧪 |
-| Scene button: hold = raise the row slowly, tap on a row that's all at max = back to 0 · Shift + scene: tap = row to 0, hold = lower slowly · Up/Down held = raise/lower all 64 · Shift + Up/Down = all 64 to max/0 | 🧪 |
+| Scene buttons act on rows and the buttons below the pads on columns: hold = raise slowly, tap on a line that's all at max = back to 0 · Shift + hold = lower slowly, Shift + tap = 0 · Shift + scene: tap = row to 0, hold = lower slowly · Up/Down held = raise/lower all 64 · Shift + Up/Down = all 64 to max/0 | 🧪 |
+| Volume, Pan, Sends, Device, Record Arm, Mute, Solo, Stop Clip (bottom row) work straight from Custom mode (they switch to Session) | 🧪 |
 | Shift or Clear + pad = 0 · Duplicate + pad, then pads = copy the value | 🧪 |
 | Quantise + pad = link the pad to the control clicked last in Live (two-way; pads without a link keep their own 0–127 value). Linked pads light in the colour of the track the control is on | 🧪 |
 | Values and links saved in the Live Set (links follow moved tracks) | 🧪 |
@@ -357,20 +358,20 @@ right column: 1 Patterns · 2 Steps (this grid) · 3 Pattern Settings   (same as
 
 ### Custom mode (Shift + Custom)
 
-Hold **Shift** and press **Custom** to enter (the Custom button turns blue); press **Custom** alone for melodic sequencer A, or **Session** to leave. Like the LPP MK3's custom modes, there are **8 pages**, chosen with the **track select buttons** (the row just below the grid): the selected page is white. **Page 1** turns the 64 pads into sliders; pages 2–8 aren't set up yet.
+Hold **Shift** and press **Custom** to enter (the Custom button turns blue); press **Custom** alone for melodic sequencer A, or **Session** to leave. **Page 1** turns the 64 pads into sliders. (The LPP MK3 has 8 custom pages; buttons for choosing other pages aren't assigned yet.) The **scene buttons** (right) control rows and the **buttons just below the pads** control columns, in the same way. The **bottom row** (Record Arm, Mute, Solo, Volume, Pan, Sends, Device, Stop Clip) works straight from Custom mode: it switches to Session with that mode, since its per-track actions use the row below the pads.
 
 Each pad holds a value, and its brightness shows it. On its own it's a 0–127 value (blue); **linked** to a Live control it *is* that control, and follows it when you move it with the mouse. Linked pads light in the colour of the **track the control is on**: a knob on return A is return A's colour, Track 2's Send A or volume is Track 2's colour, and a control inside a rack takes the rack's track colour. At full value the colour matches that track's clips on the session grid. (A track colour changed while Custom mode is shown is picked up on the next page change or visit.)
 
 | Action | Result |
 |---|---|
 | Hold a pad | Raise its value while held. The harder you hit, the faster (soft ≈ 25 s for the full range, hard ≈ 1.7 s), as with the drum sequencer's sound controls. White while held |
-| Hold a scene button (right column) | Raise that row slowly while held (medium speed: the side buttons send no velocity) |
-| Tap a scene button when the whole row is at the maximum | Back to 0 at once (released within 0.3 s counts as a tap) |
+| Hold a scene button (right column) / a button below the pads | Raise that row / column slowly while held (medium speed: these buttons send no velocity) |
+| Tap it when the whole row / column is at the maximum | Back to 0 at once (released within 0.3 s counts as a tap) |
 | Hold **Up** / **Down** | Raise / lower all 64 (medium speed) |
 | **Shift + Up** / **Shift + Down** | All 64 to the maximum / to 0, at once |
 | **Shift** + pad, or **Clear** + pad | That pad to 0 (a linked control to its minimum) |
-| **Shift** + tap a scene button | That row to 0 at once (Clear + scene button too) |
-| **Shift** + hold a scene button | Lower that row slowly while held |
+| **Shift** + tap a scene button / a button below the pads | That row / column to 0 at once (Clear + the button too) |
+| **Shift** + hold a scene button / a button below the pads | Lower that row / column slowly while held (letting go of Shift first stops it) |
 | Hold **Duplicate**, tap a pad, then tap other pads | Copy the first pad's value onto them (keep Duplicate held to paste several times) |
 | Click a control in Live, then **Quantise** + pad | Link the pad to that control. Live's status bar confirms (for example `pad 5-5 -> Auto Filter: Frequency`) |
 | **Quantise** + a linked pad (same control, or nothing clicked) | Unlink it |
@@ -565,7 +566,7 @@ cd tests
 /opt/local/bin/python3.11 test_sequencer.py   # drum sequencer: 257 checks
 /opt/local/bin/python3.11 test_melodic.py     # melodic sequencer: 156 checks
 /opt/local/bin/python3.11 test_live_setup.py  # the five sequencers together: 45 checks
-/opt/local/bin/python3.11 test_custom.py      # Custom mode: 46 checks
+/opt/local/bin/python3.11 test_custom.py      # Custom mode: 57 checks
 ```
 
 Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE_APP` if Live isn't in `/Applications/Ableton Live 12 Suite.app`. The tests don't replace trying it on the device: real timing and audio only happen in Live.

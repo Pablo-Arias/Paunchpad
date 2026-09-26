@@ -28,7 +28,7 @@ press(cs, 'cc', SHIFT); tap(cs, 'cc', 96); release(cs, 'cc', SHIFT)
 check('Shift + Custom -> Custom mode', cs._main_modes.selected_mode == 'custom_controls', cs._main_modes.selected_mode)
 H.tick(cs, 2)
 check('Custom button lit blue', led.get('cc', 96).get(0) == 41, led.get('cc', 96))
-check('page buttons (track select row): page 1 white, others dim', [led.get('cc', i).get(0) for i in range(101, 109)] == [3] + [1] * 7,
+check('column buttons (row below the pads) lit like the scene buttons', [led.get('cc', i).get(0) for i in range(101, 109)] == [led.get('cc', 89).get(0)] * 8,
       [led.get('cc', i).get(0) for i in range(101, 109)])
 check('all 64 pads start at 0, faintly lit', val(0, 0) == 0 and led.get('note', pad(0, 0)).get(0) not in (0, None), led.get('note', pad(0, 0)))
 
@@ -78,6 +78,29 @@ check('...tap again when the whole row is at max: back to 0', all(val(2, col) ==
 press(cs, 'cc', 69); run(0.5); release(cs, 'cc', 69)
 check('holding past the tap time: the row stays where the slow rise got to', all(0 < val(2, col) < 127 for col in range(8)))
 press(cs, 'cc', SHIFT); tap(cs, 'cc', 69); release(cs, 'cc', SHIFT)
+
+# Column buttons (row below the pads): same as the scene buttons, on columns
+press(cs, 'cc', 103); run(1.0); release(cs, 'cc', 103)
+col3 = [val(r, 2) for r in range(8)]
+check('holding a column button raises that column slowly', all(5 < v < 60 for v in col3) and val(0, 3) == 0.0 or all(5 < v < 60 for v in col3[1:]), col3)
+check('...other columns untouched', val(4, 3) == 0.0 and val(4, 1) == 0.0, (val(4, 3), val(4, 1)))
+before = val(4, 2)
+press(cs, 'cc', SHIFT); press(cs, 'cc', 103); run(0.5); release(cs, 'cc', 103); release(cs, 'cc', SHIFT)
+check('Shift + hold a column button lowers it slowly', 0 < val(4, 2) < before, (before, val(4, 2)))
+press(cs, 'cc', SHIFT); press(cs, 'cc', 103); run(0.5); release(cs, 'cc', SHIFT)
+held = val(4, 2); run(0.5)
+check('Shift let go first: the column stops moving', val(4, 2) == held and not cus._ramps, (held, val(4, 2)))
+release(cs, 'cc', 103)
+check('...and the next Shift + press works (nothing stuck)', not any(b.is_pressed for b in cus.shift_column_buttons))
+press(cs, 'cc', SHIFT); tap(cs, 'cc', 103); release(cs, 'cc', SHIFT)
+check('Shift + tap a column button: column to 0', all(val(r, 2) == 0.0 for r in range(8)))
+for r in range(8): cus._target(r * 8 + 6).value = 127.0
+tap(cs, 'cc', 107)
+check('tap a column button when the column is all at max: back to 0', all(val(r, 6) == 0.0 for r in range(8)))
+tap(cs, 'cc', 107)
+check('a plain tap otherwise is just a nudge (no jump to max)', all(0 < val(r, 6) < 5 for r in range(8)))
+press(cs, 'cc', SHIFT); tap(cs, 'cc', 107); release(cs, 'cc', SHIFT)
+press(cs, 'cc', SHIFT); tap(cs, 'note', pad(0, 0)); release(cs, 'cc', SHIFT)
 
 # Up / Down held: all 64; Shift + Up / Down: all to max / 0
 press(cs, 'cc', UP); run(1.0); release(cs, 'cc', UP)
@@ -145,15 +168,6 @@ check('a knob on return A is lit in return A\'s colour', led.get('note', pad(5, 
 check('a device parameter pad takes its track\'s colour', led.get('note', pad(4, 5)).get(0) == lit(T[3].color, param.value),
       (led.get('note', pad(4, 5)), lit(T[3].color, param.value)))
 
-# Pages
-tap(cs, 'cc', 102)
-check('page button 2 -> page 2 (not set up yet: dark, Live says so)', cus._page == 1 and led.get('note', pad(0, 0)).get(0) == 0 and 'page 2 is not set up' in c.messages[-1],
-      c.messages[-1:])
-tap(cs, 'note', pad(0, 0))
-check('...its pads do nothing', val(0, 0, 1) == 0.0)
-tap(cs, 'cc', 101)
-check('back to page 1: values and links kept', cus._page == 0 and cus._links[0][36] is vol and led.get('note', pad(4, 4)).get(0) not in (0, None))
-
 # Saved in the Live Set, restored when it's reopened (even if tracks move)
 press(cs, 'note', pad(7, 0), 127); run(0.5); release(cs, 'note', pad(7, 0))
 saved_value = val(7, 0)
@@ -175,6 +189,19 @@ tap(cs, 'cc', 4)
 check('Volume from Custom mode -> session + volume faders', cs._main_modes.selected_mode == 'session' and cs._mixer_modes.selected_mode == 'volume')
 press(cs, 'cc', SHIFT); tap(cs, 'cc', 96); release(cs, 'cc', SHIFT)
 check('Custom mode drops the faders', cs._mixer_modes.selected_mode == 'track_select' and cs._main_modes.selected_mode == 'custom_controls')
+for cc, mode in ((6, 'sends'), (7, 'device'), (5, 'pan')):
+    press(cs, 'cc', SHIFT); tap(cs, 'cc', 96); release(cs, 'cc', SHIFT)
+    tap(cs, 'cc', cc)
+    check('%s straight from Custom mode -> session + %s' % (mode.title(), mode), cs._main_modes.selected_mode == 'session' and cs._mixer_modes.selected_mode == mode,
+          (cs._main_modes.selected_mode, cs._mixer_modes.selected_mode))
+    tap(cs, 'cc', cc)
+for cc, mode in ((2, 'mute'), (3, 'solo'), (1, 'arm')):
+    press(cs, 'cc', SHIFT); tap(cs, 'cc', 96); release(cs, 'cc', SHIFT)
+    tap(cs, 'cc', cc)
+    check('%s from Custom mode -> session, track buttons %s tracks' % (mode.title(), mode), cs._main_modes.selected_mode == 'session' and cs._mixer_modes.selected_mode != 'track_select',
+          (cs._main_modes.selected_mode, cs._mixer_modes.selected_mode))
+    tap(cs, 'cc', cc)
+press(cs, 'cc', SHIFT); tap(cs, 'cc', 96); release(cs, 'cc', SHIFT)
 tap(cs, 'cc', 96)
 check('Custom (no Shift) -> melodic sequencer A', cs._main_modes.selected_mode == 'custom')
 tap(cs, 'cc', 93)
