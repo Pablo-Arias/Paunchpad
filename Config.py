@@ -20,20 +20,23 @@
 # 'melodic D', 'melodic bass'... Each mode can be on one button only, and each
 # sequencer keeps its own track, pattern and view.
 
+# Each line reads  button: mode.  Change only the mode on the right (in quotes,
+# or None), and keep the button names, colons and commas as they are.
 BUTTONS = {
-    'Note':              'drum A',
-    'Shift + Note':      'note mode',
+    # button               mode it opens
+    'Note':              'drum A',        # Note: drum sequencer A
+    'Shift + Note':      'note mode',     # Shift + Note: Note mode
 
-    'Chord':             'drum B',
-    'Shift + Chord':     None,
+    'Chord':             'drum B',        # Chord: drum sequencer B
+    'Shift + Chord':     None,            # Shift + Chord: nothing
 
-    'Custom':            'melodic A',
-    'Shift + Custom':    'custom mode',
+    'Custom':            'melodic A',     # Custom: melodic sequencer A
+    'Shift + Custom':    'custom mode',   # Shift + Custom: Custom mode
 
-    'Sequencer':         'melodic B',
+    'Sequencer':         'melodic B',     # Sequencer: melodic sequencer B
     'Shift + Sequencer': None,
 
-    'Projects':          'melodic C',
+    'Projects':          'melodic C',     # Projects: melodic sequencer C
     'Shift + Projects':  None,
 }
 

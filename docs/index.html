@@ -495,21 +495,25 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
   <h3>How to change the buttons</h3>
   <ol class="steps">
     <li><b>Open <code>Config.py</code></b> in the Paunchpad folder (<code>~/Music/Ableton/User Library/Remote Scripts/Paunchpad/</code>) with any text editor, such as TextEdit or VS Code. In TextEdit, choose <i>Format → Make Plain Text</i> first.</li>
-    <li><b>Edit <code>BUTTONS</code>.</b> There's one line per button, and one per button pressed while holding <kbd>Shift</kbd>. Put a mode on each line. This is the default:
+    <li><b>Choose what each button opens, in <code>BUTTONS</code>.</b> <code>BUTTONS</code> is the list that decides which mode opens when you press one of the five top-row buttons (Note, Chord, Custom, Sequencer, Projects). Each button has <b>two lines</b>: one for pressing it on its own, and one for pressing it while holding <kbd>Shift</kbd>. That gives you ten places to put a mode.
+      <p style="margin:12px 0 6px">Each line reads <i>button</i> : <i>mode</i>. For example:</p>
+<pre class="config"><span class="s">'Shift + Custom'</span>:    <span class="s">'custom mode'</span>,   <span class="c"># hold Shift and press Custom: Custom mode opens</span></pre>
+      <p style="margin:6px 0">To change what a button does, change only the <b>mode on the right</b>, keeping it in quotes, for example <code>'drum B'</code> or <code>'note mode'</code>. Write <code>None</code> (no quotes) for nothing. Leave the button names on the left, the colons and the commas as they are. This is the default list:</p>
 <pre class="config"><span class="k">BUTTONS</span> = {
-    <span class="s">'Note'</span>:              <span class="s">'drum A'</span>,
-    <span class="s">'Shift + Note'</span>:      <span class="s">'note mode'</span>,
+    <span class="c"># button               mode it opens</span>
+    <span class="s">'Note'</span>:              <span class="s">'drum A'</span>,        <span class="c"># Note: drum sequencer A</span>
+    <span class="s">'Shift + Note'</span>:      <span class="s">'note mode'</span>,     <span class="c"># Shift + Note: Note mode</span>
 
-    <span class="s">'Chord'</span>:             <span class="s">'drum B'</span>,
-    <span class="s">'Shift + Chord'</span>:     <span class="n">None</span>,
+    <span class="s">'Chord'</span>:             <span class="s">'drum B'</span>,        <span class="c"># Chord: drum sequencer B</span>
+    <span class="s">'Shift + Chord'</span>:     <span class="n">None</span>,            <span class="c"># Shift + Chord: nothing</span>
 
-    <span class="s">'Custom'</span>:            <span class="s">'melodic A'</span>,
-    <span class="s">'Shift + Custom'</span>:    <span class="s">'custom mode'</span>,
+    <span class="s">'Custom'</span>:            <span class="s">'melodic A'</span>,     <span class="c"># Custom: melodic sequencer A</span>
+    <span class="s">'Shift + Custom'</span>:    <span class="s">'custom mode'</span>,   <span class="c"># Shift + Custom: Custom mode</span>
 
-    <span class="s">'Sequencer'</span>:         <span class="s">'melodic B'</span>,
+    <span class="s">'Sequencer'</span>:         <span class="s">'melodic B'</span>,     <span class="c"># Sequencer: melodic sequencer B</span>
     <span class="s">'Shift + Sequencer'</span>: <span class="n">None</span>,
 
-    <span class="s">'Projects'</span>:          <span class="s">'melodic C'</span>,
+    <span class="s">'Projects'</span>:          <span class="s">'melodic C'</span>,     <span class="c"># Projects: melodic sequencer C</span>
     <span class="s">'Shift + Projects'</span>:  <span class="n">None</span>,
 }</pre>
     </li>
