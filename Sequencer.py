@@ -66,6 +66,10 @@ TIME_EPSILON = 1e-4
 # Pattern sync rates in beats, in LPP MK3 order: 1/4, 1/4T, 1/8, 1/8T, 1/16, 1/16T, 1/32, 1/32T
 SYNC_RATES = (1.0, 2.0 / 3, 0.5, 1.0 / 3, 0.25, 1.0 / 6, 0.125, 1.0 / 12)
 DEFAULT_SYNC_RATE = 4
+# Hold a step and press a later one = a long note, but only if the first was
+# held this long: steps pressed in quick succession (fast programming, the next
+# pad down before the last is up) stay separate. The melodic sequencer too.
+LONG_NOTE_HOLD = 0.3          # seconds
 
 # Views, indexed like the sequencer labels on the scene launch buttons (top to bottom).
 PATTERNS, STEPS, PATTERN_SETTINGS, VELOCITY, PROBABILITY, MUTATION, MICRO_STEPS, PRINT_TO_CLIP = range(8)
@@ -244,6 +248,7 @@ class DrumSequencerComponent(Component):
         self._sync_rates = {}
         self._steps = {}
         self._held_steps = []
+        self._held_since = {}         # step -> when its pad was pressed
         self._pressed_steps = {}      # pad (row, col) -> the step it was pressed on
         self._edited_steps = set()
         self._pending_removal = set()
@@ -335,6 +340,7 @@ class DrumSequencerComponent(Component):
 
     def _reset_interaction(self):
         self._held_steps = []
+        self._held_since = {}
         self._pressed_steps = {}
         self._edited_steps = set()
         self._pending_removal = set()
@@ -847,14 +853,20 @@ class DrumSequencerComponent(Component):
         if self.clear_button.is_pressed:
             self._remove_notes(step)
             return
-        if self._held_steps:
-            first = self._held_steps[0]
-            if step > first and self._steps.get(first):
-                self._set_gate(first, step - first + 1)
-                self._edited_steps.add(first)
+        # Hold a step (LONG_NOTE_HOLD) and press a later one: the note lasts until
+        # there. Quicker overlaps (programming fast) are separate steps.
+        now = self._clock()
+        pressed = set(self._pressed_steps.values())
+        held = [s for s in self._held_steps if s in pressed and now - self._held_since.get(s, now) >= LONG_NOTE_HOLD]
+        if held and step > held[0] and self._steps.get(held[0]):
+            self._set_gate(held[0], step - held[0] + 1)
+            self._edited_steps.add(held[0])
+            return
+        if step in self._held_steps:
             return
         self._selected_step = step
         self._held_steps.append(step)
+        self._held_since[step] = now
         if self._held_notes:
             self._toggle_notes(step, list(self._held_notes))
             self._edited_steps.add(step)
@@ -865,6 +877,7 @@ class DrumSequencerComponent(Component):
             self._edited_steps.add(step)
 
     def _on_step_released(self, step):
+        self._held_since.pop(step, None)
         if step in self._held_steps:
             self._held_steps.remove(step)
             if step in self._pending_removal and step not in self._edited_steps:

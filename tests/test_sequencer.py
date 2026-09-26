@@ -72,6 +72,14 @@ check('gate edit did not delete the step', (2.0, 36) in notes())
 press(cs, 'note', step_pad(8)); tap(cs, 'note', step_pad(11)); release(cs, 'note', step_pad(8))
 durs = [n.duration for n in T0.clip_slots[0].clip._notes if n.start_time == 2.0]
 check('gate: same end again -> back to 1 step', durs == [0.25, 0.25], durs)
+# Fast programming: the next step goes down before the last one is up
+press(cs, 'note', step_pad(20)); press(cs, 'note', step_pad(21), dt=0.08); release(cs, 'note', step_pad(20))
+press(cs, 'note', step_pad(22), dt=0.08); release(cs, 'note', step_pad(21)); release(cs, 'note', step_pad(22))
+fast = sorted((n.start_time, n.duration) for n in T0.clip_slots[0].clip._notes if 5.0 <= n.start_time < 6.0)
+check('fast overlapping steps = separate one-step notes (no long note)', fast == [(5.0, 0.25), (5.25, 0.25), (5.5, 0.25)], fast)
+check('...nothing left held', not seq._held_steps and not seq._held_since, (seq._held_steps, seq._held_since))
+for st in (20, 21, 22):
+    press(cs, 'cc', 60); tap(cs, 'note', step_pad(st)); release(cs, 'cc', 60)
 
 press(cs, 'cc', 60); tap(cs, 'note', step_pad(8)); release(cs, 'cc', 60)
 check('Clear + step 9 clears it', all(t != 2.0 for t, _ in notes()), notes())

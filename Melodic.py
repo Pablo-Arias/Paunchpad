@@ -14,7 +14,7 @@ from novation.util import get_midi_color_value_for_track
 from .Faders import brightened, dimmed
 from .TrackLocks import save_lock, saved_lock
 from .Sequencer import (
-    DEFAULT_SYNC_RATE, NUM_PATTERNS, OUT_OF_RANGE_NOTES, PATTERNS, PATTERN_SETTINGS, PEACH, RATE_COLOR, STEPS,
+    DEFAULT_SYNC_RATE, LONG_NOTE_HOLD, NUM_PATTERNS, OUT_OF_RANGE_NOTES, PATTERNS, PATTERN_SETTINGS, PEACH, RATE_COLOR, STEPS,
     SYNC_RATE_NAMES, SYNC_RATES, TIME_EPSILON, color_for_live_color, pulse, set_clip_loop_end)
 
 logger = logging.getLogger(__name__)
@@ -25,10 +25,6 @@ LOOP_ROW = 7                  # bottom row: loop selector, one pad per page
 STEPS_PER_PAGE = WIDTH
 NEW_CLIP_LENGTH = 4.0         # beats: a new clip is one bar
 DEFAULT_VELOCITY = 100
-# Hold a note and press a later pad in its row = a long note, but only if the
-# note was held this long first: pads pressed in quick succession (fast
-# programming, the next pad down before the last is up) stay separate notes.
-LONG_NOTE_HOLD = 0.3          # seconds
 DEFAULT_ROOT_OCTAVE_NOTE = 60  # the bottom row starts on the root note from C3 up
 CHROMATIC = tuple(range(12))
 # Live has no listener for the highlighted clip slot: follow it through the

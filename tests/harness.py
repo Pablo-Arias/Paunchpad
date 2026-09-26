@@ -39,8 +39,8 @@ def make(num_tracks=10, num_scenes=10, num_returns=2, song=None):
     tick(cs, 10)
     for fader in faders(cs):
         fader._clock = lambda: CLOCK[0]
-    for melodic in cs._melodic_sequencers.values():
-        melodic._clock = lambda: CLOCK[0]
+    for sequencer in list(cs._melodic_sequencers.values()) + list(cs._drum_sequencers.values()):
+        sequencer._clock = lambda: CLOCK[0]
     return cs, song, c
 
 
