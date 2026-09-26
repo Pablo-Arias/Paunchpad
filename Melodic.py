@@ -25,6 +25,10 @@ LOOP_ROW = 7                  # bottom row: loop selector, one pad per page
 STEPS_PER_PAGE = WIDTH
 NEW_CLIP_LENGTH = 4.0         # beats: a new clip is one bar
 DEFAULT_VELOCITY = 100
+# Hold a note and press a later pad in its row = a long note, but only if the
+# note was held this long first: pads pressed in quick succession (fast
+# programming, the next pad down before the last is up) stay separate notes.
+LONG_NOTE_HOLD = 0.3          # seconds
 DEFAULT_ROOT_OCTAVE_NOTE = 60  # the bottom row starts on the root note from C3 up
 CHROMATIC = tuple(range(12))
 # Live has no listener for the highlighted clip slot: follow it through the
@@ -236,6 +240,7 @@ class MelodicSequencerComponent(Component):
         self._notes = []              # notes in the loop: (start step, length in steps, note)
         self._playhead_step = None
         self._held_cells = []         # (step, pitch) in press order
+        self._held_since = {}         # (step, pitch) -> when it was pressed
         self._pressed_cells = {}      # pad (row, col) -> the (step, pitch) it was pressed on
         self._edited_cells = set()
         self._pending_removal = set()
@@ -693,16 +698,21 @@ class MelodicSequencerComponent(Component):
             if existing:
                 self._remove_note(existing[2])
             return
-        held = [cell for cell in self._held_cells if cell[1] == pitch]
-        if held:
+        now = self._clock()
+        pressed = set(self._pressed_cells.values())
+        held = [cell for cell in self._held_cells if cell[1] == pitch and cell in pressed
+                and now - self._held_since.get(cell, now) >= LONG_NOTE_HOLD]
+        if held and step > held[0][0]:
             # Hold a note and press a later pad in its row: the note lasts until there.
-            first_step = held[0][0]
-            start = self._note_at(first_step, pitch)
-            if start and step > start[0]:
+            start = self._note_at(held[0][0], pitch)
+            if start:
                 self._set_length(start[0], pitch, step - start[0] + 1)
                 self._edited_cells.add(held[0])
+                return
+        if (step, pitch) in self._held_cells:
             return
         self._held_cells.append((step, pitch))
+        self._held_since[(step, pitch)] = now
         if existing:
             self._pending_removal.add((step, pitch))
         else:
@@ -711,6 +721,7 @@ class MelodicSequencerComponent(Component):
 
     def _on_cell_released(self, step, pitch):
         cell = (step, pitch)
+        self._held_since.pop(cell, None)
         if cell in self._held_cells:
             self._held_cells.remove(cell)
             if cell in self._pending_removal and cell not in self._edited_cells:
@@ -1006,7 +1017,7 @@ class MelodicSequencerComponent(Component):
     def view_buttons(self, button):
         if button.index in AVAILABLE_VIEWS:
             self._view = button.index
-            self._held_cells, self._held_loop_pads, self._pressed_cells = [], [], {}
+            self._held_cells, self._held_loop_pads, self._pressed_cells, self._held_since = [], [], {}, {}
             self._edited_cells, self._pending_removal = set(), set()
             self._update_leds()
 
@@ -1132,6 +1143,7 @@ class MelodicSequencerComponent(Component):
             new_cell = (cell[0], new_pitch)
             index = self._held_cells.index(cell)
             self._held_cells[index] = new_cell
+            self._held_since[new_cell] = self._held_since.pop(cell, self._clock())
             for pad, pressed in list(self._pressed_cells.items()):
                 if pressed == cell:
                     self._pressed_cells[pad] = new_cell
@@ -1185,7 +1197,7 @@ class MelodicSequencerComponent(Component):
     def on_enabled_changed(self):
         super(MelodicSequencerComponent, self).on_enabled_changed()
         release_modifiers(self.shift_button, self.clear_button, self.duplicate_button)
-        self._held_cells, self._held_loop_pads, self._pressed_cells = [], [], {}
+        self._held_cells, self._held_loop_pads, self._pressed_cells, self._held_since = [], [], {}, {}
         self._edited_cells, self._pending_removal = set(), set()
         if self.is_enabled():
             self._show_locked_track()

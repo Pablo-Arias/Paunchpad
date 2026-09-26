@@ -393,6 +393,15 @@ tap(cs, 'note', pad(6, 7))
 check('tapping it removes it', notes() == [], notes())
 tap(cs, 'note', pad(6, 1)); tap(cs, 'note', pad(6, 5))
 check('two taps in a row = two short notes (no stretching)', notes() == [(0.25, 60, 0.25), (1.25, 60, 0.25)], notes())
+# Fast programming: the next pad in the row goes down before the last one is up
+for n in list(clip._notes): clip.remove_notes_by_id([n.note_id])
+press(cs, 'note', pad(6, 1)); press(cs, 'note', pad(6, 2), dt=0.08); release(cs, 'note', pad(6, 1))
+press(cs, 'note', pad(6, 3), dt=0.08); release(cs, 'note', pad(6, 2)); release(cs, 'note', pad(6, 3))
+check('fast overlapping presses in a row = separate short notes (no long note)',
+      notes() == [(0.25, 60, 0.25), (0.5, 60, 0.25), (0.75, 60, 0.25)], notes())
+check('...nothing left held', not mel._held_cells and not mel._held_since, (mel._held_cells, mel._held_since))
+press(cs, 'note', pad(6, 5)); press(cs, 'note', pad(6, 7), dt=0.35); release(cs, 'note', pad(6, 7)); release(cs, 'note', pad(6, 5))
+check('held 0.35 s, then a later pad: still a long note', (1.25, 60, 0.75) in notes(), notes())
 press(cs, 'note', pad(6, 3))
 clip.playing_position = 4.0
 check('the view does not change page while a pad is held', mel._page == 0, mel._page)

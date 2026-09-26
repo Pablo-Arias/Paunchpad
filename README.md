@@ -94,7 +94,7 @@ This list is updated as the project moves forward.
 | Three melodic sequencers: **Custom** (Track 3 by default), **Sequencer** (Track 4), **Projects** (Track 5) · Session leaves | 🧪 |
 | Edits the clip slot of its locked track (creates a 1-bar clip on the first note). Selecting a MIDI track/slot while in the melodic sequencer locks it there; selections made elsewhere don't move it | 🧪 |
 | 7 rows = 7 notes of Live's scale (chromatic with Scale mode off), root rows in the track colour (dimmed; for very dark track colours the root uses the track colour and notes a brighter version) · 8 columns = steps | ✅ |
-| Tap to add/remove a note · hold a note + press a later pad in its row = longer note · Clear + pad deletes | 🧪 |
+| Tap to add/remove a note · hold a note (0.3 s) + press a later pad in its row = longer note; quick overlapping presses stay separate notes · Clear + pad deletes | 🧪 |
 | Up/Down = one octave · Shift+Up/Down = one scale note · Left/Right = page | 🧪 |
 | Hold a note + Up/Down = move that note an octave (Shift: one scale note); the grid follows so it stays under the finger | 🧪 |
 | Tap a loop pad = pin the view on that page (pulsing white); tap the pinned page again = follow the playhead | 🧪 |
@@ -401,7 +401,7 @@ right column: 1 Patterns · 2 Steps (this grid) · 3 Pattern Settings   (same as
 | Control | Action |
 |---|---|
 | Pad | Add a note (velocity 100, one step long), or remove the note there, including by tapping any part of a long note |
-| Hold a note + press a later pad in the same row | The note lasts until there |
+| Hold a note + press a later pad in the same row | The note lasts until there. The note must have been held for 0.3 s first (`LONG_NOTE_HOLD`): when you program fast and the next pad goes down before the last one is up, they stay separate notes |
 | Hold a note + Up / Down | Move that note up / down an **octave** (Shift + Up/Down: one scale note). The grid follows, so the note stays under your finger. Live's status bar shows the change, for example `note E3 -> E4` |
 | Clear + pad | Delete the note |
 | Loop pad (tap) | Show that page (pages inside the loop). Pages outside the loop, up to the clip's end marker, are lit in the track colour, dimmed: a single tap on one does nothing, double-tap it to loop it |
@@ -703,13 +703,13 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 
 ## Testing
 
-`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **784 checks** in eight files:
+`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **787 checks** in eight files:
 
 | File | Covers | Checks |
 |---|---|---|
 | `test_session.py` | Session mode: clip and scene launch, navigation, overview, track select, Record Arm / Mute / Solo / Stop Clip, Volume / Pan / Sends / Device faders (velocity glide, micro values), transport, Shift functions | 95 |
 | `test_sequencer.py` | Drum sequencer: steps, pages, patterns, Pattern Settings, Velocity / Probability / Mutation / Micro Steps views, sound controls, note repeat, throw pads, mute, record mode, the hidden arm and other armed tracks, recording automation (touch, throws, Clear, hand moves, Duplicate, rainbow) | 280 |
-| `test_melodic.py` | Melodic sequencer: notes and lengths, pages (follow / pin, double-tap, loop any page, switching at the end of the playing page), Duplicate / Clear / Shift (randomise) + page, Pattern Settings (loop, rate, root, scale), octaves, Shift not left stuck | 158 |
+| `test_melodic.py` | Melodic sequencer: notes and lengths, pages (follow / pin, double-tap, loop any page, switching at the end of the playing page), Duplicate / Clear / Shift (randomise) + page, Pattern Settings (loop, rate, root, scale), octaves, Shift not left stuck | 161 |
 | `test_live_setup.py` | The five sequencers together: one track each, track locks (saved in the Set, moving tracks), selecting a track to relock, following the playing clip, a key change moving the playing clips' notes | 71 |
 | `test_config.py` | `Config.py`: both formats (one line per button, and (press, Shift) pairs), modes moved between buttons and Shift slots, a new sequencer, start tracks, a button left empty, mistakes skipped and logged, a broken config, the shipped defaults | 17 |
 | `test_lfo.py` | LFO mode: linking (hold Quantise), depth and rate views (tap Quantise), the swing around the control (in dB with a ceiling for volumes and sends, 15 % for others), a Custom pad on the same control moving the centre, Duplicate + Quantise copying Custom mode's links, hand moves, Shift = off, rows / columns / arrows / Duplicate in both views, Custom mode's colours, pads following the wave, the 8 shapes on the bottom row (random per LFO), Shift + bottom row, running in other modes, saving | 56 |
