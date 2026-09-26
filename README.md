@@ -586,3 +586,7 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `42e7153` | Drum: Micro Steps view (6 positions per step, per sound); Shift + Micro Steps resets all sends |
 | `835f115` | Live setup: two drum sequencers (Note, Chord) and three melodic sequencers (Custom, Sequencer, Projects), each with its own default track |
 | `cb6967a` | Faders: velocity-sensitive glide and 4 micro values per pad, as on the Launchpad X / Pro MK3 |
+| `121a82c` | Drum: repeats and recorded hits only reach the sequencer's track (other armed Launchpad tracks are disarmed while it's shown) |
+| `f381c6d` | Melodic: double-tap a loop pad to loop 1 bar |
+| `85d229e` | Melodic: root-note rows in the track colour |
+| `6113c20` | Sequencers follow the clip playing on their locked track |
