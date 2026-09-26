@@ -236,6 +236,10 @@ press(cs, 'cc', DUP); tap(cs, 'cc', QUANT); release(cs, 'cc', DUP)
 check('Duplicate + Quantise: LFO pads get Custom mode\'s links (others kept; depth untouched; view unchanged)',
       lfo._links[0][10] is send and lfo._links[0][20] is filt and lfo._links[0][0] is vol and lfo._links[0][21] is cutoff_keep
       and depth(1, 2) == d10 and not lfo._rate_view and 'linked to the same controls' in c.messages[-1], c.messages[-1:])
+lfo._links[0][10] = lfo._links[0][20] = None
+press(cs, 'cc', DUP); press(cs, 'cc', QUANT); release(cs, 'cc', DUP); release(cs, 'cc', QUANT)
+check('...also when Duplicate is let go before Quantise (no switch to rates)', lfo._links[0][10] is send and lfo._links[0][20] is filt
+      and not lfo._rate_view and 'linked to the same controls' in c.messages[-1], c.messages[-1:])
 lfo._links[0][10] = lfo._links[0][20] = lfo._links[0][21] = None; cust._links[0][10] = cust._links[0][20] = None
 lfo._update_link_listeners()
 

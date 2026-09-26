@@ -234,6 +234,7 @@ class CustomModeComponent(Component):
     @quantize_button.pressed
     def quantize_button(self, _):
         self._quantize_used = False
+        self._on_quantize_pressed()
 
     @quantize_button.released
     def quantize_button(self, _):
@@ -241,6 +242,9 @@ class CustomModeComponent(Component):
             self._on_quantize_tapped()
 
     def _on_quantize_tapped(self):
+        pass
+
+    def _on_quantize_pressed(self):
         pass
 
     def _entry_message(self):

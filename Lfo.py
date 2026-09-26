@@ -211,10 +211,14 @@ class LfoModeComponent(CustomModeComponent):
 
     _custom_links = None    # set by the script: Custom mode's links (page 1)
 
-    def _on_quantize_tapped(self):
+    def _on_quantize_pressed(self):
+        # Duplicate + Quantise: copy on the press, so letting go of Duplicate
+        # first doesn't turn it into a plain Quantise tap (depths / rates).
         if self.duplicate_button.is_pressed:
+            self._quantize_used = True
             self._copy_custom_links()
-            return
+
+    def _on_quantize_tapped(self):
         self._rate_view = not self._rate_view
         self._stop_all_ramps()
         self._show_message('Paunchpad LFO: %s (tap Quantise for %s)' % (
