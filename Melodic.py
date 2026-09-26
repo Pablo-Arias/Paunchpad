@@ -29,10 +29,12 @@ CHROMATIC = tuple(range(12))
 SLOT_POLL_INTERVAL = 0.2
 # Two taps on the same loop pad within this many seconds: loop only that page.
 DOUBLE_TAP_TIME = 0.4
-# Shift + loop pad: fill that page with random notes from the rows shown. The
-# harder the hit, the more steps get a note: from RANDOM_MIN_DENSITY of the
-# steps (softest) to all of them (hardest). One note per step.
-RANDOM_MIN_DENSITY = 0.15
+# Shift + loop pad: fill that page with random notes from the rows shown, one
+# per step at most, on random steps. The velocity sets how many: the fraction of
+# steps is ((velocity - 1) / 126) ** RANDOM_CURVE, at least one note. The curve
+# keeps soft and medium hits sparse (Launchpad pads rarely send low velocities):
+# velocity 40 -> 1 note, 64 -> 2, 80 -> 3, 90 -> 4, 100 -> 5, 110 -> 6, 127 -> all 8.
+RANDOM_CURVE = 2.0
 
 BLACK = Rgb.BLACK.midi_value
 DIM = Rgb.DARK_GREY.midi_value
@@ -85,6 +87,12 @@ def live_scale_names():
         return dict((tuple(intervals), name) for name, intervals in Live.Song.get_all_scales_ordered())
     except Exception:
         return {}
+
+
+def random_note_count(velocity):
+    """How many of a page's steps Shift + loop pad fills, for a press velocity."""
+    amount = (clamp(velocity, 1, 127) - 1) / 126.0
+    return max(1, int(round(STEPS_PER_PAGE * amount ** RANDOM_CURVE)))
 
 
 class VelocityButtonControl(ButtonControl):
@@ -710,21 +718,19 @@ class MelodicSequencerComponent(Component):
         pitches = [p for p in self._row_pitches() if 0 <= p < 128]
         if not pitches or not self._ensure_clip():
             return
-        density = RANDOM_MIN_DENSITY + (1.0 - RANDOM_MIN_DENSITY) * (clamp(velocity, 1, 127) - 1) / 126.0
+        count = random_note_count(velocity)
         clip = self._clip
         start, length = self._page_time_range(page)
         clip.remove_notes_extended(0, 128, start, length)
-        notes = []
-        for step in range(STEPS_PER_PAGE):
-            if self._random.random() < density:
-                notes.append(Live.Clip.MidiNoteSpecification(
-                    pitch=self._random.choice(pitches), start_time=start + step * self.step_length,
-                    duration=self.step_length, velocity=DEFAULT_VELOCITY, mute=False))
-        if notes:
-            clip.add_new_notes(tuple(notes))
+        notes = [Live.Clip.MidiNoteSpecification(
+            pitch=self._random.choice(pitches), start_time=start + step * self.step_length,
+            duration=self.step_length, velocity=DEFAULT_VELOCITY, mute=False)
+            for step in sorted(self._random.sample(range(STEPS_PER_PAGE), count))]
+        clip.add_new_notes(tuple(notes))
         if clip.end_marker < start + length:
             clip.end_marker = start + length
-        self._show_message('Paunchpad: page %d randomised (%d of %d steps)' % (page + 1, len(notes), STEPS_PER_PAGE))
+        self._show_message('Paunchpad: page %d randomised, %d of %d steps (velocity %d)'
+                           % (page + 1, count, STEPS_PER_PAGE, velocity))
         self._refresh_notes()
 
     def _clear_page(self, page):

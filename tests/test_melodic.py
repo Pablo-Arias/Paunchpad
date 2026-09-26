@@ -146,16 +146,15 @@ hard = page_notes(0.0, 2.0)
 check('Shift + loop pad (hard): every step of page 1 gets a note', [t for t, _ in hard] == [i * 0.25 for i in range(8)], hard)
 check('...from the pitches shown (Live\'s scale)', all(p_ in mel._row_pitches() for _, p_ in hard), hard)
 check('...the loop and other pages are untouched', (clip.loop_start, clip.loop_end) == (0.0, 16.0) and page_notes(2.0, 16.0) == outside_before)
-counts = []
-for _ in range(20):
-    press(cs, 'cc', 90); press(cs, 'note', pad(7, 1), 1); release(cs, 'note', pad(7, 1)); release(cs, 'cc', 90)
-    counts.append(len(page_notes(2.0, 4.0)))
-check('soft hits leave most steps empty (about 15%)', sum(counts) / 20.0 < 3 and max(counts) < 8, counts)
-counts = []
-for _ in range(20):
-    press(cs, 'cc', 90); press(cs, 'note', pad(7, 1), 64); release(cs, 'note', pad(7, 1)); release(cs, 'cc', 90)
-    counts.append(len(page_notes(2.0, 4.0)))
-check('medium hits fill about half the steps', 2.5 < sum(counts) / 20.0 < 6, counts)
+from Paunchpad.Melodic import random_note_count
+counts = {}
+for v in (1, 40, 64, 90, 110, 127):
+    press(cs, 'cc', 90); press(cs, 'note', pad(7, 1), v); release(cs, 'note', pad(7, 1)); release(cs, 'cc', 90)
+    counts[v] = len(page_notes(2.0, 4.0))
+check('velocity sets how many steps get a note: soft = 1, then more as you hit harder',
+      counts == {1: 1, 40: 1, 64: 2, 90: 4, 110: 6, 127: 8}, counts)
+check('...the same velocity always gives the same count (random steps and pitches)',
+      all(random_note_count(90) == 4 for _ in range(5)))
 check('randomising replaces the page (never two notes on a step)', all(len(set(t for t, _ in page_notes(2.0, 4.0))) == len(page_notes(2.0, 4.0)) for _ in [0]))
 check('Shift + loop pad does not change the view or pin', mel._follow)
 object.__setattr__(clip, '_notes', saved_clip_notes); clip.notify('notes')   # back to the notes before
