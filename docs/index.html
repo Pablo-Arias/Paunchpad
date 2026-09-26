@@ -221,6 +221,14 @@ ul.clean li { margin: 6px 0; }
 .zone p { margin: 0; font-size: 14.5px; color: var(--muted); }
 
 footer { padding: 40px 0; color: var(--muted); font-size: 14px; }
+.creator { display: flex; align-items: center; gap: 14px; margin-top: 22px; padding: 14px 16px; border-radius: 14px;
+  background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); max-width: 520px; }
+.creator .avatar { width: 44px; height: 44px; border-radius: 50%; flex: none; display: grid; place-items: center;
+  background: linear-gradient(135deg, var(--accent), #ff2d87 55%, var(--accent-2)); color: #fff; font-weight: 800; font-size: 15px; }
+.creator .label { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.creator .name { font-weight: 700; font-size: 15px; }
+.creator .desc { font-size: 13.5px; color: var(--muted); }
+.creator a.more { margin-left: auto; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
 .about { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin: 22px 0; }
 .about .card h4 { margin: 0 0 10px; font-size: 17px; }
 .links { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -320,7 +328,7 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
     <li><a href="#custom-mode">Custom mode</a></li>
     <li><a href="#tracks">Tracks, clips &amp; saving</a></li>
     <li><a href="#troubleshooting">Troubleshooting</a></li>
-    <li><a href="#about">About me</a></li>
+    <li><a href="#about">About the creator</a></li>
   </ol>
   <button class="theme-toggle" id="themeToggle">Switch to dark</button>
   <p style="margin:22px 10px 0;font-size:13px;color:var(--muted)">Built by <b style="color:var(--text)"><a href="#about" style="color:inherit">Pablo Arias Sarah</a></b><br><a href="#support">Support this project ♥</a><br><a href="https://www.instagram.com/mlledesalignac/" target="_blank" rel="noopener">Mlle de Salignac on Instagram</a><br><a href="https://www.youtube.com/@artrprod9620" target="_blank" rel="noopener">ARTR on YouTube ▶</a></p>
@@ -332,7 +340,7 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
   <div>
     <div class="eyebrow">For Ableton Live 12 · Launchpad Pro MK3</div>
     <h1>Launchpad, rebuilt as what I always wanted it to be: <span>an in-depth Ableton controller.</span></h1>
-    <p class="byline">Built by <b>Pablo Arias Sarah</b>, made for <b>Ableton Live</b>. Music maker, researcher and techno producer based in Grenoble, France, making music as <a href="https://www.instagram.com/mlledesalignac/" target="_blank" rel="noopener"><b>Mlle de Salignac</b></a> · <a href="#about">about me</a>.</p>
+    <p class="byline">Built by <b>Pablo Arias Sarah</b> · made for <b>Ableton Live</b></p>
     <p class="lead">Paunchpad is an Ableton Live remote script that takes over every pad and light of the Launchpad Pro MK3 and turns it into the controller you design. Alongside Session mode and velocity-sensitive faders, it gives you drum sequencers, melodic sequencers, Note mode and a Custom mode of 64 slider pads, and <b>you choose which button opens what</b>, up to ten modes on the five top-row buttons (each pressed, or with Shift). Everything is saved with your Live Set.</p>
     <p class="byline" style="margin:-8px 0 22px">Tested with Ableton Live 12.4.6 Suite · macOS 26.6 · Launchpad Pro MK3 · <a href="#tested">details</a></p>
     <div class="chips">
@@ -342,6 +350,15 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
       <span class="chip"><i style="background:#b04dff"></i>Note mode</span>
       <span class="chip"><i style="background:#0090ff"></i>Custom mode</span>
       <span class="chip"><i style="background:linear-gradient(90deg,#ff5a1f,#7b61ff)"></i>Any mode on any button</span>
+    </div>
+    <div class="creator">
+      <div class="avatar">PA</div>
+      <div>
+        <div class="label">About the creator</div>
+        <div class="name">Pablo Arias Sarah</div>
+        <div class="desc">Researcher &amp; techno producer · Grenoble · Mlle de Salignac</div>
+      </div>
+      <a class="more" href="#about">More →</a>
     </div>
   </div>
   <div id="lp-hero"></div>
@@ -909,7 +926,7 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
 <!-- ================================================================== -->
 <section class="chapter" id="about">
   <div class="chapter-num">Chapter 14</div>
-  <h2>About me</h2>
+  <h2>About the creator</h2>
   <p class="intro">Paunchpad was built by <b>Pablo Arias Sarah</b>, a music maker, researcher and techno producer based in Grenoble, France.</p>
   <p><b>Music.</b> I used to make and play music as <b>Mlle de Salignac</b>: analog techno, improvised live on machines, on an original Launchpad running the Launchpad95 scripts. It came out on <b>ARTR</b>, my independent record label in Paris, which released music and filmed live sets: my first EP, <i>Foreword</i>, was ARTR01. We stopped ARTR many years ago, and I took a break from music. <b>Now I'm coming back</b>, and Paunchpad is part of that comeback: the instrument I wanted for playing live again.</p>
   <p><b>Research.</b> By day I'm a researcher. I work at the CNRS in the Psychology and Neurocognition Lab at Université Grenoble Alpes, and I'm a lecturer at the University of Glasgow. I study how people interact, using real-time voice and face transformations, for example with DuckSoup, a videoconferencing platform I developed that can change a smile or a tone of voice live, during a conversation. Before that I studied sound and signal processing at IRCAM and did a PhD in cognitive science at Sorbonne University, which is where sound, code and music meet for me.</p>
