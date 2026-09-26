@@ -97,8 +97,8 @@ This list is updated as the project moves forward.
 | Hold a note + Up/Down = move that note an octave (Shift: one scale note); the grid follows so it stays under the finger | 🧪 |
 | Tap a loop pad = pin the view on that page (pulsing white); tap the pinned page again = follow the playhead | 🧪 |
 | Duplicate + loop pad, then other loop pads = copy that page onto them; Clear + loop pad = erase the page's notes | 🧪 |
-| Bottom row = loop selector (one pad per 8-step page): tap = show page, hold + press = loop those pages | 🧪 |
-| Double-tap a loop pad = loop only that page | 🧪 |
+| Bottom row = loop selector (one pad per 8-step page of the whole clip; pages outside the loop in the dimmed track colour): tap = show page, hold + press = loop those pages | 🧪 |
+| Double-tap a loop pad = loop only that page, inside or outside the current loop | 🧪 |
 | Right column as in the drum sequencer (LPP MK3): 1 Patterns (the selected track's first 8 slots: select/launch, Shift = select only, Clear/Duplicate), 2 Steps, 3 Pattern Settings (32 steps = loop end, rate row 1/4 … 1/32T keeping the step count) | 🧪 |
 | Green playhead column (white over notes), view follows the playhead · Play launches/stops the clip | 🧪 |
 | Pattern Settings: choose the root note (piano keyboard, rows 6–7) and the scale (row 8, Shift = 8 more; tap the selected scale again = chromatic). Sets Live's key/scale and shows it in Live's status bar | 🧪 |
@@ -311,7 +311,7 @@ Press **Custom**, **Sequencer** or **Projects** to enter (melodic sequencers A, 
 rows 1–7   seven notes of Live's scale, highest at the top      ← Up/Down: one octave
            (root-note rows in the track colour, dimmed; chromatic if Scale is off)    Shift+Up/Down: one note
            columns = 8 steps of the page shown                   ← Left/Right: page
-row 8      loop selector: one pad per page of 8 steps
+row 8      loop selector: one pad per page of 8 steps, across the whole clip
            (white = page shown, green = page playing, dim = in the loop)
 right column: 1 Patterns · 2 Steps (this grid) · 3 Pattern Settings   (same as the drum sequencer)
 ```
@@ -322,9 +322,9 @@ right column: 1 Patterns · 2 Steps (this grid) · 3 Pattern Settings   (same as
 | Hold a note + press a later pad in the same row | The note lasts until there |
 | Hold a note + Up / Down | Move that note up / down an **octave** (Shift + Up/Down: one scale note). The grid follows, so the note stays under your finger. Live's status bar shows the change, for example `note E3 -> E4` |
 | Clear + pad | Delete the note |
-| Loop pad (tap) | Show that page |
+| Loop pad (tap) | Show that page (pages inside the loop). Pages outside the loop, up to the clip's end marker, are lit in the track colour, dimmed: a single tap on one does nothing, double-tap it to loop it |
 | Hold a loop pad + press another | Loop those pages (the clip's loop changes in Live) |
-| Double-tap a loop pad | Loop only that page (8 steps: half a bar at 1/16). To loop several pages, hold one and press another. The pin/follow state is left as it was |
+| Double-tap a loop pad | Loop only that page (8 steps: half a bar at 1/16), any page of the clip, including ones outside the current loop. To loop several pages, hold one and press another (also across pages outside the loop). The pin/follow state is left as it was |
 | Hold **Duplicate** + tap a loop pad, then tap other loop pads | Copy that page onto them: their notes are replaced by the first page's (all pitches, not only the 7 rows shown). Keep Duplicate held to paste onto several pages |
 | Hold **Clear** + tap a loop pad | Erase all the notes of that page |
 | Right column 1: **Patterns** | Row 1 = the selected track's first 8 clip slots. Tap to select (it becomes Live's highlighted slot) and launch; Shift + tap selects only. Clear + pattern deletes it; Duplicate + pattern, then another, copies it. The selected pattern pulses, playing ones are green |

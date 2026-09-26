@@ -107,7 +107,8 @@ tap(cs, 'cc', 91)
 check('Left: page 3', mel._page == 2)
 press(cs, 'note', pad(7, 0)); tap(cs, 'note', pad(7, 1)); release(cs, 'note', pad(7, 0))
 check('hold loop pad 1 + press 2: loop = 2 pages (2 beats... 4 beats)', (clip.loop_start, clip.loop_end) == (0.0, 4.0), (clip.loop_start, clip.loop_end))
-check('loop row shows 2 pages', [cell(7, cc) for cc in range(1, 8)] == [1] + [0] * 6, [cell(7, cc) for cc in range(8)])
+check('loop row: 2 loop pages, the rest of the clip (end marker 16) outside the loop, in the root colour',
+      [cell(7, cc) for cc in range(1, 8)] == [1] + [ROOT] * 6, [cell(7, cc) for cc in range(8)])
 clip.loop_end = 16.0
 tap(cs, 'note', pad(7, 0))
 check('tapping the pinned page again: follow the playhead again', mel._follow)
@@ -117,6 +118,20 @@ check('...and the double tap leaves follow/pin as it was', mel._follow)
 clip.loop_end = 16.0
 tap(cs, 'note', pad(7, 2)); tap(cs, 'note', pad(7, 2), dt=0.1)
 check('double tap page 3: loop only page 3 (beats 4-6)', (clip.loop_start, clip.loop_end) == (4.0, 6.0), (clip.loop_start, clip.loop_end))
+clip.loop_start = 0.0; clip.loop_end = 16.0
+tap(cs, 'note', pad(7, 0)); tap(cs, 'note', pad(7, 0), dt=0.1)
+check('(setup) loop page 1 only', (clip.loop_start, clip.loop_end) == (0.0, 2.0))
+check('pages outside the loop stay visible and tappable', [cell(7, cc) for cc in range(1, 8)] == [ROOT] * 7, [cell(7, cc) for cc in range(8)])
+tap(cs, 'note', pad(7, 5))
+check('a single tap on a page outside the loop changes nothing', (clip.loop_start, clip.loop_end) == (0.0, 2.0))
+tap(cs, 'note', pad(7, 5)); tap(cs, 'note', pad(7, 5), dt=0.1)
+check('double tap a page outside the loop (page 6): loop only it', (clip.loop_start, clip.loop_end) == (10.0, 12.0), (clip.loop_start, clip.loop_end))
+check('...the row still shows the whole clip, the loop on pad 6', cell(7, 5) != ROOT and [cell(7, cc) for cc in (0, 1, 2, 3, 4, 6, 7)] == [ROOT] * 7,
+      [cell(7, cc) for cc in range(8)])
+tap(cs, 'note', pad(7, 1)); tap(cs, 'note', pad(7, 1), dt=0.1)
+check('double tap a page before the loop (page 2): loop only it', (clip.loop_start, clip.loop_end) == (2.0, 4.0), (clip.loop_start, clip.loop_end))
+press(cs, 'note', pad(7, 3)); tap(cs, 'note', pad(7, 6)); release(cs, 'note', pad(7, 3))
+check('hold page 4 + press page 7 (both outside): loop pages 4-7', (clip.loop_start, clip.loop_end) == (6.0, 14.0), (clip.loop_start, clip.loop_end))
 clip.loop_start = 0.0; clip.loop_end = 16.0
 tap(cs, 'note', pad(7, 0)); tap(cs, 'note', pad(7, 0), dt=1.0)
 check('two slow taps: pin then follow, loop unchanged', mel._follow and (clip.loop_start, clip.loop_end) == (0.0, 16.0), (clip.loop_start, clip.loop_end))

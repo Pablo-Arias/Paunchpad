@@ -1,5 +1,6 @@
 from __future__ import absolute_import, print_function, unicode_literals
 from collections import defaultdict
+import math
 import time
 import Live
 from ableton.v2.base import clamp, depends, listens, listens_group, liveobj_valid, nop, task
@@ -544,11 +545,44 @@ class MelodicSequencerComponent(Component):
         self._pending_removal.discard(cell)
         self._edited_cells.discard(cell)
 
+    # --- Loop row -------------------------------------------------------------
+    # The loop row shows the whole clip, one pad per page: pages inside the loop
+    # as before, pages outside it (between the clip's start and end markers) in
+    # the track colour, dimmed, so any page can be looped. A "row page" counts
+    # pages from the first page of the clip, laid out so the loop start falls on
+    # a page boundary; view pages (self._page) count from the loop start.
+
+    def _page_length(self):
+        return STEPS_PER_PAGE * self.step_length
+
+    def _pages_before_loop(self):
+        clip = self._clip
+        if not liveobj_valid(clip):
+            return 0
+        first = min(clip.start_marker, clip.loop_start)
+        return max(0, int((clip.loop_start - first) / self._page_length() + TIME_EPSILON))
+
+    def _clip_pages(self):
+        """Pages from the first page of the clip to its end (loop pages included)."""
+        clip = self._clip
+        before = self._pages_before_loop()
+        if not liveobj_valid(clip):
+            return before + self._num_pages()
+        origin = clip.loop_start - before * self._page_length()
+        end = max(clip.end_marker, clip.loop_end)
+        return max(before + self._num_pages(), int(math.ceil((end - origin) / self._page_length() - TIME_EPSILON)))
+
+    def _row_page(self, col):
+        before = self._pages_before_loop()
+        return (before + self._page) // WIDTH * WIDTH + col
+
     def _on_loop_pad_pressed(self, col):
-        page = self._page // WIDTH * WIDTH + col
+        row_page = self._row_page(col)
+        page = row_page - self._pages_before_loop()     # view page (from the loop start)
+        in_loop = 0 <= page < self._num_pages()
         # Clear / Duplicate + loop pad work on whole pages (without changing the view).
         if self.clear_button.is_pressed or self.duplicate_button.is_pressed:
-            if liveobj_valid(self._clip) and page < self._num_pages():
+            if liveobj_valid(self._clip) and in_loop:
                 if self.clear_button.is_pressed:
                     self._clear_page(page)
                 elif self._duplicate_page_source is None:
@@ -561,15 +595,20 @@ class MelodicSequencerComponent(Component):
         last_tap, self._last_loop_tap = self._last_loop_tap, None
         if self._held_loop_pads:
             # Hold one page and press another: loop that range, like Push.
-            first = self._page // WIDTH * WIDTH + self._held_loop_pads[0]
-            self._set_loop_pages(min(first, page), max(first, page))
-        elif last_tap is not None and last_tap[0] == page and now - last_tap[1] <= DOUBLE_TAP_TIME:
-            # Double tap: undo the first tap's pin/unpin, and loop only that page.
+            first = self._row_page(self._held_loop_pads[0])
+            self._set_loop_row_pages(min(first, row_page), max(first, row_page))
+        elif last_tap is not None and last_tap[0] == row_page and now - last_tap[1] <= DOUBLE_TAP_TIME:
+            # Double tap, on any page of the clip: undo the first tap's pin/unpin,
+            # and loop only that page.
             self._follow = last_tap[2]
-            self._set_loop_pages(page, page)
-            self._show_message('Paunchpad: loop page %d only' % (page + 1))
-        elif page < self._num_pages() or not liveobj_valid(self._clip):
-            self._last_loop_tap = (page, now, self._follow)
+            self._set_loop_row_pages(row_page, row_page)
+            self._show_message('Paunchpad: loop page %d only' % (row_page + 1))
+        elif liveobj_valid(self._clip) and not in_loop:
+            # A page outside the loop: double-tap it to loop it.
+            if row_page < self._clip_pages():
+                self._last_loop_tap = (row_page, now, self._follow)
+        elif in_loop or not liveobj_valid(self._clip):
+            self._last_loop_tap = (row_page, now, self._follow)
             if page == self._page and not self._follow:
                 # Tap the pinned page again: follow the playhead again.
                 self._follow = True
@@ -579,12 +618,13 @@ class MelodicSequencerComponent(Component):
                 self._show_page(page)
         self._held_loop_pads.append(col)
 
-    def _set_loop_pages(self, first, last):
+    def _set_loop_row_pages(self, first, last):
+        """Loop row pages `first` to `last` (counted from the first page of the clip)."""
         if not liveobj_valid(self._clip):
             return
-        page_length = STEPS_PER_PAGE * self.step_length
-        start = self._clip.loop_start + 0.0  # pages are counted from the current loop start
-        self._set_loop_range(start + first * page_length, start + (last + 1) * page_length)
+        page_length = self._page_length()
+        origin = self._clip.loop_start - self._pages_before_loop() * page_length
+        self._set_loop_range(origin + first * page_length, origin + (last + 1) * page_length)
 
     def _set_loop_range(self, new_start, new_end):
         clip = self._clip
@@ -986,12 +1026,16 @@ class MelodicSequencerComponent(Component):
             return track_color, root_color
         return brightened(track_color), track_color
 
+    def _page_outside_loop_color(self):
+        return self._note_and_root_colors(self._track_color())[1]
+
     def _loop_pad_color(self, col):
         if self._track is None:
             return BLACK
-        page = self._page // WIDTH * WIDTH + col
-        if page >= self._num_pages():
-            return BLACK
+        row_page = self._row_page(col)
+        page = row_page - self._pages_before_loop()
+        if not 0 <= page < self._num_pages():
+            return self._page_outside_loop_color() if row_page < self._clip_pages() else BLACK
         if page == self._page and not self._follow:
             return PAGE_PINNED
         if self._playhead_step is not None and page == self._playhead_step // STEPS_PER_PAGE:
