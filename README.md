@@ -655,3 +655,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `ab6600b` | Custom mode: linked pads in the colour of the track the control is on (sends too) |
 | `5fd39d0` | Custom mode: scene button tap no longer jumps the row to max |
 | `5dd0856` | Custom mode: buttons below the pads control columns; the bottom row works straight from Custom mode |
+| `2b53e23` | Melodic: fix Shift staying "held" after Shift + Custom (page taps kept randomising) |
