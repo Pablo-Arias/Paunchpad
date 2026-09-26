@@ -257,6 +257,17 @@ tap(cs, 'cc', 96)
 check('Custom (no Shift) -> melodic sequencer A', cs._main_modes.selected_mode == 'custom')
 tap(cs, 'cc', 93)
 
+# Live's status bar says what each gesture changes
+press(cs, 'cc', SHIFT); tap(cs, 'cc', 96); release(cs, 'cc', SHIFT)
+cus = cs._custom
+press(cs, 'cc', 69); H.step_faders(cs, 0.3); msg = c.messages[-1]; release(cs, 'cc', 69)
+check('Custom mode: holding a scene button shows the row\'s values', msg.startswith('SHOW: Paunchpad Custom: row 3: values '), msg)
+song.view.selected_parameter = T[1].mixer_device.volume
+press(cs, 'cc', QUANT); tap(cs, 'note', pad(7, 7)); release(cs, 'cc', QUANT)
+press(cs, 'note', pad(7, 7), 90); H.step_faders(cs, 0.2); release(cs, 'note', pad(7, 7))
+check('...holding a linked pad shows its control and value as Live shows it', c.messages[-1].startswith('SHOW: Paunchpad Custom: pad 8-8: ') and 'Volume' in c.messages[-1], c.messages[-1:])
+tap(cs, 'cc', 93)
+
 print('\npassed %d/%d' % (sum(results), len(results)))
 print('log warnings/errors:', len(Collect.records))
 for r in Collect.records[:3]: print(r[:3000])

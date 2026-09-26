@@ -9,7 +9,7 @@ from ableton.v2.control_surface.control import ButtonControl, control_list
 
 from .Custom import (BRIGHTNESS_CURVE, BRIGHTNESS_STEPS, FREE_RGB, LINKED_RGB, MIN_BRIGHTNESS, NUM_PADS, NUM_PAGES,
                      WIDTH, CustomModeComponent, PadValue, brightness_color, normalized, pad_name, parameter_name,
-                     parameter_rgb)
+                     parameter_rgb, percent_range)
 
 logger = logging.getLogger(__name__)
 
@@ -436,15 +436,45 @@ class LfoModeComponent(CustomModeComponent):
     def _update_leds(self):
         super(LfoModeComponent, self)._update_leds()
         if self.is_enabled():
-            self.quantize_button.color = 'DefaultButton.On' if self._rate_view else 'DefaultButton.Off'
+            # Always lit (Quantise switches views): dim for depths, bright for rates.
+            self.quantize_button.color = 'Lfo.RateViewOn' if self._rate_view else 'Lfo.RateViewOff'
+
+    # --- What changes (Live's status bar) ----------------------------------------
+
+    def _pad_summary(self, index):
+        link = self._link(index)
+        name = parameter_name(link) if liveobj_valid(link) else 'not linked'
+        if self._rate_view:
+            return 'one cycle every %.1f s (%s)' % (self._period(index), name)
+        depth = self._depth(index)
+        if not depth:
+            return 'LFO off (%s)' % name
+        if not liveobj_valid(link):
+            return 'depth %d%% (not linked)' % round(depth * 100)
+        if self._db_curve(link) is not None:
+            swing = '+-%.1f dB' % (depth * self._db_swing)
+        else:
+            swing = '+-%d%% of its value' % round(depth * self._swing_percent)
+        return 'depth %d%%: %s %s' % (round(depth * 100), name, swing)
+
+    def _line_summary(self, pads):
+        pads = list(pads)
+        if self._rate_view:
+            periods = [self._period(index) for index in pads]
+            low, high = min(periods), max(periods)
+            if high - low < 0.05:
+                return 'one cycle every %.1f s' % low
+            return 'cycles of %.1f-%.1f s' % (low, high)
+        depths = [self._depth(index) * 100 for index in pads]
+        if max(depths) == 0:
+            return 'LFOs off'
+        return 'depth %s' % percent_range(depths)
 
     def _on_pad_released(self, index):
         link = self._link(index)
         logger.info('Paunchpad LFO: pad %s released: depth %d%%, rate %d (one cycle every %.1f s), %s', pad_name(index),
                     round(self._depth(index) * 100), round(self._rates_for(0)[index].value), self._period(index),
                     'linked to ' + parameter_name(link) if liveobj_valid(link) else 'not linked')
-        if self._rate_view:
-            self._show_message('Paunchpad LFO: pad %s: one cycle every %.1f s' % (pad_name(index), self._period(index)))
 
     # --- Saving: rates too -------------------------------------------------------
 

@@ -26,6 +26,8 @@ RAMP_TIMER_MS = 15
 # Scene buttons: released within this many seconds = a tap (Shift: row to 0;
 # without Shift, to 0 only if the whole row was at max). Held = move slowly.
 TAP_TIME = 0.3
+# While a pad or button moves values, Live's status bar says what changes (at most this often).
+REPORT_INTERVAL = 0.1
 # Pad values and links are saved in the Live Set this long after they last change.
 SAVE_DELAY = 1.0
 DATA_KEY = 'paunchpad_custom'
@@ -203,19 +205,24 @@ class CustomModeComponent(Component):
             self._toggle_link(index)
         elif self.shift_button.is_pressed or self.clear_button.is_pressed:
             self._set_to(self._target(index), 0.0)
+            self._report(('pad', index))
         elif self.duplicate_button.is_pressed:
             self._on_duplicate_pad(index)
         else:
             self._held_pads.add(index)
             self._start_ramp(('pad', index), [index], 1, button.velocity)
+            self._report(('pad', index))
         self._update_leds()
 
     @matrix.released
     def matrix(self, button):
         row, col = button.coordinate
         index = row * WIDTH + col
+        was_held = index in self._held_pads
         self._held_pads.discard(index)
         self._stop_ramp(('pad', index))
+        if was_held:
+            self._report(('pad', index))
         self._on_pad_released(index)
         self._update_leds()
 
@@ -228,6 +235,7 @@ class CustomModeComponent(Component):
             self._show_message(self.MESSAGE_PREFIX + ': copy pad %s - now tap the pad(s) to paste to' % pad_name(index))
         elif index != self._duplicate_source:
             set_normalized(self._target(index), normalized(self._target(self._duplicate_source)))
+            self._report(('pad', index))
 
     # Quantise: held + pad = link (below). A tap on its own is left to subclasses
     # (the LFO page switches between depths and rates with it).
@@ -310,6 +318,7 @@ class CustomModeComponent(Component):
         at_max = all(normalized(self._target(index)) >= 1.0 - 1e-6 for index in pads)
         self._line_presses[key] = (self._clock(), direction, at_max)
         self._start_ramp(key, pads, direction, BUTTON_VELOCITY)
+        self._report(key)
 
     def _on_line_released(self, key):
         self._stop_ramp(key)
@@ -320,6 +329,8 @@ class CustomModeComponent(Component):
         if self._clock() - pressed_at <= TAP_TIME and (direction < 0 or at_max):
             # Tap: Shift = line to 0; without Shift, a line that was all at max goes to 0.
             self._set_line(key, 0.0)
+        else:
+            self._report(key)
 
     @shift_button.released
     def shift_button(self, _):
@@ -335,6 +346,7 @@ class CustomModeComponent(Component):
         for index in self._line_pads(key):
             self._set_to(self._target(index), amount)
         self._update_leds()
+        self._report(key)
 
     @up_button.pressed
     def up_button(self, _):
@@ -343,6 +355,7 @@ class CustomModeComponent(Component):
     @up_button.released
     def up_button(self, _):
         self._stop_ramp(('arrow', 1))
+        self._report_arrow()
 
     @down_button.pressed
     def down_button(self, _):
@@ -351,6 +364,7 @@ class CustomModeComponent(Component):
     @down_button.released
     def down_button(self, _):
         self._stop_ramp(('arrow', -1))
+        self._report_arrow()
 
     # Shift + Up: all 64 to the maximum at once; Shift + Down: all to 0.
     @shift_up_button.pressed
@@ -366,6 +380,7 @@ class CustomModeComponent(Component):
             for index in range(NUM_PADS):
                 self._set_to(self._target(index), amount)
             self._update_leds()
+            self._report(('all', None))
 
     def _on_all_pressed(self, direction):
         # Up / Down held: raise / lower the row of the last scene button pressed.
@@ -375,6 +390,7 @@ class CustomModeComponent(Component):
             self._show_message(self.MESSAGE_PREFIX + ': tap a scene button first, then Up / Down move its row')
             return
         self._start_ramp(('arrow', direction), self._line_pads(('row', self._selected_row)), direction, BUTTON_VELOCITY)
+        self._report(('arrow', direction))
 
     @page_buttons.pressed
     def page_buttons(self, button):
@@ -434,6 +450,48 @@ class CustomModeComponent(Component):
             for ramp in ramps:
                 ramp.tick(now)
         self._update_leds()
+        if self._ramps:
+            self._report(list(self._ramps)[-1], force=False)     # the last pad / button pressed
+
+    # --- What changes: Live's status bar ----------------------------------------
+
+    _last_report = None
+
+    def _report(self, key, force=True):
+        now = self._clock()
+        if not force and self._last_report is not None and now - self._last_report < REPORT_INTERVAL:
+            return
+        self._last_report = now
+        self._show_message('%s: %s' % (self.MESSAGE_PREFIX, self._describe(key)))
+
+    def _report_arrow(self):
+        if self._selected_row is not None and self._is_slider_page():
+            self._report(('row', self._selected_row))
+
+    def _describe(self, key):
+        kind, index = key
+        if kind == 'pad':
+            return 'pad %s: %s' % (pad_name(index), self._pad_summary(index))
+        if kind == 'arrow':
+            kind, index = 'row', self._selected_row
+        if kind == 'all':
+            return 'all 64 pads: %s' % self._line_summary(range(NUM_PADS))
+        label = 'row %d' % (index + 1) if kind == 'row' else 'column %d' % (index + 1)
+        return '%s: %s' % (label, self._line_summary(self._line_pads((kind, index))))
+
+    def _pad_summary(self, index):
+        target = self._target(index)
+        link = self._links[self._page][index]
+        if liveobj_valid(link):
+            try:
+                shown = link.str_for_value(target.value)
+            except (AttributeError, RuntimeError):
+                shown = '%d%%' % round(normalized(target) * 100)
+            return '%s %s' % (parameter_name(link), shown)
+        return '%d / 127' % round(target.value)
+
+    def _line_summary(self, pads):
+        return 'values %s' % percent_range([normalized(self._target(index)) * 100 for index in pads])
 
     # --- LEDs -----------------------------------------------------------------
 
@@ -562,6 +620,14 @@ class CustomModeComponent(Component):
 
     def _load_page_extra(self, page, saved):
         pass
+
+
+def percent_range(values):
+    """'32%' if they're all the same, else '20-45% (average 32%)'."""
+    low, high, average = min(values), max(values), sum(values) / len(values)
+    if high - low < 0.5:
+        return '%d%%' % round(average)
+    return '%d-%d%% (average %d%%)' % (round(low), round(high), round(average))
 
 
 def pad_name(index):

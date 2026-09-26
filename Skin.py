@@ -56,6 +56,8 @@ class Colors(object):
 
     # LFO mode: the shape buttons (bottom row), bright for the selected shape.
     class Lfo(object):
+        RateViewOn = Rgb.WHITE          # Quantise: rate view
+        RateViewOff = Rgb.WHITE_HALF    # Quantise: depth view (lit: it switches views)
         SineOn = Rgb.LIGHT_BLUE
         SineOff = Rgb.LIGHT_BLUE_HALF
         TriangleOn = Rgb.BLUE

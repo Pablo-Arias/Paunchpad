@@ -18,6 +18,7 @@ lfo = cs._lfo
 now = [1000.0]
 lfo._clock = lambda: now[0]
 lfo._lfo_time = now[0]
+lfo._random.seed(7)             # the random shapes: the same draw every run
 lfo._swing_percent = 100.0      # the first checks: a control that isn't in dB, swinging its whole value
 def pad(row, col): return (8 - row) * 10 + col + 1
 def depth(r, c_): return lfo._values[0][r * 8 + c_].value
@@ -257,6 +258,25 @@ own = sum(1 for i in range(64) if lfo._links[0][i] is not None)
 check('...and LFO mode counts it as linked', ('%d pad(s) linked' % (own + 1)) in lfo._entry_message(), (own, lfo._entry_message()))
 lfo._values[0][30]._value = 0.0; run(0.1); cust._links[0][30] = None
 check('...depth 0: the control goes back', abs(pan.value - 0.5) < 1e-9, pan.value)
+
+# Live's status bar says what each gesture changes
+lfo._rate_view = False; lfo._update_leds(); H.tick(cs, 2)
+check('Quantise lit dim in the depth view (it switches views)', led.get('cc', QUANT).get(0) == Rgb.WHITE_HALF.midi_value, led.get('cc', QUANT))
+tap(cs, 'cc', QUANT); H.tick(cs, 2)
+check('...bright in the rate view', led.get('cc', QUANT).get(0) == Rgb.WHITE.midi_value, led.get('cc', QUANT))
+press(cs, 'cc', 89 - 10 * 2)                                  # hold scene button 3 (rates)
+run(0.5)
+check('holding a scene button (rate view): Live shows the row\'s cycles as they change', c.messages[-1].startswith('SHOW: Paunchpad LFO: row 3: ') and 'cycle' in c.messages[-1], c.messages[-1:])
+release(cs, 'cc', 89 - 10 * 2)
+tap(cs, 'cc', QUANT)
+press(cs, 'cc', 89 - 10 * 2); run(0.5); msg = c.messages[-1]; release(cs, 'cc', 89 - 10 * 2)
+check('...depth view: the row\'s depths (range and average)', msg.startswith('SHOW: Paunchpad LFO: row 3: depth ') and '%' in msg, msg)
+press(cs, 'cc', SHIFT); tap(cs, 'cc', 89 - 10 * 2, dt=0.1); release(cs, 'cc', SHIFT)
+check('Shift + tap a scene button: "row 3: LFOs off"', c.messages[-1] == 'SHOW: Paunchpad LFO: row 3: LFOs off', c.messages[-1:])
+press(cs, 'note', pad(0, 0), 100); run(0.3); msg = c.messages[-1]; release(cs, 'note', pad(0, 0))
+check('holding a linked pad: its depth and the dB swing on its control', msg.startswith('SHOW: Paunchpad LFO: pad 1-1: depth ') and 'dB' in msg and 'Volume' in msg, msg)
+tap(cs, 'cc', UP)
+check('Up / Down: the selected row', c.messages[-1].startswith('SHOW: Paunchpad LFO: row 3: '), c.messages[-1:])
 
 # Saved in the Live Set, with the rates, separately from Custom mode
 lfo._rates_for(0)[9]._value = 100.0
