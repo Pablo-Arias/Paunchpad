@@ -106,6 +106,15 @@ check('loop row shows 2 pages', [cell(7, cc) for cc in range(1, 8)] == [1] + [0]
 clip.loop_end = 16.0
 tap(cs, 'note', pad(7, 0))
 check('tapping the pinned page again: follow the playhead again', mel._follow)
+tap(cs, 'note', pad(7, 0)); tap(cs, 'note', pad(7, 0), dt=0.1)
+check('double tap the first page: loop = 1 bar', (clip.loop_start, clip.loop_end) == (0.0, 4.0), (clip.loop_start, clip.loop_end))
+check('...and the double tap leaves follow/pin as it was', mel._follow)
+clip.loop_end = 16.0
+tap(cs, 'note', pad(7, 2)); tap(cs, 'note', pad(7, 2), dt=0.1)
+check('double tap page 3 (1/16: beats 4-6): loop its bar, beats 4-8', (clip.loop_start, clip.loop_end) == (4.0, 8.0), (clip.loop_start, clip.loop_end))
+clip.loop_start = 0.0; clip.loop_end = 16.0
+tap(cs, 'note', pad(7, 0)); tap(cs, 'note', pad(7, 0), dt=1.0)
+check('two slow taps: pin then follow, loop unchanged', mel._follow and (clip.loop_start, clip.loop_end) == (0.0, 16.0), (clip.loop_start, clip.loop_end))
 
 # Duplicate / Clear + loop pad: whole pages
 saved_notes = [(n.pitch, n.start_time, n.duration) for n in clip._notes]

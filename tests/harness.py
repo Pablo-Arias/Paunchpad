@@ -29,10 +29,13 @@ def make(num_tracks=10, num_scenes=10, num_returns=2):
     tick(cs, 10)
     for fader in faders(cs):
         fader._clock = lambda: CLOCK[0]
+    for melodic in cs._melodic_sequencers.values():
+        melodic._clock = lambda: CLOCK[0]
     return cs, song, c
 
 
-# Fake time for fader glides, advanced by step_faders().
+# Fake time for fader glides and double taps, advanced by step_faders() and
+# by every press (so separate presses never count as a double tap).
 CLOCK = [0.0]
 
 
@@ -93,11 +96,13 @@ class Led(object):
         return self.state().get((kind, ident), {})
 
 
-def press(cs, kind, ident, value=127, channel=0, settle=True):
+def press(cs, kind, ident, value=127, channel=0, settle=True, dt=1.0):
     """
     Send a message from the device, translated the way Live's MIDI map would.
-    Fader glides run to their end unless `settle` is False.
+    Fader glides run to their end unless `settle` is False. Fake time moves
+    on by `dt` seconds first.
     """
+    CLOCK[0] += dt
     if cs._c_instance.needs_rebuild:
         rebuild(cs)
     from ableton.v2.control_surface import MIDI_CC_TYPE, MIDI_NOTE_TYPE
@@ -110,11 +115,11 @@ def press(cs, kind, ident, value=127, channel=0, settle=True):
 
 
 def release(cs, kind, ident):
-    press(cs, kind, ident, 0)
+    press(cs, kind, ident, 0, dt=0.0)
 
 
-def tap(cs, kind, ident):
-    press(cs, kind, ident)
+def tap(cs, kind, ident, dt=1.0):
+    press(cs, kind, ident, dt=dt)
     release(cs, kind, ident)
 
 

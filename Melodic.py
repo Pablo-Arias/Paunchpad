@@ -1,5 +1,6 @@
 from __future__ import absolute_import, print_function, unicode_literals
 from collections import defaultdict
+import time
 import Live
 from ableton.v2.base import clamp, depends, listens, listens_group, liveobj_valid, nop, task
 from ableton.v2.control_surface import Component
@@ -22,6 +23,8 @@ CHROMATIC = tuple(range(12))
 # Live has no listener for the highlighted clip slot: follow it through the
 # detail clip listener, plus a light poll for empty slots.
 SLOT_POLL_INTERVAL = 0.2
+# Two taps on the same loop pad within this many seconds: loop that page's bar.
+DOUBLE_TAP_TIME = 0.4
 
 BLACK = Rgb.BLACK.midi_value
 DIM = Rgb.DARK_GREY.midi_value
@@ -129,6 +132,8 @@ class MelodicSequencerComponent(Component):
         self._edited_cells = set()
         self._pending_removal = set()
         self._held_loop_pads = []
+        self._last_loop_tap = None    # (page, time, follow state before the tap)
+        self._clock = time.time
         self._pad_colors = {}
         self.__on_selected_track_changed.subject = self.song.view
         self.__on_detail_clip_changed.subject = self.song.view
@@ -523,11 +528,18 @@ class MelodicSequencerComponent(Component):
                 elif page != self._duplicate_page_source:
                     self._copy_page(self._duplicate_page_source, page)
             return
+        now = self._clock()
+        last_tap, self._last_loop_tap = self._last_loop_tap, None
         if self._held_loop_pads:
             # Hold one page and press another: loop that range, like Push.
             first = self._page // WIDTH * WIDTH + self._held_loop_pads[0]
             self._set_loop_pages(min(first, page), max(first, page))
+        elif last_tap is not None and last_tap[0] == page and now - last_tap[1] <= DOUBLE_TAP_TIME:
+            # Double tap: undo the first tap's pin/unpin, and loop one bar.
+            self._follow = last_tap[2]
+            self._set_loop_bar(page)
         elif page < self._num_pages() or not liveobj_valid(self._clip):
+            self._last_loop_tap = (page, now, self._follow)
             if page == self._page and not self._follow:
                 # Tap the pinned page again: follow the playhead again.
                 self._follow = True
@@ -538,13 +550,24 @@ class MelodicSequencerComponent(Component):
         self._held_loop_pads.append(col)
 
     def _set_loop_pages(self, first, last):
-        clip = self._clip
-        if not liveobj_valid(clip):
+        if not liveobj_valid(self._clip):
             return
         page_length = STEPS_PER_PAGE * self.step_length
-        start = clip.loop_start + 0.0  # pages are counted from the current loop start
-        new_start = start + first * page_length
-        new_end = start + (last + 1) * page_length
+        start = self._clip.loop_start + 0.0  # pages are counted from the current loop start
+        self._set_loop_range(start + first * page_length, start + (last + 1) * page_length)
+
+    def _set_loop_bar(self, page):
+        """Loop the one bar (counted from the loop start) that the page starts in."""
+        if not liveobj_valid(self._clip):
+            return
+        bar = self.song.signature_numerator * 4.0 / self.song.signature_denominator
+        offset = page * STEPS_PER_PAGE * self.step_length
+        new_start = self._clip.loop_start + int(offset / bar + TIME_EPSILON) * bar
+        self._set_loop_range(new_start, new_start + bar)
+        self._show_message('Paunchpad: loop 1 bar')
+
+    def _set_loop_range(self, new_start, new_end):
+        clip = self._clip
         if new_start >= clip.loop_end:
             clip.loop_end = new_end
             clip.loop_start = new_start
