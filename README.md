@@ -106,6 +106,15 @@ This list is updated as the project moves forward.
 | Pattern Settings: choose the root note (piano keyboard, rows 6–7) and the scale (row 8, Shift = 8 more; tap the selected scale again = chromatic). Sets Live's key/scale and shows it in Live's status bar | 🧪 |
 | Up/Down/Shift+Up/Down show the note range in Live's status bar | 🧪 |
 
+### Note mode (Shift + Note)
+| Feature | Status |
+|---|---|
+| The grid plays the selected track (hidden arm while shown), as the LPP MK3's Note mode | 🧪 |
+| Chromatic (default) or Scale layout · overlap 2–7 or Sequential (default 5) · root purple, scale notes blue, pressed green | 🧪 |
+| Drum layout on Drum Rack tracks: four 4×4 blocks, filled pads yellow, selected blue (selects the pad in Live) | 🧪 |
+| ▲▼ octave, ◄► semitone (Scale layout: a scale step; Drum layout: 16 / 4 pads) | 🧪 |
+| Shift + Note again: settings (Chromatic/Scale, root keyboard, 16 scales = Live's key and scale, overlap) | 🧪 |
+
 ### Custom mode (Shift + Custom)
 | Feature | Status |
 |---|---|
@@ -356,6 +365,31 @@ right column: 1 Patterns · 2 Steps (this grid) · 3 Pattern Settings   (same as
 - **Playhead:** a green column (white over notes). For following and pinning pages, see the next section.
 - **Following the selected slot:** Live has no listener for the highlighted clip slot, so the sequencer follows the detail clip (instant when you click a clip) and checks the selected slot every 0.2 s (for empty slots).
 
+### Note mode (Shift + Note)
+
+Like the LPP MK3's Note mode: the grid is an instrument for the **selected track** in Live (select another track to play it; it gets Live's hidden arm while Note mode is shown, so it hears the pads, and loses it when you leave). Hold **Shift** and press **Note** to enter (the Note button turns purple); **Note** alone opens drum sequencer A, **Session** leaves.
+
+| Control | Result |
+|---|---|
+| Pads | Play notes, velocity sensitive. **Chromatic** layout: every note, the root purple, the scale's notes blue, the rest unlit but playable. **Scale** layout: only the scale's notes, from the root. A pad is green while pressed |
+| ▲ ▼ | Octave up / down |
+| ◄ ► | A semitone down / up (Scale layout: a scale step) |
+| **Shift + Note** (again) | Settings (below); again to play |
+
+**Drum layout:** when the selected track has a Drum Rack, the grid shows four 4×4 blocks of drum pads (bottom-left 36–51, bottom-right 52–67, then the top blocks): filled pads yellow, empty dim, the selected pad blue. Pressing a pad plays it and selects it in the Drum Rack. ▲▼ move 16 pads, ◄► 4.
+
+**Settings (Shift + Note in Note mode)** — the LPP opens these with Shift + Note or Chord; here Shift + Note is taken by Note mode itself:
+
+```
+row 1     Chromatic / Scale toggle (dim red = Chromatic, green = Scale)
+row 2     root note, black keys  ┐ piano keyboard: the root is purple
+row 3     root note, white keys  ┘
+rows 4–5  16 scales (Novation's list; the selected one bright)
+row 8     overlap: 2 3 4 5 6 7 · · Sequential (the selected one bright orange)
+```
+
+Root and scale are **Live's key and scale** (shared with the melodic sequencers). **Overlap** is how far each row is above the one below: 5 is the "guitar" layout (each row a 4th up); **Sequential** continues each row where the previous one ended (in the Scale layout, one row per octave, as on Novation's Circuit). The LPP's MIDI channel setting isn't needed: the notes go to the selected track.
+
 ### Custom mode (Shift + Custom)
 
 Hold **Shift** and press **Custom** to enter (the Custom button turns blue); press **Custom** alone for melodic sequencer A, or **Session** to leave. **Page 1** turns the 64 pads into sliders. (The LPP MK3 has 8 custom pages; buttons for choosing other pages aren't assigned yet.) The **scene buttons** (right) control rows and the **buttons just below the pads** control columns, in the same way. The **bottom row** (Record Arm, Mute, Solo, Volume, Pan, Sends, Device, Stop Clip) works straight from Custom mode: it switches to Session with that mode, since its per-track actions use the row below the pads.
@@ -539,6 +573,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 |---|---|
 | `__init__.py` | Entry point Live calls (`create_instance`) |
 | `Paunchpad.py` | The control surface: programmer-mode handshake, creates and wires all components and modes |
+| `NoteMode.py` | Note mode (Shift + Note): chromatic / scale / drum layouts for the selected track, settings page |
 | `Custom.py` | Custom mode (Shift + Custom): 8 pages, page 1 = 64 slider pads, links to Live controls, saved in the Set |
 | `TrackLocks.py` | Saves each sequencer's track lock in the Live Set (a tag on the locked track) |
 | `Elements.py` | Programmer-mode button map, Shift combinations, grid fader columns |
@@ -568,6 +603,7 @@ cd tests
 /opt/local/bin/python3.11 test_melodic.py     # melodic sequencer: 158 checks
 /opt/local/bin/python3.11 test_live_setup.py  # the five sequencers together: 51 checks
 /opt/local/bin/python3.11 test_custom.py      # Custom mode: 67 checks
+/opt/local/bin/python3.11 test_note_mode.py   # Note mode: 34 checks
 ```
 
 Like Live, the mock refuses changes to the Set made from inside a notification ("Changes cannot be triggered by notifications": arm, mute, parameter values, loops…; view changes such as selection are allowed), and each test file ends by printing how many it caught. Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE_APP` if Live isn't in `/Applications/Ableton Live 12 Suite.app`. The tests don't replace trying it on the device: real timing and audio only happen in Live.

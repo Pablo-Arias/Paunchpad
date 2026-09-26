@@ -34,6 +34,11 @@ class Colors(object):
             On = Rgb.WHITE
             Off = Rgb.WHITE_HALF
 
+        # Note mode (Shift + Note): shares the Note button's LED, purple when active.
+        class NoteMode(object):
+            On = Rgb.PURPLE
+            Off = Rgb.WHITE_HALF
+
         # Custom mode (Shift + Custom): shares the Custom button's LED, blue when active.
         class CustomControls(object):
             On = Rgb.BLUE

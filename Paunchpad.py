@@ -25,6 +25,7 @@ from .Mixer import MixerComponent
 from .Sequencer import DrumSequencerComponent
 from .Melodic import MelodicSequencerComponent
 from .Custom import CustomModeComponent
+from .NoteMode import NoteModeComponent
 from .Skin import skin
 
 logger = logging.getLogger(__name__)
@@ -51,7 +52,12 @@ MELODIC_SEQUENCERS = (('custom', 'custom_mode_button', 2),   # Custom: melodic A
 SEQUENCER_MODES = tuple(name for name, _, _ in DRUM_SEQUENCERS + MELODIC_SEQUENCERS)
 # Main modes that use the whole grid (so they exclude the grid faders): the
 # sequencers and Custom mode (Shift + Custom).
-GRID_MAIN_MODES = SEQUENCER_MODES + ('custom_controls',)
+GRID_MAIN_MODES = SEQUENCER_MODES + ('custom_controls', 'note_mode')
+# Shift + a top-row button: these modes share the button (and its LED) with a sequencer.
+SHIFTED_MODE_BUTTONS = {
+    'custom_controls': ('custom_mode_button', Rgb.BLUE.midi_value),
+    'note_mode': ('note_mode_button', Rgb.PURPLE.midi_value),
+}
 
 
 class Paunchpad(ControlSurface):
@@ -115,6 +121,7 @@ class Paunchpad(ControlSurface):
         self._create_mixer_modes()
         self._create_sequencers()
         self._create_custom_mode()
+        self._create_note_mode()
         self._create_main_modes()
 
     def _create_background(self):
@@ -399,6 +406,17 @@ class Paunchpad(ControlSurface):
                 # otherwise take the buttons below the pads back (selecting tracks).
                 priority=1))
 
+    def _create_note_mode(self):
+        self._note_mode = NoteModeComponent(
+            name='Note_Mode',
+            is_enabled=False,
+            layer=Layer(
+                matrix='clip_launch_matrix',
+                up_button='up_button',
+                down_button='down_button',
+                left_button='left_button',
+                right_button='right_button'))
+
     def _create_main_modes(self):
         # Top row mode buttons: Session, then one sequencer per button (see
         # DRUM_SEQUENCERS / MELODIC_SEQUENCERS). In session mode the Session
@@ -409,12 +427,16 @@ class Paunchpad(ControlSurface):
             is_enabled=False,
             enable_skinning=True,
             layer=Layer(session_button='session_mode_button',
-                        custom_controls_button='custom_mode_button_with_shift', **buttons))
+                        custom_controls_button='custom_mode_button_with_shift',
+                        note_mode_button='note_mode_button_with_shift', **buttons))
         self._main_modes.add_mode(
             'session', (self._session_modes, AddLayerMode(self._session_modes, Layer(overview_button='session_mode_button'))))
         for mode, component in list(self._drum_sequencers.items()) + list(self._melodic_sequencers.items()):
             self._main_modes.add_mode(mode, component)
         self._main_modes.add_mode('custom_controls', self._custom)
+        # Shift + Note again while in Note mode opens its settings (the LPP's Shift + Note).
+        self._main_modes.add_mode('note_mode', self._note_mode,
+                                  behaviour=ReenterBehaviour(on_reenter=self._note_mode.toggle_settings))
         self._main_modes.selected_mode = 'session'
         self._main_modes.set_enabled(True)
         self.__on_tracks_changed.subject = self.song
@@ -439,14 +461,16 @@ class Paunchpad(ControlSurface):
         # The grid can't be both sequencer and faders.
         if mode in GRID_MAIN_MODES and self._mixer_modes.selected_mode in GRID_MIXER_MODES:
             self._mixer_modes.selected_mode = 'track_select'
-        if mode == 'custom_controls':
-            # Custom mode shares the Custom button with melodic sequencer A, whose
-            # "off" colour is sent last: light it blue afterwards.
-            self._tasks.add(task.run(self._light_custom_controls_button))
+        if mode in SHIFTED_MODE_BUTTONS:
+            # Shift modes share their button with a sequencer, whose "off" colour is
+            # sent last: light the button in the mode's colour afterwards.
+            self._tasks.add(task.run(self._light_shifted_mode_button))
 
-    def _light_custom_controls_button(self):
-        if self._main_modes.selected_mode == 'custom_controls':
-            self._elements.custom_mode_button.send_value(Rgb.BLUE.midi_value)
+    def _light_shifted_mode_button(self):
+        mode = self._main_modes.selected_mode
+        if mode in SHIFTED_MODE_BUTTONS:
+            element, color = SHIFTED_MODE_BUTTONS[mode]
+            getattr(self._elements, element).send_value(color)
 
     @listens('selected_mode')
     def __on_session_mode_changed(self, mode):
