@@ -595,3 +595,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `21706df` | Drum: the sequencer's track is armed for real (implicit arm didn't let the repeat pads be heard) |
 | `7760dfb` | Drum: back to implicit arm (reverts the real arm), set again if cleared; repeat pads log arm diagnostics |
 | `a52ebeb` | Drum: repeats keep the strike velocity (the pressure handover made repeats silent) |
+| `ab8368f` | Drum: Note Repeat stays on in the sequencer (Record off) so the first hit repeats |
