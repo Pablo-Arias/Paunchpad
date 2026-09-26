@@ -129,7 +129,7 @@ This list is updated as the project moves forward.
 | Quantise + pad = link the pad to the control clicked last in Live (two-way; pads without a link keep their own 0–127 value). Linked pads light in the colour of the track the control is on | 🧪 |
 | Values and links saved in the Live Set (links follow moved tracks) | 🧪 |
 
-### LFO mode (Shift + Chord)
+### LFO mode (Shift + Sequencer)
 | Feature | Status |
 |---|---|
 | 64 pads = 64 slow LFOs, each linked to a Live control (Quantise + pad, as in Custom mode); they swing around where the control is set, and keep running in every mode | 🧪 |
@@ -183,11 +183,11 @@ BUTTONS = {
     'Note':              'drum A',
     'Shift + Note':      'note mode',
     'Chord':             'drum B',
-    'Shift + Chord':     'lfo mode',
+    'Shift + Chord':     None,
     'Custom':            'melodic A',
     'Shift + Custom':    'custom mode',
     'Sequencer':         'melodic B',
-    'Shift + Sequencer': None,
+    'Shift + Sequencer': 'lfo mode',
     'Projects':          'melodic C',
     'Shift + Projects':  None,
 }
@@ -479,7 +479,7 @@ Each pad holds a value, and its brightness shows it. On its own it's a 0–127 v
 
 **With LFO mode:** a control can be linked to a pad here *and* to a pad in LFO mode (the script sets values through Live's API, so Live's one-MIDI-mapping-per-parameter limit doesn't apply). While its LFO runs, the Custom pad moves (and shows) the place the LFO swings around, not the swinging value. In LFO mode, Duplicate + Quantise links every LFO pad to its Custom pad's control.
 
-### LFO mode (Shift + Chord)
+### LFO mode (Shift + Sequencer)
 
 The Custom mode's pads, but each one is a slow **LFO** (a sine, or another shape) moving the Live control it's linked to, around where you left that control. Link a pad as in Custom mode: click a control in Live, then **hold Quantise + pad**. Every pad has two values, set with exactly the same gestures as the sliders (hold a pad, scene buttons for rows, the buttons below the pads for columns, ▲▼ for the selected row, Shift / Clear, Duplicate):
 
@@ -681,7 +681,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 | `NoteMode.py` | Note mode (Shift + Note): chromatic / scale / drum layouts for the selected track, settings page |
 | `Custom.py` | Custom mode (Shift + Custom): 8 pages, page 1 = 64 slider pads, links to Live controls, saved in the Set |
 | `Automation.py` | Recording sound controls and throws into the pattern clip as automation; the rainbow LFO for automated pads |
-| `Lfo.py` | LFO mode (Shift + Chord): 64 slow LFOs on Live controls, depth and rate views, shapes on the bottom row |
+| `Lfo.py` | LFO mode (Shift + Sequencer): 64 slow LFOs on Live controls, depth and rate views, shapes on the bottom row |
 | `Config.py` | **Settings:** which mode each top-row button opens (press / Shift + press), and each sequencer's start track |
 | `TopRow.py` | Reads `Config.py`: checks it, explains mistakes in Log.txt, and lists the modes to build |
 | `TrackLocks.py` | Saves each sequencer's track lock in the Live Set (a tag on the locked track) |
@@ -703,7 +703,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 
 ## Testing
 
-`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **782 checks** in eight files:
+`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **784 checks** in eight files:
 
 | File | Covers | Checks |
 |---|---|---|

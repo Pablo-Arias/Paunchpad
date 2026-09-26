@@ -243,6 +243,9 @@ class CustomModeComponent(Component):
     def _on_quantize_tapped(self):
         pass
 
+    def _entry_message(self):
+        return self.MESSAGE_PREFIX + ': page %d' % (self._page + 1)
+
     @duplicate_button.released
     def duplicate_button(self, _):
         self._duplicate_source = None
@@ -506,7 +509,7 @@ class CustomModeComponent(Component):
         self._pad_rgbs = {}
         if self.is_enabled():
             self._update_link_listeners()
-            self._show_message(self.MESSAGE_PREFIX + ': page %d' % (self._page + 1))
+            self._show_message(self._entry_message())
         elif not self._save_task.is_killed:
             # Leaving with a save still pending: save now.
             self._save_task.kill()

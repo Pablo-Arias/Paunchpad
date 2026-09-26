@@ -1,4 +1,4 @@
-# LFO mode (Shift + Chord): 64 slow LFOs, depth and rate (Quantise tap), same gestures as Custom mode.
+# LFO mode (Shift + Sequencer): 64 slow LFOs, depth and rate (Quantise tap), same gestures as Custom mode.
 import logging, math
 import harness as H, mock_live as M
 from harness import tap, press, release
@@ -30,9 +30,10 @@ from Paunchpad.Lfo import period_for_rate
 from Paunchpad.Custom import FREE_RGB
 from novation.colors import Rgb
 
-press(cs, 'cc', SHIFT); tap(cs, 'cc', 95); release(cs, 'cc', SHIFT); H.tick(cs, 2)
-check('Shift + Chord -> LFO mode (Chord button amber)', cs._main_modes.selected_mode == 'lfo_controls' and led.get('cc', 95).get(0) == Rgb.AMBER.midi_value,
-      (cs._main_modes.selected_mode, led.get('cc', 95)))
+press(cs, 'cc', SHIFT); tap(cs, 'cc', 97); release(cs, 'cc', SHIFT); H.tick(cs, 2)
+check('Shift + Sequencer -> LFO mode (Sequencer button amber)', cs._main_modes.selected_mode == 'lfo_controls' and led.get('cc', 97).get(0) == Rgb.AMBER.midi_value,
+      (cs._main_modes.selected_mode, led.get('cc', 97)))
+check('...Live says so, and how to link a pad (none linked yet)', 'LFO mode: no pad linked yet' in c.messages[-1], c.messages[-1:])
 check('rates span 25 s (0) to 4 s (127); default ~10 s', abs(period_for_rate(0) - 25) < 1e-9 and abs(period_for_rate(127) - 4) < 1e-9
       and 9 < period_for_rate(64) < 11, period_for_rate(64))
 
@@ -221,7 +222,8 @@ for _ in range(260):
 c_db = curve.db(new_centre)
 check('holding the Custom pad raises the centre; the LFO swings around it (+-5 dB)', new_centre > centre
       and abs(min(dbs) - (c_db - 5)) < 0.3 and abs(max(dbs) - min(c_db + 5, max(c_db, -10))) < 0.3, (round(c_db, 2), round(min(dbs), 2), round(max(dbs), 2)))
-press(cs, 'cc', SHIFT); tap(cs, 'cc', 95); release(cs, 'cc', SHIFT); H.tick(cs, 2)
+press(cs, 'cc', SHIFT); tap(cs, 'cc', 97); release(cs, 'cc', SHIFT); H.tick(cs, 2)
+check('back in LFO mode: Live says how many pads are linked and running', '1 pad(s) linked, 1 LFO(s) running' in c.messages[-1], c.messages[-1:])
 lfo._values[0][0]._value = 30.0
 lfo._shape = 7                                           # back to random (the same draw), for the saving checks
 

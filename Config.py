@@ -30,13 +30,13 @@ BUTTONS = {
     'Shift + Note':      'note mode',     # Shift + Note: Note mode
 
     'Chord':             'drum B',        # Chord: drum sequencer B
-    'Shift + Chord':     'lfo mode',      # Shift + Chord: LFO mode
+    'Shift + Chord':     None,
 
     'Custom':            'melodic A',     # Custom: melodic sequencer A
     'Shift + Custom':    'custom mode',   # Shift + Custom: Custom mode
 
     'Sequencer':         'melodic B',     # Sequencer: melodic sequencer B
-    'Shift + Sequencer': None,
+    'Shift + Sequencer': 'lfo mode',      # Shift + Sequencer: LFO mode
 
     'Projects':          'melodic C',     # Projects: melodic sequencer C
     'Shift + Projects':  None,

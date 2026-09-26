@@ -252,6 +252,14 @@ class LfoModeComponent(CustomModeComponent):
         super(LfoModeComponent, self).update()
         self._update_shape_leds()
 
+    def _entry_message(self):
+        linked = sum(1 for link in self._links[0] if liveobj_valid(link))
+        if not linked:
+            return ('Paunchpad LFO mode: no pad linked yet. Click a control in Live, then hold Quantise + pad '
+                    '(or Duplicate + Quantise: the same links as Custom mode)')
+        running = sum(1 for index in range(NUM_PADS) if liveobj_valid(self._links[0][index]) and self._depth(index))
+        return 'Paunchpad LFO mode: %d pad(s) linked, %d LFO(s) running (hold a pad for depth; tap Quantise for rates)' % (linked, running)
+
     def _copy_custom_links(self):
         """Duplicate + Quantise: each pad linked in Custom mode gets the same control
         here (its depth stays as it is: 0 = off until you raise it)."""

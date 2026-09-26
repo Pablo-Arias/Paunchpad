@@ -39,7 +39,7 @@ class Colors(object):
             On = Rgb.PURPLE
             Off = Rgb.WHITE_HALF
 
-        # LFO mode (Shift + Chord): shares the Chord button's LED, amber when active.
+        # LFO mode (Shift + Sequencer by default): shares its button's LED, amber when active.
         class LfoControls(object):
             On = Rgb.AMBER
             Off = Rgb.WHITE_HALF

@@ -25,9 +25,9 @@ SPECIAL_MODES = ('note mode', 'custom mode', 'lfo mode')
 # Used if Config.py can't be read (the same as the Config.py that ships).
 DEFAULT_TOP_ROW = {
     'Note': ('drum A', 'note mode'),
-    'Chord': ('drum B', 'lfo mode'),
+    'Chord': ('drum B', None),
     'Custom': ('melodic A', 'custom mode'),
-    'Sequencer': ('melodic B', None),
+    'Sequencer': ('melodic B', 'lfo mode'),
     'Projects': ('melodic C', None),
 }
 DEFAULT_START_TRACKS = {'drum A': 1, 'drum B': 2, 'melodic A': 3, 'melodic B': 4, 'melodic C': 5}
