@@ -14,7 +14,7 @@ from novation.util import find_nearest_color, get_midi_color_value_for_track
 
 from .ParameterControl import ParameterRamp
 from .TrackLocks import save_lock, saved_lock
-from .Automation import RAINBOW_FRAME_MS, AutomationRecorder, chain_parameters, copy_range, rainbow_rgb
+from .Automation import RAINBOW_FRAME_MS, AutomationRecorder, automation_name, chain_parameters, copy_range, rainbow_rgb
 
 logger = logging.getLogger(__name__)
 
@@ -968,7 +968,7 @@ class DrumSequencerComponent(Component):
             self._explain_throw_setup(col)
             return
         if self._automation_record:
-            self._automation.prepare(self._clip, send)
+            self._begin_recording(send)
         else:
             self._delete_automation_played_by_hand(send)
         self._throws[(row, col)] = (send, send.value)
@@ -1002,7 +1002,7 @@ class DrumSequencerComponent(Component):
             self._automation.forget(send)
         else:
             if self._automation_record:
-                self._automation.prepare(self._clip, send)
+                self._begin_recording(send)
             else:
                 self._delete_automation_played_by_hand(send)
             self._latched_sends[send] = send.value
@@ -1165,7 +1165,7 @@ class DrumSequencerComponent(Component):
             self._show_message('Paunchpad: %s automation %s' % (parameter.name, 'deleted' if cleared else 'not found in this pattern'))
             return
         if self._automation_record:
-            self._automation.prepare(self._clip, parameter)
+            self._begin_recording(parameter)
         else:
             self._delete_automation_played_by_hand(parameter)
         self._ramps[(row, col)] = ParameterRamp(parameter, direction, button.velocity, self._clock())
@@ -1198,6 +1198,34 @@ class DrumSequencerComponent(Component):
             return []
         return [p for pad in rack.drum_pads if liveobj_valid(pad) and pad.chains for p in chain_parameters(pad.chains[0])]
 
+    def _begin_recording(self, parameter):
+        """A sound control or throw is touched while recording automation: get its
+        envelope ready and show it in Live's clip view (or say why nothing records)."""
+        clip = self._clip
+        name = automation_name(parameter)
+        if not liveobj_valid(clip):
+            self._show_message('Paunchpad: no pattern clip to record %s automation into' % name)
+            logger.info('Paunchpad automation: %s not recorded: no pattern clip', name)
+            return
+        self._automation.prepare(clip, parameter)
+        if not clip.is_playing:
+            self._show_message('Paunchpad: %s not recorded - automation records while the pattern plays (press Play)' % name)
+            logger.info('Paunchpad automation: %s not recorded: the pattern clip is not playing', name)
+            return
+        self._show_envelope(clip, parameter)
+        self._show_message('Paunchpad: recording %s automation' % name)
+        logger.info('Paunchpad automation: recording %s into the pattern at beat %.2f', name, clip.playing_position)
+
+    def _show_envelope(self, clip, parameter):
+        # Live's clip view, on this pattern, showing this parameter's envelope.
+        try:
+            self.song.view.detail_clip = clip
+            Live.Application.get_application().view.show_view('Detail/Clip')
+            clip.view.show_envelope()
+            clip.view.select_envelope_parameter(parameter)
+        except (AttributeError, RuntimeError) as e:
+            logger.info('Paunchpad automation: could not show the envelope of %s (%s)', automation_name(parameter), e)
+
     def _record_automation(self, parameter):
         if self._automation_record:
             self._automation.write(self._clip, parameter)
@@ -1208,6 +1236,8 @@ class DrumSequencerComponent(Component):
     @automation_button.pressed
     def automation_button(self, _):
         self._automation_record = not self._automation_record
+        logger.info('Paunchpad automation: recording %s (pattern clip %s)', 'on' if self._automation_record else 'off',
+                    'playing' if liveobj_valid(self._clip) and self._clip.is_playing else 'not playing')
         self._show_message('Paunchpad: record automation %s%s' % (
             'on' if self._automation_record else 'off',
             ' - sound controls and throws are recorded into the playing pattern' if self._automation_record else ''))

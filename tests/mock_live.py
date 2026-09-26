@@ -134,6 +134,16 @@ class Parameter(LiveObj):
         return '%.2f' % value
 
 
+class ClipView(object):
+    """Clip.view: which envelope Live's clip view shows."""
+    def __init__(self):
+        self.envelope_shown = False
+        self.envelope_parameter = None
+
+    def show_envelope(self): self.envelope_shown = True
+    def select_envelope_parameter(self, parameter): self.envelope_parameter = parameter
+
+
 class Clip(LiveObj):
     def __init__(self, slot, color):
         super(Clip, self).__init__(
@@ -144,6 +154,7 @@ class Clip(LiveObj):
             start_marker=0.0)
         object.__setattr__(self, '_notes', [])
         self.fired = 0
+        object.__setattr__(self, 'view', ClipView())
 
     def move_playing_pos(self, beats):
         if self.is_playing:

@@ -677,6 +677,8 @@ press(cs, 'note', pad(4, 5), 127)
 env = pclip.automation_envelope(freq)
 check('holding a sound control while the pattern plays creates its envelope, from the untouched value',
       env is not None and env.initial == 0.5, env and env.initial)
+check('...shows that envelope in Live\'s clip view, and says what\'s recorded', song.view.detail_clip is pclip and pclip.view.envelope_shown
+      and pclip.view.envelope_parameter is freq and 'recording' in c.messages[-1] and 'Filter Freq' in c.messages[-1], c.messages[-1:])
 for i in range(1, 9): tick_at(i * 0.0625)
 release(cs, 'note', pad(4, 5))
 values = [env.value_at_time(i * 0.0625 + 0.01) for i in range(9)]
@@ -687,6 +689,7 @@ res = param(38, 'Filter Res'); res.value = 0.2
 pclip.is_playing = False
 press(cs, 'note', pad(4, 7), 127); tick_at(1.0); release(cs, 'note', pad(4, 7))
 check('pattern not playing: nothing is recorded', not (pclip.automation_envelope(res) and pclip.automation_envelope(res).steps))
+check('...and Live says why (press Play)', 'not recorded' in c.messages[-1] and 'press Play' in c.messages[-1], c.messages[-1:])
 pclip.is_playing = True
 press(cs, 'note', pad(4, 7), 127); tick_at(1.0); tick_at(1.0625); release(cs, 'note', pad(4, 7))
 check('Filter Res recorded too', pclip.automation_envelope(res) is not None and pclip.automation_envelope(res).steps)

@@ -16,6 +16,17 @@ RAINBOW_RATE = 1.5
 RAINBOW_FRAME_MS = 40
 
 
+def automation_name(parameter):
+    """'Bass Drum: Level': the device (or, for a send, the chain) and the parameter."""
+    try:
+        owner = parameter.canonical_parent
+        if hasattr(owner, 'volume'):             # a mixer's send or volume: name its chain / track
+            owner = owner.canonical_parent
+        return '%s: %s' % (owner.name, parameter.name)
+    except (AttributeError, RuntimeError):
+        return getattr(parameter, 'name', '?')
+
+
 def rainbow_rgb(seconds, phase=0.0):
     """The rainbow LFO colour at a time, as 0-127 RGB (MIDI data bytes)."""
     angle = 2 * math.pi * (seconds * RAINBOW_RATE + phase)
