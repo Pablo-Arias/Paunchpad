@@ -46,7 +46,8 @@ PLAY_CHANNEL = 8
 REPEAT_ROW = 7
 # Throw pads: the row above, one per Drum Rack return chain (1-4). Holding one
 # sends the selected sound to that return chain; releasing restores the send.
-# Shift + pad latches it on (and off). Route the Drum Rack's return chains to
+# Shift + pad latches it on; a latched pad flashes, and tapping it (with or
+# without Shift) turns it off again. Route the Drum Rack's return chains to
 # the Set's returns ("Audio To") to throw single sounds into Return A-D.
 THROW_ROW = 6
 REPEAT_RATES = (0.5, 1.0 / 3, 0.25, 0.125)
@@ -760,7 +761,7 @@ class DrumSequencerComponent(Component):
             self._held_repeat_pads.append(col)
             self._update_note_repeat()
         elif role == 'throw':
-            if self.shift_button.is_pressed:
+            if self.shift_button.is_pressed or self._throw_send(col) in self._latched_sends:
                 self._toggle_latched_throw(col, button.velocity)
             else:
                 self._start_throw(row, col, button.velocity)
@@ -931,7 +932,7 @@ class DrumSequencerComponent(Component):
             self._end_throw(*pad)
 
     def _toggle_latched_throw(self, col, velocity):
-        # Shift + throw pad: the send stays on until Shift + pad again.
+        # Shift + throw pad: the send stays on until the pad is tapped again.
         send = self._throw_send(col)
         if not liveobj_valid(send):
             self._explain_throw_setup(col)
@@ -952,7 +953,10 @@ class DrumSequencerComponent(Component):
         if index >= len(return_chains) or send is None:
             return BLACK
         color = color_for_live_color(return_chains[index].color)
-        return pulse(color) if send in self._latched_sends else color
+        if send in self._latched_sends:
+            # Flashes from the script's fast timer (the Launchpad's own pulse is slow).
+            return color if self._flash_on else BLACK
+        return color
 
     def _reset_all_sends(self):
         """Shift + Micro Steps: every sound's sends (to the Drum Rack's return chains) to zero."""
@@ -1312,8 +1316,13 @@ class DrumSequencerComponent(Component):
         self._flash_on = not self._flash_on
         self._update_leds()
 
+    def _shows_latched_throw(self):
+        return any(self._throw_send(col) in self._latched_sends for col in CONTROL_COLUMNS) \
+            and self._view not in NOTE_VIEWS
+
     def _update_flash_timer(self):
-        should_flash = self.is_enabled() and self._view in NOTE_VIEWS and self._selected_step is not None
+        should_flash = self.is_enabled() and (
+            (self._view in NOTE_VIEWS and self._selected_step is not None) or self._shows_latched_throw())
         if should_flash != self._flash_running:
             self._flash_running = should_flash
             if should_flash:

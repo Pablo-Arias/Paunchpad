@@ -613,10 +613,19 @@ check('changing sound mid-throw still restores the right send', send2.value == 0
 tap(cs, 'note', pad(7, 2))
 press(cs, 'cc', 90); tap(cs, 'note', pad(6, 5), ); release(cs, 'cc', 90)
 check('Shift + throw 2: latched on (full)', send2.value == 1.0, send2.value)
-st = led.get('note', pad(6, 5))
-check('latched throw pad pulses in the return colour', st.get(0) == 0 and st.get(2) == 96, st)
+check('latched throw pad flashes from the fast script timer (<= 125 ms)',
+      seq._flash_running and seq._flash_timer.running and seq._flash_timer.interval <= 125, (seq._flash_running, seq._flash_timer.interval))
+flashes = []
+for _ in range(3):
+    flashes.append(led.get('note', pad(6, 5)).get(0)); seq._on_flash_timer()
+check('...alternating the return colour and off (not the slow hardware pulse)', flashes in ([96, 0, 96], [0, 96, 0]) and 2 not in led.get('note', pad(6, 5)), flashes)
 tap(cs, 'note', pad(6, 5))
-check('a plain throw on a latched send restores the latched level after', send2.value == 1.0)
+check('tapping a latched pad without Shift turns it off, back to before', send2.value == 0.0 and send2 not in seq._latched_sends, send2.value)
+check('...and it stops flashing', led.get('note', pad(6, 5)).get(0) == 96 and not seq._flash_running)
+tap(cs, 'note', pad(6, 5))
+check('...then a plain tap is a momentary throw again (send restored on release)', send2.value == 0.0 and send2 not in seq._latched_sends)
+press(cs, 'cc', 90); tap(cs, 'note', pad(6, 5)); release(cs, 'cc', 90)
+check('Shift + throw 2: latched again', send2.value == 1.0)
 tap(cs, 'note', pad(7, 0))
 check('another sound: its throw pad is not latched', led.get('note', pad(6, 5)).get(0) == 96)
 tap(cs, 'note', pad(7, 2))
