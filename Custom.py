@@ -40,6 +40,14 @@ FREE_RGB = 0x0090FF
 LINKED_RGB = 0xFF6A00           # linked controls whose track colour can't be found
 MIN_BRIGHTNESS = 0.08
 BRIGHTNESS_STEPS = 16
+# Pads are lit with exact RGB colours (the LPP MK3's RGB SysEx), so a pad keeps
+# its hue and only its brightness follows the value. The palette colour closest
+# to it is sent first, as a fallback. LEDs look bright quickly, so brightness
+# follows value ** BRIGHTNESS_CURVE to look even.
+BRIGHTNESS_CURVE = 2.0
+SYSEX_HEADER = (240, 0, 32, 41, 2, 14)
+SYSEX_LED_COLOUR = 3
+LED_RGB = 3
 PAGE_SELECTED = WHITE
 PAGE_AVAILABLE = Rgb.WHITE_HALF.midi_value
 PAGE_UNUSED = Rgb.DARK_GREY.midi_value
@@ -121,9 +129,11 @@ class CustomModeComponent(Component):
     quantize_button = ButtonControl(color='DefaultButton.Off', pressed_color='DefaultButton.On')
 
     @depends(show_message=None)
-    def __init__(self, show_message=None, clock=time.time, *a, **k):
+    def __init__(self, show_message=None, send_midi=None, clock=time.time, *a, **k):
         super(CustomModeComponent, self).__init__(*a, **k)
         self._show_message = show_message or nop
+        self._send_midi = send_midi or nop
+        self._pad_rgbs = {}             # pad (row, col) -> RGB last sent
         self._clock = clock
         self._page = 0
         self._values = [[PadValue(on_change=self._on_values_changed) for _ in range(NUM_PADS)]
@@ -389,15 +399,39 @@ class CustomModeComponent(Component):
             return brightness_color(rgb if rgb is not None else LINKED_RGB, step)
         return brightness_color(FREE_RGB, step)
 
+    def _pad_rgb(self, index):
+        """The pad's exact colour, 0-127 per channel: its base colour scaled by the value."""
+        if not self._is_slider_page():
+            return (0, 0, 0)
+        if index in self._held_pads or index == self._duplicate_source:
+            return (127, 127, 127)
+        link = self._links[self._page][index]
+        rgb = FREE_RGB
+        if liveobj_valid(link):
+            rgb = self._link_colors.get(link)
+            rgb = LINKED_RGB if rgb is None else rgb
+        level = MIN_BRIGHTNESS + (1.0 - MIN_BRIGHTNESS) * normalized(self._target(index)) ** BRIGHTNESS_CURVE
+        # 0-255 per channel -> 0-127 (MIDI data bytes are 7-bit).
+        return tuple(min(127, int(round(((rgb >> shift) & 0xFF) * level * 127 / 255.0))) for shift in (16, 8, 0))
+
     def _update_leds(self):
         if not self.is_enabled():
             return
+        specs = []
         for button in self.matrix:
             row, col = button.coordinate
-            color = self._pad_color(row * WIDTH + col)
+            index = row * WIDTH + col
+            color = self._pad_color(index)
+            rgb = self._pad_rgb(index)
             if self._pad_colors.get((row, col)) != color:
                 self._pad_colors[(row, col)] = color
-                button.color = color
+                button.color = color        # palette fallback; the exact RGB follows
+                self._pad_rgbs.pop((row, col), None)
+            if self._pad_rgbs.get((row, col)) != rgb:
+                self._pad_rgbs[(row, col)] = rgb
+                specs.extend((LED_RGB, (8 - row) * 10 + col + 1) + rgb)
+        if specs:
+            self._send_midi(SYSEX_HEADER + (SYSEX_LED_COLOUR,) + tuple(specs) + (247,))
         for button in list(self.row_buttons) + list(self.column_buttons):
             button.color = ROW_BUTTON if self._is_slider_page() else BLACK
         for button in self.page_buttons:
@@ -409,6 +443,14 @@ class CustomModeComponent(Component):
     def set_matrix(self, matrix):
         self.matrix.set_control_element(matrix)
         self._pad_colors = {}
+        self._pad_rgbs = {}
+        self._update_leds()
+
+    def update(self):
+        # Live resends every control's colour (palette) on refresh: resend the RGB.
+        super(CustomModeComponent, self).update()
+        self._pad_colors = {}
+        self._pad_rgbs = {}
         self._update_leds()
 
     def on_enabled_changed(self):
@@ -418,6 +460,7 @@ class CustomModeComponent(Component):
         self._stop_all_ramps()
         self._duplicate_source = None
         self._pad_colors = {}
+        self._pad_rgbs = {}
         if self.is_enabled():
             self._update_link_listeners()
             self._show_message('Paunchpad Custom: page %d' % (self._page + 1))

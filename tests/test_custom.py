@@ -32,6 +32,20 @@ check('column buttons (row below the pads) lit like the scene buttons', [led.get
       [led.get('cc', i).get(0) for i in range(101, 109)])
 check('all 64 pads start at 0, faintly lit', val(0, 0) == 0 and led.get('note', pad(0, 0)).get(0) not in (0, None), led.get('note', pad(0, 0)))
 
+# Exact RGB colours (LPP MK3 SysEx), so a pad keeps its hue at any value
+def rgb_sent(note):
+    """Last RGB sent to a pad by SysEx F0 00 20 29 02 0E 03 (3 led r g b)... F7."""
+    last = None
+    for msg in c.sent:
+        if len(msg) > 8 and tuple(msg[:7]) == (240, 0, 32, 41, 2, 14, 3) and msg[-1] == 247:
+            specs = msg[7:-1]
+            for i in range(0, len(specs), 5):
+                if specs[i] == 3 and specs[i + 1] == note:
+                    last = tuple(specs[i + 2:i + 5])
+    return last
+check('pads are lit with RGB SysEx (5 bytes per pad, one message for all)', rgb_sent(pad(0, 0)) is not None and rgb_sent(pad(7, 7)) is not None
+      and all(0 <= b <= 127 for m in c.sent if len(m) > 3 for b in m[1:-1]),
+      rgb_sent(pad(0, 0)))
 # Pads: hold to raise, speed from velocity
 press(cs, 'note', pad(0, 0), 127)
 check('hard press: nudged at once, pad white while held', 0 < val(0, 0) < 5 and led.get('note', pad(0, 0)).get(0) == 3, val(0, 0))
@@ -46,6 +60,10 @@ check('released: the value stays', val(0, 0) == hard and val(0, 1) == soft)
 check('pad brightness follows the value', led.get('note', pad(0, 0)).get(0) != led.get('note', pad(0, 1)).get(0))
 press(cs, 'note', pad(0, 0), 127); run(5.0); release(cs, 'note', pad(0, 0))
 check('values stop at 127', val(0, 0) == 127.0, val(0, 0))
+full, low = rgb_sent(pad(0, 0)), rgb_sent(pad(0, 1))
+check('full value: the pad\'s colour at full brightness (0-127 per channel)', full == tuple(int(round(((0x0090FF >> sh) & 0xFF) * 127 / 255.0)) for sh in (16, 8, 0)) and max(full) <= 127, full)
+check('lower value: same hue, only dimmer (no palette colour hopping)',
+      low[2] < full[2] and low[0] == 0 and abs(low[1] / float(low[2]) - full[1] / float(full[2])) < 0.05, (low, full))
 
 # Shift / Clear + pad -> 0
 press(cs, 'cc', SHIFT); tap(cs, 'note', pad(0, 1)); release(cs, 'cc', SHIFT)
@@ -131,6 +149,8 @@ check('holding a linked pad raises the Live control', 0.2 < vol.value < 1.0, vol
 color = led.get('note', pad(4, 4)).get(0)
 vol.value = 1.0
 check('moving the control in Live updates the pad', led.get('note', pad(4, 4)).get(0) != color)
+r, g, b = rgb_sent(pad(4, 4)); tr = [int(round(((T[2].color >> sh) & 0xFF) * 127 / 255.0)) for sh in (16, 8, 0)]
+check('a linked pad at full value shows its track\'s exact colour', abs(r - tr[0]) <= 1 and abs(g - tr[1]) <= 1 and abs(b - tr[2]) <= 1, ((r, g, b), tr))
 press(cs, 'cc', SHIFT); tap(cs, 'note', pad(4, 4)); release(cs, 'cc', SHIFT)
 check('Shift + linked pad: the control to its minimum', vol.value == 0.0)
 dev = T[3].devices[0]

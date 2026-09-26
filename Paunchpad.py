@@ -380,6 +380,7 @@ class Paunchpad(ControlSurface):
         self._custom = CustomModeComponent(
             name='Custom_Mode',
             is_enabled=False,
+            send_midi=self._send_midi,
             layer=Layer(
                 matrix='clip_launch_matrix',
                 row_buttons='scene_launch_buttons',

@@ -360,7 +360,7 @@ right column: 1 Patterns · 2 Steps (this grid) · 3 Pattern Settings   (same as
 
 Hold **Shift** and press **Custom** to enter (the Custom button turns blue); press **Custom** alone for melodic sequencer A, or **Session** to leave. **Page 1** turns the 64 pads into sliders. (The LPP MK3 has 8 custom pages; buttons for choosing other pages aren't assigned yet.) The **scene buttons** (right) control rows and the **buttons just below the pads** control columns, in the same way. The **bottom row** (Record Arm, Mute, Solo, Volume, Pan, Sends, Device, Stop Clip) works straight from Custom mode: it switches to Session with that mode, since its per-track actions use the row below the pads.
 
-Each pad holds a value, and its brightness shows it. On its own it's a 0–127 value (blue); **linked** to a Live control it *is* that control, and follows it when you move it with the mouse. Linked pads light in the colour of the **track the control is on**: a knob on return A is return A's colour, Track 2's Send A or volume is Track 2's colour, and a control inside a rack takes the rack's track colour. At full value the colour matches that track's clips on the session grid. (A track colour changed while Custom mode is shown is picked up on the next page change or visit.)
+Each pad holds a value, and its brightness shows it. On its own it's a 0–127 value (blue); **linked** to a Live control it *is* that control, and follows it when you move it with the mouse. Linked pads light in the colour of the **track the control is on**: a knob on return A is return A's colour, Track 2's Send A or volume is Track 2's colour, and a control inside a rack takes the rack's track colour. Pads keep their exact colour and only get brighter or dimmer with the value: they're lit with RGB colours (the Launchpad's RGB SysEx: `F0 00 20 29 02 0E 03`, then `03 <pad> <r> <g> <b>` per pad, all changed pads in one message), not the 128-colour palette, whose nearest matches jump between hues. Brightness follows value² (`BRIGHTNESS_CURVE`) so the steps look even; at 0 a pad stays faintly lit. (A track colour changed while Custom mode is shown is picked up on the next page change or visit.)
 
 | Action | Result |
 |---|---|
@@ -566,7 +566,7 @@ cd tests
 /opt/local/bin/python3.11 test_sequencer.py   # drum sequencer: 257 checks
 /opt/local/bin/python3.11 test_melodic.py     # melodic sequencer: 158 checks
 /opt/local/bin/python3.11 test_live_setup.py  # the five sequencers together: 45 checks
-/opt/local/bin/python3.11 test_custom.py      # Custom mode: 57 checks
+/opt/local/bin/python3.11 test_custom.py      # Custom mode: 61 checks
 ```
 
 Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE_APP` if Live isn't in `/Applications/Ableton Live 12 Suite.app`. The tests don't replace trying it on the device: real timing and audio only happen in Live.
