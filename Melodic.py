@@ -25,7 +25,7 @@ CHROMATIC = tuple(range(12))
 # Live has no listener for the highlighted clip slot: follow it through the
 # detail clip listener, plus a light poll for empty slots.
 SLOT_POLL_INTERVAL = 0.2
-# Two taps on the same loop pad within this many seconds: loop that page's bar.
+# Two taps on the same loop pad within this many seconds: loop only that page.
 DOUBLE_TAP_TIME = 0.4
 
 BLACK = Rgb.BLACK.midi_value
@@ -564,9 +564,10 @@ class MelodicSequencerComponent(Component):
             first = self._page // WIDTH * WIDTH + self._held_loop_pads[0]
             self._set_loop_pages(min(first, page), max(first, page))
         elif last_tap is not None and last_tap[0] == page and now - last_tap[1] <= DOUBLE_TAP_TIME:
-            # Double tap: undo the first tap's pin/unpin, and loop one bar.
+            # Double tap: undo the first tap's pin/unpin, and loop only that page.
             self._follow = last_tap[2]
-            self._set_loop_bar(page)
+            self._set_loop_pages(page, page)
+            self._show_message('Paunchpad: loop page %d only' % (page + 1))
         elif page < self._num_pages() or not liveobj_valid(self._clip):
             self._last_loop_tap = (page, now, self._follow)
             if page == self._page and not self._follow:
@@ -584,16 +585,6 @@ class MelodicSequencerComponent(Component):
         page_length = STEPS_PER_PAGE * self.step_length
         start = self._clip.loop_start + 0.0  # pages are counted from the current loop start
         self._set_loop_range(start + first * page_length, start + (last + 1) * page_length)
-
-    def _set_loop_bar(self, page):
-        """Loop the one bar (counted from the loop start) that the page starts in."""
-        if not liveobj_valid(self._clip):
-            return
-        bar = self.song.signature_numerator * 4.0 / self.song.signature_denominator
-        offset = page * STEPS_PER_PAGE * self.step_length
-        new_start = self._clip.loop_start + int(offset / bar + TIME_EPSILON) * bar
-        self._set_loop_range(new_start, new_start + bar)
-        self._show_message('Paunchpad: loop 1 bar')
 
     def _set_loop_range(self, new_start, new_end):
         clip = self._clip

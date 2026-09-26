@@ -53,7 +53,7 @@ This list is updated as the project moves forward.
 | Two drum sequencers: **Note** (Track 1 by default) and **Chord** (Track 2) · Session leaves | 🧪 |
 | Controls its track: its first 8 clip slots are the 8 patterns | ✅ |
 | Track lock: selecting a MIDI track while in the drum sequencer locks it to that track (Track 1 by default); selections made elsewhere don't move it | 🧪 |
-| Each sequencer follows the clip playing on its locked track (the last one stays when the track stops) | 🧪 |
+| Each sequencer follows the clip playing on its locked track (the last one stays when the track stops) | ✅ |
 | 32 steps (top half) · 4×4 drum pads (bottom-left) | ✅ |
 | Sound controls (bottom-right 4×4): blue −/red + pads for the selected sound's first 4 blue-hand parameters, speed depends on velocity (soft = slow, hard = fast), tap = nudge, hold = continuous | 🧪 |
 | Selecting a sound moves Live's blue hand to its device; selecting a pad in Live syncs back | 🧪 |
@@ -91,14 +91,14 @@ This list is updated as the project moves forward.
 |---|---|
 | Three melodic sequencers: **Custom** (Track 3 by default), **Sequencer** (Track 4), **Projects** (Track 5) · Session leaves | 🧪 |
 | Edits the clip slot of its locked track (creates a 1-bar clip on the first note). Selecting a MIDI track/slot while in the melodic sequencer locks it there; selections made elsewhere don't move it | 🧪 |
-| 7 rows = 7 notes of Live's scale (chromatic with Scale mode off), root rows in the track colour (dimmed; for very dark track colours the root uses the track colour and notes a brighter version) · 8 columns = steps | 🧪 |
+| 7 rows = 7 notes of Live's scale (chromatic with Scale mode off), root rows in the track colour (dimmed; for very dark track colours the root uses the track colour and notes a brighter version) · 8 columns = steps | ✅ |
 | Tap to add/remove a note · hold a note + press a later pad in its row = longer note · Clear + pad deletes | 🧪 |
 | Up/Down = one octave · Shift+Up/Down = one scale note · Left/Right = page | 🧪 |
 | Hold a note + Up/Down = move that note an octave (Shift: one scale note); the grid follows so it stays under the finger | 🧪 |
 | Tap a loop pad = pin the view on that page (pulsing white); tap the pinned page again = follow the playhead | 🧪 |
 | Duplicate + loop pad, then other loop pads = copy that page onto them; Clear + loop pad = erase the page's notes | 🧪 |
 | Bottom row = loop selector (one pad per 8-step page): tap = show page, hold + press = loop those pages | 🧪 |
-| Double-tap a loop pad = loop 1 bar (the bar that page is in) | 🧪 |
+| Double-tap a loop pad = loop only that page | 🧪 |
 | Right column as in the drum sequencer (LPP MK3): 1 Patterns (the selected track's first 8 slots: select/launch, Shift = select only, Clear/Duplicate), 2 Steps, 3 Pattern Settings (32 steps = loop end, rate row 1/4 … 1/32T keeping the step count) | 🧪 |
 | Green playhead column (white over notes), view follows the playhead · Play launches/stops the clip | 🧪 |
 | Pattern Settings: choose the root note (piano keyboard, rows 6–7) and the scale (row 8, Shift = 8 more; tap the selected scale again = chromatic). Sets Live's key/scale and shows it in Live's status bar | 🧪 |
@@ -324,7 +324,7 @@ right column: 1 Patterns · 2 Steps (this grid) · 3 Pattern Settings   (same as
 | Clear + pad | Delete the note |
 | Loop pad (tap) | Show that page |
 | Hold a loop pad + press another | Loop those pages (the clip's loop changes in Live) |
-| Double-tap a loop pad | Loop 1 bar: the bar that page is in (at 1/16 a page is half a bar, so pages 1 and 2 both give bar 1). The pin/follow state is left as it was |
+| Double-tap a loop pad | Loop only that page (8 steps: half a bar at 1/16). To loop several pages, hold one and press another. The pin/follow state is left as it was |
 | Hold **Duplicate** + tap a loop pad, then tap other loop pads | Copy that page onto them: their notes are replaced by the first page's (all pitches, not only the 7 rows shown). Keep Duplicate held to paste onto several pages |
 | Hold **Clear** + tap a loop pad | Erase all the notes of that page |
 | Right column 1: **Patterns** | Row 1 = the selected track's first 8 clip slots. Tap to select (it becomes Live's highlighted slot) and launch; Shift + tap selects only. Clear + pattern deletes it; Duplicate + pattern, then another, copies it. The selected pattern pulses, playing ones are green |
