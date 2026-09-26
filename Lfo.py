@@ -1,4 +1,6 @@
 from __future__ import absolute_import, print_function, unicode_literals
+import bisect
+import logging
 import math
 import random
 import Live
@@ -7,6 +9,8 @@ from ableton.v2.control_surface.control import ButtonControl, control_list
 
 from .Custom import (BRIGHTNESS_CURVE, BRIGHTNESS_STEPS, FREE_RGB, LINKED_RGB, MIN_BRIGHTNESS, NUM_PADS, NUM_PAGES,
                      WIDTH, CustomModeComponent, PadValue, brightness_color, normalized, pad_name)
+
+logger = logging.getLogger(__name__)
 
 # LFO mode: the Custom mode's pads, but each one is a slow LFO (a sine) moving
 # the Live control it's linked to (Quantise + pad), around where the control
@@ -53,6 +57,108 @@ def wave(shape, phase, held=(0.0, 0.0)):
     return math.sin(2 * math.pi * phase)
 
 
+# Volumes and sends (Live's mixer) swing in dB: at full depth, DB_SWING below
+# and above the fader, but never above DB_CEILING: near it, the upward half of
+# the swing shrinks (down to nothing at the ceiling), the downward half stays.
+# Both are set in Config.py (LFO_DB_SWING, LFO_DB_CEILING).
+DB_SWING = 10.0
+# Other controls: at full depth, SWING_PERCENT % of their current value (how far
+# they are above their minimum) below and above it. Config.py: LFO_SWING_PERCENT.
+SWING_PERCENT = 15.0
+DB_CEILING = -10.0
+DB_FLOOR = -100.0                    # stands for -inf dB
+DB_TABLE_SIZE = 256                  # samples of a fader's value -> dB curve
+
+
+def is_mixer_gain(parameter):
+    """A track's, return's or chain's volume or send (shown in dB)."""
+    mixer = getattr(parameter, 'canonical_parent', None)
+    return mixer is not None and (parameter == getattr(mixer, 'volume', None)
+                                  or any(parameter == send for send in getattr(mixer, 'sends', ())))
+
+
+def parse_db(text):
+    """'-12.3 dB' -> -12.3; '-inf dB' -> DB_FLOOR; None if not in dB."""
+    text = str(text).strip()
+    if not text.endswith('dB'):
+        return None
+    number = text[:-2].strip()
+    if number in ('-inf', '-\u221e'):
+        return DB_FLOOR
+    try:
+        return max(DB_FLOOR, float(number))
+    except ValueError:
+        return None
+
+
+class DbCurve(object):
+    """A fader's value <-> dB, sampled from Live's own display (str_for_value)."""
+
+    def __init__(self, parameter):
+        low, high = parameter.min, parameter.max
+        self.values = [low + (high - low) * i / float(DB_TABLE_SIZE - 1) for i in range(DB_TABLE_SIZE)]
+        dbs = [parse_db(parameter.str_for_value(v)) for v in self.values]
+        if any(db is None for db in dbs):
+            raise ValueError('not in dB')
+        for i in range(1, len(dbs)):               # keep it rising, for the way back
+            dbs[i] = max(dbs[i], dbs[i - 1])
+        self.dbs = dbs
+
+    def db(self, value):
+        position = clamp((value - self.values[0]) / (self.values[-1] - self.values[0]), 0.0, 1.0) * (DB_TABLE_SIZE - 1)
+        i = min(int(position), DB_TABLE_SIZE - 2)
+        return self.dbs[i] + (self.dbs[i + 1] - self.dbs[i]) * (position - i)
+
+    def value(self, db):
+        db = clamp(db, self.dbs[0], self.dbs[-1])
+        i = clamp(bisect.bisect_left(self.dbs, db) - 1, 0, DB_TABLE_SIZE - 2)
+        while i < DB_TABLE_SIZE - 2 and self.dbs[i + 1] < db:
+            i += 1
+        span = self.dbs[i + 1] - self.dbs[i]
+        amount = (db - self.dbs[i]) / span if span else 0.0
+        return self.values[i] + (self.values[i + 1] - self.values[i]) * clamp(amount, 0.0, 1.0)
+
+
+def db_swing(centre, depth, wave_value, swing=DB_SWING, ceiling=DB_CEILING):
+    """The dB an LFO puts a fader at: centre +- depth * swing, the upward half
+    shrunk so it never goes above the ceiling (or above the centre, if that's
+    already over it)."""
+    amount = depth * swing
+    if wave_value < 0:
+        return centre + wave_value * amount
+    top = min(centre + amount, max(centre, ceiling))
+    return centre + wave_value * (top - centre)
+
+
+class Centre(object):
+    """What a Custom mode pad linked to a parameter an LFO moves controls: the
+    place the LFO swings around. Looks enough like a Live parameter for the
+    Custom mode (ParameterRamp, sliders)."""
+
+    def __init__(self, lfo, parameter):
+        self._lfo = lfo
+        self._parameter = parameter
+        self.min, self.max = parameter.min, parameter.max
+        self.is_quantized = parameter.is_quantized
+
+    @property
+    def is_enabled(self):
+        return liveobj_valid(self._parameter) and self._parameter.is_enabled
+
+    @property
+    def value(self):
+        state = self._lfo.modulation_of(self._parameter)
+        return self._parameter.value if state is None else state['base']
+
+    @value.setter
+    def value(self, value):
+        state = self._lfo.modulation_of(self._parameter)
+        if state is None:
+            self._parameter.value = value
+        else:
+            state['base'] = clamp(value, self.min, self.max)
+
+
 def period_for_rate(rate):
     """Seconds per cycle for a 0-127 rate: 25 s (0) to 4 s (127), evenly on a log scale."""
     amount = clamp(rate, 0.0, 127.0) / 127.0
@@ -65,6 +171,10 @@ class LfoModeComponent(CustomModeComponent):
     shape_buttons = control_list(ButtonControl, control_count=len(SHAPES))   # the bottom row
 
     def __init__(self, *a, **k):
+        self._db_swing = float(k.pop('db_swing', DB_SWING))
+        self._db_ceiling = float(k.pop('db_ceiling', DB_CEILING))
+        self._swing_percent = float(k.pop('swing_percent', SWING_PERCENT))
+        self._db_curves = {}                       # parameter -> DbCurve (None: not a fader in dB)
         # Before the Custom mode's __init__, which loads the saved shapes.
         self._random = random.Random()
         self._shape = SINE
@@ -171,13 +281,40 @@ class LfoModeComponent(CustomModeComponent):
             state = self._modulated[index] = {'parameter': parameter, 'base': parameter.value, 'last': parameter.value}
         elif abs(parameter.value - state['last']) > 1e-6:
             state['base'] = parameter.value    # moved by hand (or automation): the LFO swings around it now
-        swing = 0.5 * depth * (parameter.max - parameter.min) * self._wave(index)
-        value = clamp(state['base'] + swing, parameter.min, parameter.max)
+        curve = self._db_curve(parameter)
+        if curve is not None:
+            db = db_swing(curve.db(state['base']), depth, self._wave(index), self._db_swing, self._db_ceiling)
+            value = clamp(curve.value(db), parameter.min, parameter.max)
+        else:
+            swing = depth * self._swing_percent / 100.0 * (state['base'] - parameter.min) * self._wave(index)
+            value = clamp(state['base'] + swing, parameter.min, parameter.max)
         if parameter.is_quantized:
             value = round(value)
         if value != parameter.value:
             parameter.value = value
         state['last'] = parameter.value
+
+    def _db_curve(self, parameter):
+        if parameter not in self._db_curves:
+            curve = None
+            if is_mixer_gain(parameter):
+                try:
+                    curve = DbCurve(parameter)
+                except (AttributeError, RuntimeError, ValueError) as e:
+                    logger.info('Paunchpad LFO: %s is not in dB (%s): full-range swing', getattr(parameter, 'name', '?'), e)
+            self._db_curves[parameter] = curve
+        return self._db_curves[parameter]
+
+    def modulation_of(self, parameter):
+        for state in self._modulated.values():
+            if state['parameter'] == parameter:
+                return state
+        return None
+
+    def centre_for(self, parameter):
+        """For the Custom mode: a pad linked to this parameter moves the place its
+        LFO swings around (the parameter itself when no LFO moves it)."""
+        return Centre(self, parameter)
 
     def _release(self, index):
         state = self._modulated.pop(index, None)

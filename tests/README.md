@@ -1,7 +1,7 @@
 # Offline tests
 
 Drive Paunchpad against Live's real framework (loaded from the Live app bundle)
-with a mocked Live Set, and check Live state and LED output. 769 checks:
+with a mocked Live Set, and check Live state and LED output. 781 checks:
 
 ```
 cd tests
@@ -11,7 +11,7 @@ cd tests
 /opt/local/bin/python3.11 test_live_setup.py  # the five sequencers together: 71
 /opt/local/bin/python3.11 test_config.py      # Config.py button layouts: 17
 /opt/local/bin/python3.11 test_custom.py      # Custom mode: 71
-/opt/local/bin/python3.11 test_lfo.py         # LFO mode: 43
+/opt/local/bin/python3.11 test_lfo.py         # LFO mode: 55
 /opt/local/bin/python3.11 test_note_mode.py   # Note mode: 34
 ```
 

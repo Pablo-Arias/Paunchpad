@@ -162,7 +162,12 @@ class CustomModeComponent(Component):
     def _target(self, index, page=None):
         page = self._page if page is None else page
         link = self._links[page][index]
-        return link if liveobj_valid(link) else self._values[page][index]
+        if not liveobj_valid(link):
+            return self._values[page][index]
+        # A control an LFO moves: the pad moves the place it swings around.
+        return self._centre_for(link) if self._centre_for else link
+
+    _centre_for = None      # set by the script: LFO mode's centre_for
 
     def _is_slider_page(self):
         return self._page in SLIDER_PAGES

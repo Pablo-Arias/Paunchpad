@@ -42,6 +42,17 @@ BUTTONS = {
     'Shift + Projects':  None,
 }
 
+# How far LFO mode's LFOs swing, at full depth (half depth: half as far).
+# Volumes and sends (the faders Live shows in dB): LFO_DB_SWING dB below and
+# above where you set them (half depth: a fader at -20 dB goes from -25 to
+# -15 dB), and never above LFO_DB_CEILING: near the ceiling, the upward half of
+# the swing gets smaller (the downward half stays).
+# Every other control: LFO_SWING_PERCENT % of its current value (how far it is
+# above its minimum) below and above it.
+LFO_DB_SWING = 10         # dB below and above
+LFO_DB_CEILING = -10      # dB, the loudest an LFO makes a volume or send
+LFO_SWING_PERCENT = 15    # % of the control's value, below and above
+
 # The track each sequencer starts on: 1 = the first track in your Set.
 # Selecting another track while a sequencer is shown moves it there (and it's
 # remembered in the Live Set). A melodic sequencer whose start track isn't a

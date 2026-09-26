@@ -18,6 +18,7 @@ lfo = cs._lfo
 now = [1000.0]
 lfo._clock = lambda: now[0]
 lfo._lfo_time = now[0]
+lfo._swing_percent = 100.0      # the first checks: a control that isn't in dB, swinging its whole value
 def pad(row, col): return (8 - row) * 10 + col + 1
 def depth(r, c_): return lfo._values[0][r * 8 + c_].value
 def rate(r, c_): return lfo._rates_for(0)[r * 8 + c_].value
@@ -37,6 +38,7 @@ check('rates span 25 s (0) to 4 s (127); default ~10 s', abs(period_for_rate(0) 
 
 # Link a pad (hold Quantise + pad), which must not toggle the rate view
 vol = T[2].mixer_device.volume; vol.value = 0.5
+lfo._db_curves[vol] = None      # ...treated as not in dB until the dB checks below
 song.view.selected_parameter = vol
 press(cs, 'cc', QUANT); tap(cs, 'note', pad(0, 0)); release(cs, 'cc', QUANT)
 check('hold Quantise + pad links the LFO to the control clicked in Live', lfo._links[0][0] is vol and not lfo._rate_view, c.messages[-1:])
@@ -123,7 +125,7 @@ def trace(seconds=26.0):
     return out
 def follows(shape):
     st = lfo._modulated[0]; d = lfo._depth(0)
-    want = st['base'] + 0.5 * d * wave(shape, lfo._phases[0], lfo._held[0])
+    want = st['base'] + d * lfo._swing_percent / 100.0 * st['base'] * wave(shape, lfo._phases[0], lfo._held[0])
     return abs(vol.value - max(0.0, min(1.0, want))) < 1e-6
 tap(cs, 'cc', 2); run(0.1)
 check('Mute button: triangle (Live says so; the button lights)', lfo._shape == 1 and 'triangle' in c.messages[-1]
@@ -159,19 +161,83 @@ tap(cs, 'cc', 93)
 seen = []
 for _ in range(300):
     run(0.03); seen.append(vol.value)
-check('in Session mode the LFOs keep moving their controls', max(seen) - min(seen) > 0.05, (round(min(seen), 3), round(max(seen), 3)))
+check('in Session mode the LFOs keep moving their controls', max(seen) - min(seen) > 0.01, (round(min(seen), 3), round(max(seen), 3)))
+
+# Volumes and sends swing in dB: +-LFO_DB_SWING at full depth, never above LFO_DB_CEILING
+from Paunchpad.Lfo import DbCurve, db_swing
+import Paunchpad.Config as Config
+check('Config.py: LFO_DB_SWING 10, LFO_DB_CEILING -10 (the script uses them)', Config.LFO_DB_SWING == 10 and Config.LFO_DB_CEILING == -10
+      and lfo._db_swing == 10.0 and lfo._db_ceiling == -10.0)
+check('dB swing: -20 dB, half depth -> -25 to -15; full -> -30 to -10',
+      db_swing(-20, .5, -1) == -25 and db_swing(-20, .5, 1) == -15 and db_swing(-20, 1, -1) == -30 and db_swing(-20, 1, 1) == -10)
+check('...near the ceiling the upward half shrinks (-14: up to -10, down to -24); above it, only down',
+      db_swing(-14, 1, 1) == -10 and db_swing(-14, 1, -1) == -24 and db_swing(-5, 1, 1) == -5 and db_swing(-5, 1, -1) == -15)
+curve = DbCurve(vol)
+check('fader value <-> dB, read from Live\'s display', abs(curve.db(curve.value(-20)) + 20) < 0.05 and abs(curve.value(0) - 0.85) < 0.01)
+del lfo._db_curves[vol]; lfo._set_shape(0)
+lfo._values[0][0]._value = 63.5; vol.value = curve.value(-20); run(0.1)
+dbs = []
+for _ in range(260):
+    run(0.1); dbs.append(curve.db(vol.value))
+check('an LFO on a volume at -20 dB, half depth: swings -25 to -15 dB', abs(min(dbs) + 25) < 0.3 and abs(max(dbs) + 15) < 0.3, (round(min(dbs), 2), round(max(dbs), 2)))
+lfo._values[0][0]._value = 127.0; vol.value = curve.value(-14); run(0.1)
+dbs = []
+for _ in range(260):
+    run(0.1); dbs.append(curve.db(vol.value))
+check('at -14 dB, full depth: never above the -10 dB ceiling, down to -24', max(dbs) <= -10 + 0.05 and abs(min(dbs) + 24) < 0.3, (round(min(dbs), 2), round(max(dbs), 2)))
+filt = T[2].mixer_device.sends[0]
+cutoff = M.Parameter('Cutoff', 0.5)
+check('only mixer volumes and sends are in dB', lfo._db_curve(filt) is not None and lfo._db_curve(cutoff) is None)
+check('Config.py: other controls swing LFO_SWING_PERCENT (15) % of their value', Config.LFO_SWING_PERCENT == 15 and cs._lfo is lfo)
+lfo._swing_percent = 15.0
+lfo._links[0][1] = cutoff; lfo._values[0][1]._value = 127.0; lfo._rates_for(0)[1]._value = 64.0
+seen = []
+for _ in range(260):
+    run(0.1); seen.append(cutoff.value)
+check('...a control at 0.5, full depth: 0.425 to 0.575', abs(min(seen) - 0.425) < 0.002 and abs(max(seen) - 0.575) < 0.002, (round(min(seen), 4), round(max(seen), 4)))
+lfo._links[0][1] = None; run(0.1)
+check('...unlinked: back to 0.5', cutoff.value == 0.5)
+lfo._swing_percent = 100.0
+
+# The same control on a Custom mode pad and an LFO pad: the Custom pad moves where the LFO swings around
+tap(cs, 'cc', 93); press(cs, 'cc', SHIFT); tap(cs, 'cc', 96); release(cs, 'cc', SHIFT)
+cust = cs._custom
+cust._clock = lambda: now[0]
+song.view.selected_parameter = vol
+press(cs, 'cc', QUANT); tap(cs, 'note', pad(0, 0)); release(cs, 'cc', QUANT)
+lfo._values[0][0]._value = 63.5; vol.value = curve.value(-20); run(0.1)
+centre = lfo.modulation_of(vol)['base']
+run(2.0)
+check('Custom pad on the same control shows the LFO\'s centre (steady), not the swinging value',
+      abs(cust._target(0).value - centre) < 1e-9 and abs(vol.value - centre) > 1e-3, (round(cust._target(0).value, 4), round(vol.value, 4)))
+def run_both(seconds, step=0.03):
+    for _ in range(int(round(seconds / step))):
+        now[0] += step; cust._tick_ramps(); lfo._tick_lfos()
+press(cs, 'note', pad(0, 0), 100); run_both(0.5); release(cs, 'note', pad(0, 0))
+new_centre = lfo.modulation_of(vol)['base']
+dbs = []
+for _ in range(260):
+    now[0] += 0.1; lfo._tick_lfos(); dbs.append(curve.db(vol.value))
+c_db = curve.db(new_centre)
+check('holding the Custom pad raises the centre; the LFO swings around it (+-5 dB)', new_centre > centre
+      and abs(min(dbs) - (c_db - 5)) < 0.3 and abs(max(dbs) - min(c_db + 5, max(c_db, -10))) < 0.3, (round(c_db, 2), round(min(dbs), 2), round(max(dbs), 2)))
+press(cs, 'cc', SHIFT); tap(cs, 'cc', 95); release(cs, 'cc', SHIFT); H.tick(cs, 2)
+lfo._values[0][0]._value = 30.0
+lfo._shape = 7                                           # back to random (the same draw), for the saving checks
 
 # Saved in the Live Set, with the rates, separately from Custom mode
 lfo._rates_for(0)[9]._value = 100.0
 lfo._save()
+set_at = lfo.modulation_of(vol)['base']
 cs.disconnect()
-check('closing: the controls go back where they were set', abs(vol.value - 0.3) < 1e-9, vol.value)
+check('closing: the controls go back where they were set', abs(vol.value - set_at) < 1e-9, (vol.value, set_at))
 cs, _, c = H.make(song=song)
 lfo2 = cs._lfo
 check('reopening: depths, rates and links restored', lfo2._links[0][0] is vol and lfo2._rates_for(0)[9].value == 100.0
       and lfo2._values[0][4 * 8 + 4].value > 0, (lfo2._links[0][0], lfo2._rates_for(0)[9].value))
 check('...and the shape (random, with each LFO\'s)', lfo2._shape == 7 and lfo2._pad_shapes == saved_shapes, lfo2._shape)
-check('...kept apart from Custom mode', cs._custom._links[0][0] is None and song.get_data('paunchpad_lfo', '') != song.get_data('paunchpad_custom', ''))
+check('...kept apart from Custom mode (whose pad on the same control is restored too)', cs._custom._links[0][0] is vol
+      and song.get_data('paunchpad_lfo', '') != song.get_data('paunchpad_custom', ''))
 press(cs, 'cc', SHIFT); tap(cs, 'cc', 96); release(cs, 'cc', SHIFT)
 check('Custom mode still opens on Shift + Custom', cs._main_modes.selected_mode == 'custom_controls')
 tap(cs, 'cc', 6)

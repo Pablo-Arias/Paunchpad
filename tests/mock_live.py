@@ -126,6 +126,13 @@ class Parameter(LiveObj):
 
     def __str__(self): return '%s=%.2f' % (self.name, self.value)
 
+    def str_for_value(self, value):
+        # Mixer volumes and sends show dB, on a curve like Live's (0.85 = 0 dB).
+        if self.name == 'Volume' or self.name.startswith('Send'):
+            import math
+            return '-inf dB' if value <= 0 else '%.1f dB' % (40 * math.log10(value / 0.85))
+        return '%.2f' % value
+
 
 class Clip(LiveObj):
     def __init__(self, slot, color):

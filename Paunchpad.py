@@ -25,7 +25,7 @@ from .Mixer import MixerComponent
 from .Sequencer import DrumSequencerComponent
 from .Melodic import MelodicSequencerComponent, transpose_clip_key
 from .Custom import CustomModeComponent
-from .Lfo import LfoModeComponent
+from .Lfo import DB_CEILING, DB_SWING, SWING_PERCENT, LfoModeComponent
 from .NoteMode import NoteModeComponent
 from .Skin import make_skin
 from .TopRow import KINDS, read_top_row
@@ -147,6 +147,8 @@ class Paunchpad(ControlSurface):
         self._create_sequencers()
         self._create_custom_mode()
         self._create_lfo_mode()
+        # A Custom mode pad on a control an LFO moves: it moves where the LFO swings around.
+        self._custom._centre_for = self._lfo.centre_for
         self._create_note_mode()
         self._create_main_modes()
 
@@ -440,6 +442,9 @@ class Paunchpad(ControlSurface):
             name='Lfo_Mode',
             is_enabled=False,
             send_midi=self._send_midi,
+            db_swing=self._lfo_setting('LFO_DB_SWING', DB_SWING, 0.0, 60.0),
+            db_ceiling=self._lfo_setting('LFO_DB_CEILING', DB_CEILING, -70.0, 6.0),
+            swing_percent=self._lfo_setting('LFO_SWING_PERCENT', SWING_PERCENT, 0.0, 100.0),
             layer=Layer(
                 matrix='clip_launch_matrix',
                 row_buttons='scene_launch_buttons',
@@ -454,6 +459,19 @@ class Paunchpad(ControlSurface):
                 quantize_button='quantize_button',
                 shift_button='shift_button',
                 shape_buttons='mixer_mode_buttons'))
+
+    def _lfo_setting(self, name, default, low, high):
+        """A number from Config.py (LFO mode's swings / ceiling); mistakes are
+        explained in Log.txt and the default is used."""
+        try:
+            from . import Config
+            value = getattr(Config, name, default)
+        except Exception:
+            return default
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not low <= value <= high:
+            logger.warning('Paunchpad config: %s must be a number from %s to %s (using %s)', name, low, high, default)
+            return default
+        return float(value)
 
     def _create_note_mode(self):
         self._note_mode = NoteModeComponent(
