@@ -4,7 +4,7 @@ A Push-style Ableton Live 12 remote script for the **Novation Launchpad Pro MK3*
 
 Paunchpad puts the Launchpad in **programmer mode**, so the script controls every pad and LED itself, instead of using the firmware's DAW mode. On top of that it rebuilds the stock **Session mode** and adds a **drum step sequencer**, laid out like the Launchpad Pro MK3's built-in sequencer.
 
-**User guide:** an illustrated guide to every mode is in [`docs/index.html`](docs/index.html) (open it in a browser).
+**User guide:** an illustrated guide to every mode, published at **https://pablo-arias.github.io/paunchpad-site/** (source: [`docs/index.html`](docs/index.html); publish changes with `./publish_site.sh`, which copies only the page to the public `paunchpad-site` repo).
 
 - [Features](#features)
 - [Setup](#setup)
