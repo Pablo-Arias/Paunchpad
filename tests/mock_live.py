@@ -113,6 +113,10 @@ class Clip(LiveObj):
         object.__setattr__(self, '_notes', [])
         self.fired = 0
 
+    def move_playing_pos(self, beats):
+        if self.is_playing:
+            self.playing_position += beats
+
     def fire(self):
         self.fired += 1
         self.is_triggered = True

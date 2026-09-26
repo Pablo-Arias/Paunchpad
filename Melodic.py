@@ -35,6 +35,11 @@ DOUBLE_TAP_TIME = 0.4
 # keeps soft and medium hits sparse (Launchpad pads rarely send low velocities):
 # velocity 40 -> 1 note, 64 -> 2, 80 -> 3, 90 -> 4, 100 -> 5, 110 -> 6, 127 -> all 8.
 RANDOM_CURVE = 2.0
+# Changing the looped pages while the clip plays switches at the end of the
+# page that's playing. A jump forward is made by a fast timer this many seconds
+# before the page ends (a page's last step starts well before that).
+LOOP_JUMP_TIMER_MS = 10
+LOOP_JUMP_LOOKAHEAD = 0.02
 
 BLACK = Rgb.BLACK.midi_value
 DIM = Rgb.DARK_GREY.midi_value
@@ -163,6 +168,12 @@ class MelodicSequencerComponent(Component):
         self._last_loop_tap = None    # (page, time, follow state before the tap)
         self._clock = time.time
         self._random = random.Random()
+        self._pending_loop_end = None     # (clip, loop end to set once the playhead wraps)
+        self._pending_jump = None         # (clip, page end, jump in beats)
+        self._last_position = None
+        self._loop_end_task = self._tasks.add(task.run(self._apply_pending_loop_end))
+        self._loop_end_task.kill()
+        self._jump_timer = Live.Base.Timer(callback=self._on_jump_timer, interval=LOOP_JUMP_TIMER_MS, repeat=True)
         self._pad_colors = {}
         self.__on_selected_track_changed.subject = self.song.view
         self.__on_detail_clip_changed.subject = self.song.view
@@ -332,6 +343,7 @@ class MelodicSequencerComponent(Component):
 
     @listens('playing_position')
     def __on_playing_position_changed(self):
+        self._check_loop_wrap()
         self._update_playhead()
 
     @listens('playing_status')
@@ -659,7 +671,70 @@ class MelodicSequencerComponent(Component):
         self._set_loop_range(origin + first * page_length, origin + (last + 1) * page_length)
 
     def _set_loop_range(self, new_start, new_end):
+        """Loop new_start..new_end. While the clip plays, the new loop starts at the
+        end of the page that's playing (not after the whole old loop)."""
         clip = self._clip
+        self._cancel_pending_loop()
+        position = clip.playing_position if clip.is_playing else None
+        if position is not None and not (new_start - TIME_EPSILON <= position < new_end):
+            page_length = self._page_length()
+            page_start = clip.loop_start + int((position - clip.loop_start) / page_length + TIME_EPSILON) * page_length
+            page_end = min(page_start + page_length, clip.loop_end)
+            if new_start < page_end - TIME_EPSILON:
+                # The new loop is behind the playhead: loop from its start to the end
+                # of this page, so Live wraps there on time; the real end is set once
+                # it has wrapped.
+                self._set_clip_loop(new_start, page_end)
+                self._pending_loop_end = (clip, new_end)
+                self._last_position = position
+                self._page = 0
+                self._refresh_notes()
+                return
+            if new_start > page_end + TIME_EPSILON:
+                # Ahead, with pages in between: jump there when this page ends.
+                self._pending_jump = (clip, page_end, new_start - page_end)
+                self._jump_timer.start()
+            # (Starting right after this page: Live plays into it on its own.)
+        self._set_clip_loop(new_start, new_end)
+        self._page = 0
+        self._refresh_notes()
+
+    def _check_loop_wrap(self):
+        pending = self._pending_loop_end
+        clip = self._clip
+        if pending is None or pending[0] != clip or not liveobj_valid(clip):
+            return
+        position = clip.playing_position
+        if self._last_position is not None and position < self._last_position - TIME_EPSILON:
+            self._loop_end_task.restart()  # Live doesn't allow changes from a notification
+        self._last_position = position
+
+    def _apply_pending_loop_end(self):
+        pending, self._pending_loop_end = self._pending_loop_end, None
+        if pending is not None and liveobj_valid(pending[0]):
+            clip, new_end = pending
+            self._set_clip_loop(clip.loop_start, new_end, clip)
+            self._refresh_notes()
+
+    def _on_jump_timer(self):
+        pending = self._pending_jump
+        if pending is None or not liveobj_valid(pending[0]) or not pending[0].is_playing:
+            self._cancel_pending_loop()
+            return
+        clip, page_end, jump = pending
+        lookahead = LOOP_JUMP_LOOKAHEAD * self.song.tempo / 60.0
+        if clip.playing_position >= page_end - lookahead:
+            self._cancel_pending_loop()
+            clip.move_playing_pos(jump)
+
+    def _cancel_pending_loop(self):
+        self._pending_loop_end = None
+        self._pending_jump = None
+        self._loop_end_task.kill()
+        self._jump_timer.stop()
+
+    def _set_clip_loop(self, new_start, new_end, clip=None):
+        clip = clip or self._clip
         if new_start >= clip.loop_end:
             clip.loop_end = new_end
             clip.loop_start = new_start
@@ -668,8 +743,6 @@ class MelodicSequencerComponent(Component):
             clip.loop_end = new_end
         if clip.end_marker < new_end:
             clip.end_marker = new_end
-        self._page = 0
-        self._refresh_notes()
 
     # --- Patterns and Pattern Settings (LPP MK3 logic) ----------------------
 
@@ -967,6 +1040,14 @@ class MelodicSequencerComponent(Component):
         self._edited_cells, self._pending_removal = set(), set()
         if self.is_enabled():
             self._show_locked_track()
+        else:
+            # Leaving mid-change: finish it now (the real loop end, no jump).
+            self._apply_pending_loop_end()
+            self._cancel_pending_loop()
+
+    def disconnect(self):
+        self._jump_timer.stop()
+        super(MelodicSequencerComponent, self).disconnect()
 
     def _track_color(self):
         return get_midi_color_value_for_track(self._track) if liveobj_valid(self._track) else DIM

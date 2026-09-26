@@ -99,6 +99,7 @@ This list is updated as the project moves forward.
 | Duplicate + loop pad, then other loop pads = copy that page onto them (any page of the clip, inside or outside the loop); Clear + loop pad = erase the page's notes | 🧪 |
 | Bottom row = loop selector (one pad per 8-step page of the whole clip; pages outside the loop in the dimmed track colour): tap = show page, hold + press = loop those pages | 🧪 |
 | Double-tap a loop pad = loop only that page, inside or outside the current loop | 🧪 |
+| Changing the looped pages while the clip plays switches at the end of the page that's playing (not after the whole old loop) | 🧪 |
 | Shift + loop pad = randomise that page: random notes from the rows shown (Live's scale), one per step at most; hit harder for more notes | ✅ |
 | Right column as in the drum sequencer (LPP MK3): 1 Patterns (the selected track's first 8 slots: select/launch, Shift = select only, Clear/Duplicate), 2 Steps, 3 Pattern Settings (32 steps = loop end, rate row 1/4 … 1/32T keeping the step count) | 🧪 |
 | Green playhead column (white over notes), view follows the playhead · Play launches/stops the clip | 🧪 |
@@ -329,6 +330,11 @@ right column: 1 Patterns · 2 Steps (this grid) · 3 Pattern Settings   (same as
 | Hold **Duplicate** + tap a loop pad, then tap other loop pads | Copy that page onto them (source and targets can be any page of the clip, including pages outside the loop; hold Duplicate the whole time, as on the LPP): their notes are replaced by the first page's (all pitches, not only the 7 rows shown). Keep Duplicate held to paste onto several pages |
 | Hold **Clear** + tap a loop pad | Erase all the notes of that page (any page of the clip) |
 | Hold **Shift** + tap a loop pad | **Randomise** that page: its notes (all pitches) are replaced by random notes from the 7 rows shown, so they follow Live's scale and the current octave. At most one note per step, one step long, velocity 100. **How hard you hit sets how many steps get a note** (on random steps): a soft hit gives 1 note, and it grows with velocity: 64 → 2, 80 → 3, 90 → 4, 100 → 5, 110 → 6, 127 → all 8. The status bar shows the count and the velocity it read. The curve is `RANDOM_CURVE` in `Melodic.py` (higher = sparser). Works on any page of the clip, doesn't change the view or the loop. Undo with Live's Undo (Shift + Record Arm) |
+
+**Changing the loop while it plays:** a new loop (double-tap, or hold + press) takes over at the **end of the page that's playing**, instead of Live's default of finishing the old loop first:
+- New loop containing the playhead, or starting right after the playing page: set at once, and playback carries on into it.
+- New loop behind the playhead: for the rest of the page the loop runs from the new start to the end of the playing page, so Live wraps there exactly on time; the real loop end is set right after the wrap.
+- New loop further ahead: the loop is set at once, and just before the playing page ends (20 ms) the playhead jumps forward to the new loop (`Clip.move_playing_pos`, from a 10 ms timer), skipping the pages in between.
 | Right column 1: **Patterns** | Row 1 = the selected track's first 8 clip slots. Tap to select (it becomes Live's highlighted slot) and launch; Shift + tap selects only. Clear + pattern deletes it; Duplicate + pattern, then another, copies it. The selected pattern pulses, playing ones are green |
 | Right column 2: **Steps** | The note grid above |
 | Right column 3: **Pattern Settings** | Loop length and step rate: see [Loop length, rate, pages and scales](#loop-length-rate-pages-and-scales) |

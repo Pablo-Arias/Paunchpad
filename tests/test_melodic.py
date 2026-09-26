@@ -134,6 +134,44 @@ press(cs, 'note', pad(7, 3)); tap(cs, 'note', pad(7, 6)); release(cs, 'note', pa
 check('hold page 4 + press page 7 (both outside): loop pages 4-7', (clip.loop_start, clip.loop_end) == (6.0, 14.0), (clip.loop_start, clip.loop_end))
 clip.loop_start = 0.0; clip.loop_end = 16.0
 tap(cs, 'note', pad(7, 0)); tap(cs, 'note', pad(7, 0), dt=1.0)
+# Changing the looped pages while playing: switch at the end of the playing page
+import Live
+jump_timer = mel._jump_timer
+clip.loop_start, clip.loop_end, clip.end_marker = 0.0, 16.0, 16.0
+clip.is_playing = True; song.is_playing = True
+clip.playing_position = 5.0                                   # on page 3 (beats 4-6)
+tap(cs, 'note', pad(7, 0)); tap(cs, 'note', pad(7, 0), dt=0.1)  # loop page 1 only (behind)
+check('loop a page behind the playhead: loop runs to the end of this page first',
+      (clip.loop_start, clip.loop_end) == (0.0, 6.0), (clip.loop_start, clip.loop_end))
+clip.playing_position = 5.9
+clip.playing_position = 0.05                                  # Live wrapped at the page end, to page 1
+H.tick(cs, 2)
+check('...once Live has wrapped to page 1, the loop is page 1 only', (clip.loop_start, clip.loop_end) == (0.0, 2.0), (clip.loop_start, clip.loop_end))
+clip.loop_start, clip.loop_end = 0.0, 16.0
+clip.playing_position = 0.5                                   # on page 1
+tap(cs, 'note', pad(7, 5)); tap(cs, 'note', pad(7, 5), dt=0.1)  # loop page 6 (ahead, pages between)
+check('loop a page further ahead: new loop set, jump waits for the page end',
+      (clip.loop_start, clip.loop_end) == (10.0, 12.0) and jump_timer.running and clip.playing_position == 0.5,
+      (clip.loop_start, clip.loop_end, jump_timer.running))
+mel._on_jump_timer()
+check('...not yet mid-page', clip.playing_position == 0.5)
+clip.playing_position = 1.99
+mel._on_jump_timer()
+check('...just before page 1 ends: jumps to page 6 (same offset before its start)',
+      abs(clip.playing_position - 9.99) < 1e-9 and not jump_timer.running, clip.playing_position)
+clip.loop_start, clip.loop_end = 0.0, 16.0
+clip.playing_position = 0.5
+tap(cs, 'note', pad(7, 1)); tap(cs, 'note', pad(7, 1), dt=0.1)  # page 2, right after the playing page
+check('loop the next page: set at once, Live plays into it (no jump)', (clip.loop_start, clip.loop_end) == (2.0, 4.0) and not jump_timer.running)
+clip.loop_start, clip.loop_end = 0.0, 16.0
+clip.playing_position = 4.5
+press(cs, 'note', pad(7, 1)); tap(cs, 'note', pad(7, 3)); release(cs, 'note', pad(7, 1))   # pages 2-4, playhead inside
+check('a new loop containing the playhead is set at once', (clip.loop_start, clip.loop_end) == (2.0, 8.0) and mel._pending_loop_end is None)
+clip.is_playing = False; song.is_playing = False; clip.playing_position = 0.0
+clip.loop_start, clip.loop_end = 0.0, 16.0
+mel._page = 0; mel._follow = True   # (the hold + press above pinned a page)
+mel._update_leds()
+
 # Shift + loop pad: random notes on that page, density from velocity
 import random
 mel._random = random.Random(7)
