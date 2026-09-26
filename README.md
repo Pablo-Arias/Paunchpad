@@ -90,7 +90,7 @@ This list is updated as the project moves forward.
 |---|---|
 | Three melodic sequencers: **Custom** (Track 3 by default), **Sequencer** (Track 4), **Projects** (Track 5) · Session leaves | 🧪 |
 | Edits the clip slot of its locked track (creates a 1-bar clip on the first note). Selecting a MIDI track/slot while in the melodic sequencer locks it there; selections made elsewhere don't move it | 🧪 |
-| 7 rows = 7 notes of Live's scale (chromatic with Scale mode off), root rows dim blue · 8 columns = steps | 🧪 |
+| 7 rows = 7 notes of Live's scale (chromatic with Scale mode off), root rows in the track colour (dimmed; for very dark track colours the root uses the track colour and notes a brighter version) · 8 columns = steps | 🧪 |
 | Tap to add/remove a note · hold a note + press a later pad in its row = longer note · Clear + pad deletes | 🧪 |
 | Up/Down = one octave · Shift+Up/Down = one scale note · Left/Right = page | 🧪 |
 | Hold a note + Up/Down = move that note an octave (Shift: one scale note); the grid follows so it stays under the finger | 🧪 |
@@ -308,7 +308,7 @@ Press **Custom**, **Sequencer** or **Projects** to enter (melodic sequencers A, 
 
 ```
 rows 1–7   seven notes of Live's scale, highest at the top      ← Up/Down: one octave
-           (root-note rows dim blue; chromatic if Scale is off)    Shift+Up/Down: one note
+           (root-note rows in the track colour, dimmed; chromatic if Scale is off)    Shift+Up/Down: one note
            columns = 8 steps of the page shown                   ← Left/Right: page
 row 8      loop selector: one pad per page of 8 steps
            (white = page shown, green = page playing, dim = in the loop)
@@ -415,7 +415,7 @@ Melodic sequencer only.
   - With Live's Scale mode **on**, the 7 note rows are 7 consecutive notes of that scale.
   - With it **off**, they're chromatic (one semitone per row).
   - Changing the scale in Live updates the grid immediately.
-- **The blue row is the root note.** Empty pads on rows whose note is the root are dim blue, like Push. At the start, that's the bottom note row (row 7), because the grid starts on the root from C3 up (C3 in the default C major). It's a horizontal row, one pitch across all 8 steps.
+- **The row in the track colour is the root note.** Empty pads on rows whose note is the root are in the track colour, dimmed, so notes (full track colour) stand out on it. If the track colour is too dark to dim, the root row uses it and notes are shown brighter. At the start, that's the bottom note row (row 7), because the grid starts on the root from C3 up (C3 in the default C major). It's a horizontal row, one pitch across all 8 steps.
 - **Up / Down:** move the grid by one octave (7 rows in a 7-note scale, 12 when chromatic).
 - **Shift + Up / Down:** move by one scale note.
 - **Changing one note's octave:** hold the note and press Up / Down (see the controls table).

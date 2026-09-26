@@ -8,6 +8,7 @@ from ableton.v2.control_surface.control import ButtonControl, control_list, cont
 from novation.colors import Rgb
 from novation.util import get_midi_color_value_for_track
 
+from .Faders import brightened, dimmed
 from .Sequencer import (
     DEFAULT_SYNC_RATE, NUM_PATTERNS, OUT_OF_RANGE_NOTES, PATTERNS, PATTERN_SETTINGS, PEACH, RATE_COLOR, STEPS,
     SYNC_RATE_NAMES, SYNC_RATES, TIME_EPSILON, color_for_live_color, pulse, set_clip_loop_end)
@@ -29,7 +30,6 @@ DOUBLE_TAP_TIME = 0.4
 BLACK = Rgb.BLACK.midi_value
 DIM = Rgb.DARK_GREY.midi_value
 WHITE = Rgb.WHITE.midi_value
-ROOT_ROW = Rgb.BLUE_HALF.midi_value       # empty cells of root-note rows (Push: root = blue)
 PLAYHEAD_COLUMN = Rgb.GREEN_HALF.midi_value
 PLAYHEAD_NOTE = WHITE
 PAGE_IN_LOOP = DIM
@@ -952,9 +952,19 @@ class MelodicSequencerComponent(Component):
         note = self._note_at(step, pitch)
         if step == self._playhead_step:
             return PLAYHEAD_NOTE if note else PLAYHEAD_COLUMN
+        note_color, root_color = self._note_and_root_colors(track_color)
         if note:
-            return track_color
-        return ROOT_ROW if (pitch - root) % 12 == 0 else BLACK
+            return note_color
+        return root_color if (pitch - root) % 12 == 0 else BLACK
+
+    @staticmethod
+    def _note_and_root_colors(track_color):
+        """Notes in the track colour, empty root-note cells in it dimmed. A track
+        colour too dark to dim is used for the root, and notes are brightened."""
+        root_color = dimmed(track_color)
+        if root_color != track_color:
+            return track_color, root_color
+        return brightened(track_color), track_color
 
     def _loop_pad_color(self, col):
         if self._track is None:

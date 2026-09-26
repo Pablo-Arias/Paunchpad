@@ -65,6 +65,18 @@ def dimmed(color):
     return dim if dim != OFF else color
 
 
+@lru_cache(maxsize=None)
+def brightened(color):
+    """Nearest palette colour to `color` scaled up to full brightness."""
+    rgb = dict(RGB_COLOR_TABLE).get(color)
+    if not rgb:
+        return color
+    channels = [(rgb >> shift) & 0xFF for shift in (16, 8, 0)]
+    scale = 255.0 / max(channels)
+    channels = [int(c * scale) for c in channels]
+    return find_nearest_color(RGB_COLOR_TABLE, (channels[0] << 16) | (channels[1] << 8) | channels[2])
+
+
 class ButtonFaderElement(CompoundElement):
     """
     A vertical column of pads acting as a fader in programmer mode, where the

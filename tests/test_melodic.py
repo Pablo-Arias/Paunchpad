@@ -28,7 +28,12 @@ tap(cs, 'cc', 96)
 check('Projects -> melodic sequencer', cs._main_modes.selected_mode == 'custom', cs._main_modes.selected_mode)
 check('Custom LED on, other mode buttons dim', [led.get('cc', cc).get(0) for cc in (96, 93, 94, 95, 97, 98)] == [3, 1, 1, 1, 1, 1], [led.get('cc', cc).get(0) for cc in (96, 93, 94, 95, 97, 98)])
 check('rows = C major from C3 (bottom) up', mel._row_pitches() == [60, 62, 64, 65, 67, 69, 71], mel._row_pitches())
-check('root row (bottom note row) dim blue', [cell(6, cc) for cc in range(8)] == [43] * 8, [cell(6, cc) for cc in range(8)])
+from Paunchpad.Faders import dimmed, brightened
+NOTE, ROOT = mel._note_and_root_colors(mel._track_color())
+check('root row (bottom note row) in the track colour', [cell(6, cc) for cc in range(8)] == [ROOT] * 8, (ROOT, [cell(6, cc) for cc in range(8)]))
+check('track colour too dark to dim (%d): root = track colour, notes brightened' % mel._track_color(),
+      ROOT == mel._track_color() and NOTE == brightened(ROOT) and NOTE != ROOT, (NOTE, ROOT))
+check('bright track colour (5): root = dimmed, notes = track colour', mel._note_and_root_colors(5) == (5, dimmed(5)) and dimmed(5) != 5)
 check('other rows unlit', all(cell(r, cc) == 0 for r in range(6) for cc in range(8)))
 check('loop row: 1 bar at 1/16 = 2 pages (shown white, other dim)', [cell(7, cc) for cc in range(8)] == [3, 1] + [0] * 6, [cell(7, cc) for cc in range(8)])
 check('right column: Steps selected, Patterns/Settings available, rest off', [led.get('cc', cc).get(0) for cc in (89, 79, 69, 59, 49, 39, 29, 19)] == [1, 3, 1, 0, 0, 0, 0, 0],
@@ -41,10 +46,10 @@ clip = slot.clip
 def notes(): return sorted((n.start_time, n.pitch, n.duration) for n in clip._notes)
 check('...with C3 on step 1', notes() == [(0.0, 60, 0.25)], notes())
 track_color = cell(6, 0)
-check('note lit in the track colour', track_color not in (0, 43), track_color)
+check('note lit in the note colour', track_color == NOTE and NOTE != ROOT, track_color)
 tap(cs, 'note', pad(6, 0))
 check('tap again removes it', notes() == [])
-check('...and the cell is back to root blue', cell(6, 0) == 43)
+check('...and the cell is back to the root colour', cell(6, 0) == ROOT)
 
 tap(cs, 'note', pad(4, 2))
 check('row 3 = E3: note 64 on step 3', notes() == [(0.5, 64, 0.25)], notes())
@@ -86,7 +91,7 @@ check('Scale mode off -> chromatic rows', mel._row_pitches() == list(range(mel._
 song.scale_mode = True
 mel._row_offset = None
 song.root_note = 9
-check('A minor/major root: bottom row is A3 (69), blue', mel._row_pitches()[0] == 69 and cell(6, 1) == 43, mel._row_pitches())
+check('A minor/major root: bottom row is A3 (69), root colour', mel._row_pitches()[0] == 69 and cell(6, 1) == ROOT, mel._row_pitches())
 song.root_note = 0
 mel._row_offset = None
 mel._update_leds()
@@ -218,7 +223,7 @@ press(cs, 'cc', 60); tap(cs, 'note', pad(0, 6)); release(cs, 'cc', 60)
 check('Clear pattern 7 deletes it', not T2.clip_slots[6].has_clip)
 check('other rows unlit in Patterns', all(cell(r, cc) == 0 for r in range(1, 8) for cc in range(8)))
 tap(cs, 'cc', 79)
-check('Steps view back: note grid', mel._view == 1 and cell(6, 1) == 43)
+check('Steps view back: note grid', mel._view == 1 and cell(6, 1) == ROOT)
 
 tap(cs, 'note', pad(6, 2))
 clip.is_playing = True
