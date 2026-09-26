@@ -289,7 +289,7 @@ Press **Note** (drum sequencer A) or **Chord** (drum sequencer B) to enter, **Se
 | Step (tap) | Toggle the selected sound on that step |
 | Hold pad + tap steps | Toggle that sound on those steps |
 | Hold step + tap pads | Toggle those sounds on that step (they show red while the step is held) |
-| Hold step + press a later step | Gate length (green). Press the same end step again to reset to 1 step |
+| Hold step + press a later step | Gate length (green). Press the same end step again to reset to 1 step. The first step must be held 0.3 s (`LONG_NOTE_HOLD` in `Sequencer.py`): quick overlapping presses stay separate steps |
 | Clear + step | Clear the step |
 | Clear + pad | Remove that sound from the whole pattern |
 | Print to Clip (tap) | Mute / unmute the selected sound (the Drum Rack pad's mute) |
