@@ -221,6 +221,23 @@ ul.clean li { margin: 6px 0; }
 .zone p { margin: 0; font-size: 14.5px; color: var(--muted); }
 
 footer { padding: 40px 0; color: var(--muted); font-size: 14px; }
+.story { font-size: 17px; border-left: 3px solid var(--accent-2); padding: 4px 0 4px 18px; margin: 22px 0; color: var(--text); }
+.story p { margin: 0 0 10px; }
+.story .who { font-size: 14px; color: var(--muted); margin: 0; }
+.vs { display: grid; gap: 14px; margin: 24px 0; }
+.vs-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--surface); box-shadow: var(--shadow); }
+.vs-row > div { padding: 16px 18px; }
+.vs-row h4 { margin: 0 0 6px; font-size: 15.5px; }
+.vs-row p { margin: 0; font-size: 14.5px; color: var(--muted); }
+.vs-before { background: var(--surface-2); }
+.vs-before .tag, .vs-after .tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 6px; }
+.vs-before .tag { color: #c0392b; } .vs-after .tag { color: #1f9d55; }
+@media (max-width: 980px) { .vs-row { grid-template-columns: 1fr; } }
+pre.config {
+  background: #16161b; color: #e8e8ee; border-radius: 14px; padding: 18px 20px; overflow-x: auto;
+  font: 13.5px/1.6 "JetBrains Mono", ui-monospace, Menlo, monospace; margin: 14px 0 22px; border: 1px solid var(--device-edge);
+}
+pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .k { color: #6ec6ff; } pre.config .n { color: #b04dff; }
 .byline { margin: -8px 0 22px; font-size: 15px; color: var(--muted); }
 .byline b { color: var(--text); }
 .donate {
@@ -270,7 +287,9 @@ footer { padding: 40px 0; color: var(--muted); font-size: 14px; }
   </div>
   <ol>
     <li><a href="#introduction">Introduction</a></li>
+    <li><a href="#why">Why Paunchpad</a></li>
     <li><a href="#getting-started">Getting started</a></li>
+    <li><a href="#customise">Make it yours</a></li>
     <li><a href="#at-a-glance">The Launchpad at a glance</a></li>
     <li><a href="#session">Session mode</a></li>
     <li><a href="#faders">Faders</a></li>
@@ -315,7 +334,7 @@ footer { padding: 40px 0; color: var(--muted); font-size: 14px; }
       <p>If it's part of your music, please really consider making a donation. Even a small one makes a real difference: it keeps Paunchpad alive, pays for the time that goes into new features and fixes, and tells me the work matters to you. Thank you.</p>
       <p style="font-size:14px;color:var(--muted)">— Pablo Arias Sarah</p>
     </div>
-    <a class="donate-button" href="#DONATION-LINK" id="donateButton">♥ Donate</a>
+    <a class="donate-button" href="https://www.paypal.com/donate/?business=artrprod%40gmail.com&amp;item_name=Paunchpad&amp;no_recurring=0" target="_blank" rel="noopener" id="donateButton">♥ Donate with PayPal</a>
   </div>
   <p class="intro">Paunchpad puts the Launchpad in <b>programmer mode</b>. In that mode the script, rather than the Launchpad's firmware, decides what every pad does and how it lights. On top of that it builds everything below, laid out like the Launchpad Pro MK3's own modes wherever it can.</p>
   <div class="cards">
@@ -326,12 +345,56 @@ footer { padding: 40px 0; color: var(--muted); font-size: 14px; }
     <div class="card"><div class="dot" style="background:#f5e8ff">⌨</div><h4>Note mode</h4><p>Play the selected track: chromatic or in-key layouts, overlaps, and a Drum layout for Drum Racks, as on the LPP MK3.</p></div>
     <div class="card"><div class="dot" style="background:#e6f3ff">⧉</div><h4>Custom mode</h4><p>64 slider pads that you link to any control in Live. They light in the colour of the control's track and follow it when you move it with the mouse.</p></div>
   </div>
+  <div class="note" style="border-color:var(--accent);background:var(--accent-soft)"><strong>Make it yours</strong>Everything is customisable. Any mode can go on <b>whichever top-row button you want</b>, as a press or with Shift, and you can add extra sequencers. You set it in one small settings file, <code>Config.py</code>; see <a href="#customise">chapter 4</a>. Every speed, colour and behaviour is open in the script's code too.</div>
   <div class="note"><strong>Good to know</strong>Every sequencer remembers its own track, pattern and view. What you set up (track locks, Custom mode links and values) is saved in the Live Set, so it comes back when you reopen it.</div>
 </section>
 
 <!-- ================================================================== -->
-<section class="chapter" id="getting-started">
+<section class="chapter" id="why">
   <div class="chapter-num">Chapter 2</div>
+  <h2>Why Paunchpad</h2>
+  <p class="intro">Paunchpad started from a disappointment. It's the Launchpad I expected the Pro MK3 to be when I bought it.</p>
+  <div class="story">
+    <p>"After 11 years with an original Launchpad, which I was using with the amazing Launchpad95 scripts, I bought a brand new Launchpad Pro MK3, thinking I'd have a better experience. After testing it for a few days, I was so disappointed that a love for Launchpads that had lasted more than a decade dissolved in a matter of days."</p>
+    <p class="who">— Pablo Arias Sarah, from a post on r/Novation</p>
+  </div>
+  <p>The Launchpad Pro MK3 is beautiful hardware, sold as an Ableton Live controller. Out of the box, though, these were the limitations that made it hard to use with Ableton, especially live. Paunchpad takes over the Launchpad in programmer mode and rebuilds it around them:</p>
+  <div class="vs">
+    <div class="vs-row">
+      <div class="vs-before"><span class="tag">Launchpad Pro MK3 on its own</span><h4>Two sequencers that don't talk</h4><p>The Launchpad's built-in sequencer runs next to Ableton's clips instead of inside them. Sequencing your Ableton tracks means juggling two sequencers in parallel.</p></div>
+      <div class="vs-after"><span class="tag">With Paunchpad</span><h4>Sequencing straight into Ableton</h4><p>Every step you place is a note in a Live clip on the sequencer's track. The sequencers follow the clip that's playing, and Session mode, clips and sequencers share one timeline. See <a href="#drum">Drum</a> and <a href="#melodic">Melodic sequencer</a>.</p></div>
+    </div>
+    <div class="vs-row">
+      <div class="vs-before"><span class="tag">Launchpad Pro MK3 on its own</span><h4>Picking a drum sound plays it</h4><p>There's no way to select a drum sound without triggering it, so programming a beat on stage fills the mix with stray hits. Selecting the step first and then the sound works, but a four-on-the-floor kick then takes 16 presses per bar instead of 8.</p></div>
+      <div class="vs-after"><span class="tag">With Paunchpad</span><h4>Silent selection</h4><p>With Record off, the drum pads select sounds silently. Pick the kick, tap four steps, done. Turn Record on when you want the pads to play.</p></div>
+    </div>
+    <div class="vs-row">
+      <div class="vs-before"><span class="tag">Launchpad Pro MK3 on its own</span><h4>Velocity, probability and mutation for the whole step</h4><p>They're set per step, not per drum sound, so the kick and the hi-hat on the same step can't have different values.</p></div>
+      <div class="vs-after"><span class="tag">With Paunchpad</span><h4>Per sound, per step</h4><p>Velocity, probability, mutation and micro-timing are set for the selected sound on the selected step. The other sounds on that step keep their own values.</p></div>
+    </div>
+    <div class="vs-row">
+      <div class="vs-before"><span class="tag">Launchpad Pro MK3 on its own</span><h4>No mute for drum sounds</h4><p>You can't mute an individual drum sound, something even an 11-year-old Launchpad running Launchpad95 could do.</p></div>
+      <div class="vs-after"><span class="tag">With Paunchpad</span><h4>Mute any sound</h4><p>The Mute button (the LPP's Print to Clip) mutes and unmutes the selected sound, or hold it and tap pads. Muted sounds keep their steps and show dim red.</p></div>
+    </div>
+    <div class="vs-row">
+      <div class="vs-before"><span class="tag">Launchpad Pro MK3 on its own</span><h4>Custom modes lose the scene buttons, and there's no blue hand</h4><p>In Custom mode the scene buttons aren't available, which limits what you can build, and nothing follows Live's blue hand. The author had to rebuild that in Max for Live.</p></div>
+      <div class="vs-after"><span class="tag">With Paunchpad</span><h4>Custom mode with every button</h4><p>Paunchpad's <a href="#custom-mode">Custom mode</a> uses the scene buttons for rows and the buttons below the pads for columns, and links pads to any Live control. In the drum sequencer, the sound controls follow the selected sound's device.</p></div>
+    </div>
+    <div class="vs-row">
+      <div class="vs-before"><span class="tag">Launchpad Pro MK3 on its own</span><h4>Faders with only 8 values</h4><p>A fader has 8 positions, one per pad. That's not enough to set a drum's decay time properly when a knob has 127 values.</p></div>
+      <div class="vs-after"><span class="tag">With Paunchpad</span><h4>Fine, velocity-aware control</h4><p><a href="#faders">Faders</a> glide at a speed set by how hard you hit and have 4 micro values per pad. Custom mode pads and the sound controls move continuously while held, faster the harder you hit, across all 127 values.</p></div>
+    </div>
+    <div class="vs-row">
+      <div class="vs-before"><span class="tag">Launchpad Pro MK3 on its own</span><h4>Closed and hard to extend</h4><p>The firmware and Ableton's scripts for the Launchpad are closed source, so adding features means working around them.</p></div>
+      <div class="vs-after"><span class="tag">With Paunchpad</span><h4>Open and customisable</h4><p>Paunchpad is a plain Python remote script. Choose what each button opens in <a href="#customise">Config.py</a>, and change any speed, colour or behaviour in the code.</p></div>
+    </div>
+  </div>
+  <div class="note warn"><strong>What software can't fix</strong>In bright daylight the pads are hard to see even at full brightness. That's the LEDs themselves, and no script can change it.</div>
+</section>
+
+<!-- ================================================================== -->
+<section class="chapter" id="getting-started">
+  <div class="chapter-num">Chapter 3</div>
   <h2>Getting started</h2>
   <p class="intro">Install the script once, pick it in Live's settings, and lay out your Set so that the sequencers find their tracks.</p>
   <ol class="steps">
@@ -360,7 +423,7 @@ footer { padding: 40px 0; color: var(--muted); font-size: 14px; }
         <tr><td>Sequencer</td><td class="wrap">Melodic sequencer B</td><td>Track 4</td></tr>
         <tr><td>Projects</td><td class="wrap">Melodic sequencer C</td><td>Track 5</td></tr>
       </table>
-      To move a sequencer to another track, select that track while the sequencer is shown.
+      To move a sequencer to another track, select that track while the sequencer is shown. This is the default layout: to put other modes on these buttons, see <a href="#customise">chapter 4</a>.
     </li>
   </ol>
   <div class="note warn"><strong>Use the MIDI port</strong>In programmer mode the Launchpad only talks on its <b>MIDI</b> port, not the DAW port. Live's dropdowns cut the names short ("Launchpad Pro M…"), so check the Ports list afterwards: the entry renamed "Paunchpad Input/Output" must be the MIDI one.</div>
@@ -368,8 +431,61 @@ footer { padding: 40px 0; color: var(--muted); font-size: 14px; }
 </section>
 
 <!-- ================================================================== -->
+<section class="chapter" id="customise">
+  <div class="chapter-num">Chapter 4</div>
+  <h2>Make it yours</h2>
+  <p class="intro">Paunchpad is built to be shaped around the way you play. Put any mode on any of the five top-row buttons (Note, Chord, Custom, Sequencer, Projects), as a press or with <kbd>Shift</kbd>. You can also add more sequencers and choose which track each one starts on.</p>
+  <h3>How to change the buttons</h3>
+  <ol class="steps">
+    <li><b>Open <code>Config.py</code></b> in the Paunchpad folder (<code>~/Music/Ableton/User Library/Remote Scripts/Paunchpad/</code>) with any text editor, such as TextEdit or VS Code. In TextEdit, choose <i>Format → Make Plain Text</i> first.</li>
+    <li><b>Edit <code>TOP_ROW</code>.</b> Each button has two modes: what it opens when you press it, and when you press it while holding Shift. This is the default:
+<pre class="config"><span class="k">TOP_ROW</span> = {
+    <span class="c"># button        press          Shift + press</span>
+    <span class="s">'Note'</span>:      (<span class="s">'drum A'</span>,     <span class="s">'note mode'</span>),
+    <span class="s">'Chord'</span>:     (<span class="s">'drum B'</span>,     <span class="n">None</span>),
+    <span class="s">'Custom'</span>:    (<span class="s">'melodic A'</span>,  <span class="s">'custom mode'</span>),
+    <span class="s">'Sequencer'</span>: (<span class="s">'melodic B'</span>,  <span class="n">None</span>),
+    <span class="s">'Projects'</span>:  (<span class="s">'melodic C'</span>,  <span class="n">None</span>),
+}</pre>
+    </li>
+    <li><b>Choose the start tracks</b> in <code>START_TRACKS</code> (1 = the first track in your Set). Selecting another track while a sequencer is shown still moves it, and the choice is saved in your Live Set.
+<pre class="config"><span class="k">START_TRACKS</span> = {<span class="s">'drum A'</span>: 1, <span class="s">'drum B'</span>: 2, <span class="s">'melodic A'</span>: 3, <span class="s">'melodic B'</span>: 4, <span class="s">'melodic C'</span>: 5}</pre>
+    </li>
+    <li><b>Save, then reload the script:</b> in Live, <b>Settings → Link, Tempo &amp; MIDI</b>, set Control Surface to <b>None</b>, then back to <b>Paunchpad</b>.</li>
+  </ol>
+  <h3>The modes you can use</h3>
+  <table>
+    <tr><th>Write</th><th>Mode</th></tr>
+    <tr><td><code>'drum A'</code>, <code>'drum B'</code></td><td class="wrap">A <a href="#drum">drum sequencer</a></td></tr>
+    <tr><td><code>'melodic A'</code>, <code>'melodic B'</code>, <code>'melodic C'</code></td><td class="wrap">A <a href="#melodic">melodic sequencer</a></td></tr>
+    <tr><td><code>'note mode'</code></td><td class="wrap"><a href="#note-mode">Note mode</a>. Pressing its button again opens its settings</td></tr>
+    <tr><td><code>'custom mode'</code></td><td class="wrap"><a href="#custom-mode">Custom mode</a></td></tr>
+    <tr><td><code>None</code></td><td class="wrap">Nothing</td></tr>
+    <tr><td><code>'drum C'</code>, <code>'melodic D'</code>, <code>'melodic bass'</code>…</td><td class="wrap">A <b>new</b> sequencer: any name after <code>drum</code> or <code>melodic</code> creates one, with its own track, pattern and view</td></tr>
+  </table>
+  <h3>Examples</h3>
+  <div class="two">
+    <div>
+      <h4>Three drum sequencers</h4>
+<pre class="config"><span class="s">'Chord'</span>: (<span class="s">'drum B'</span>, <span class="s">'drum C'</span>),</pre>
+      <p style="font-size:15px;color:var(--muted)">Shift + Chord now opens a third drum sequencer. Add <code>'drum C': 6</code> to <code>START_TRACKS</code> to start it on Track 6.</p>
+    </div>
+    <div>
+      <h4>Note mode on its own button</h4>
+<pre class="config"><span class="s">'Note'</span>:     (<span class="s">'drum A'</span>,    <span class="n">None</span>),
+<span class="s">'Projects'</span>: (<span class="s">'note mode'</span>, <span class="s">'melodic C'</span>),</pre>
+      <p style="font-size:15px;color:var(--muted)">Projects plays Note mode straight away, and melodic C moves to Shift + Projects.</p>
+    </div>
+  </div>
+  <div class="note"><strong>Rules of thumb</strong>Each mode goes on one button only. Session always shows the clips. A sequencer keeps its track by <b>name</b>: rename <code>'melodic B'</code> and the new name starts fresh.</div>
+  <div class="note warn"><strong>Made a typo?</strong>Nothing breaks. A mistake in <code>Config.py</code> is skipped, the rest still works, and Live's <code>Log.txt</code> explains it (search for <code>Paunchpad config</code>).</div>
+  <h3>Going further</h3>
+  <p>If you're comfortable with a little Python, every speed, curve and colour is a named setting at the top of the script's files. For example, <code>RANDOM_CURVE</code> in <code>Melodic.py</code> sets how sparse Randomise is, <code>SOFTEST_SWEEP_TIME</code> in <code>Faders.py</code> sets how slow a soft hit moves a fader, and <code>TAP_TIME</code> in <code>Custom.py</code> sets how short a tap is. Reload the script after a change, as above.</p>
+</section>
+
+<!-- ================================================================== -->
 <section class="chapter" id="at-a-glance">
-  <div class="chapter-num">Chapter 3</div>
+  <div class="chapter-num">Chapter 5</div>
   <h2>The Launchpad at a glance</h2>
   <p class="intro">The 8×8 grid changes with the mode. The buttons around it keep their jobs: modes along the top, editing tools on the left, scenes or views on the right, and tracks along the bottom.</p>
   <div class="figure">
@@ -386,7 +502,7 @@ footer { padding: 40px 0; color: var(--muted); font-size: 14px; }
     </div>
   </div>
   <h3>The mode buttons</h3>
-  <p>Each top-row button opens a mode. Holding <kbd>Shift</kbd> while you press Note or Custom opens a second mode on the same button. <b>Session</b> always takes you back to the clips.</p>
+  <p>Each top-row button opens a mode. Holding <kbd>Shift</kbd> while you press Note or Custom opens a second mode on the same button. <b>Session</b> always takes you back to the clips. This is the <b>default layout</b>: you can put any mode on any button (<a href="#customise">chapter 4</a>).</p>
   <table>
     <tr><th>Button</th><th>Press</th><th>Shift + press</th></tr>
     <tr><td>Session</td><td class="wrap">Clips (hold: overview)</td><td class="wrap">–</td></tr>
@@ -400,7 +516,7 @@ footer { padding: 40px 0; color: var(--muted); font-size: 14px; }
 
 <!-- ================================================================== -->
 <section class="chapter" id="session">
-  <div class="chapter-num">Chapter 4</div>
+  <div class="chapter-num">Chapter 6</div>
   <h2>Session mode</h2>
   <p class="intro">The grid is an 8×8 window onto Live's Session view: each pad is a clip slot, lit in the clip's colour. It's the stock Launchpad Pro MK3 Session mode, rebuilt.</p>
   <div class="figure">
@@ -455,7 +571,7 @@ footer { padding: 40px 0; color: var(--muted); font-size: 14px; }
 
 <!-- ================================================================== -->
 <section class="chapter" id="faders">
-  <div class="chapter-num">Chapter 5</div>
+  <div class="chapter-num">Chapter 7</div>
   <h2>Faders</h2>
   <p class="intro">Press <b>Volume</b>, <b>Pan</b>, <b>Sends</b> or <b>Device</b> on the bottom row, and the grid becomes eight faders, one per column, with the bottom pad at the minimum. Press the button again, or Session, to go back to the clips.</p>
   <div class="figure">
@@ -479,7 +595,7 @@ footer { padding: 40px 0; color: var(--muted); font-size: 14px; }
 
 <!-- ================================================================== -->
 <section class="chapter" id="drum">
-  <div class="chapter-num">Chapter 6</div>
+  <div class="chapter-num">Chapter 8</div>
   <h2>Drum sequencer</h2>
   <p class="shortcut">Open with <kbd>Note</kbd> (sequencer A) or <kbd>Chord</kbd> (sequencer B) · leave with <kbd>Session</kbd></p>
   <p class="intro">A step sequencer for a Drum Rack, laid out like the Launchpad Pro MK3's own. Choose a sound on the drum pads, then tap steps to place it. The two drum sequencers work the same way, each on its own track.</p>
@@ -557,7 +673,7 @@ footer { padding: 40px 0; color: var(--muted); font-size: 14px; }
 
 <!-- ================================================================== -->
 <section class="chapter" id="melodic">
-  <div class="chapter-num">Chapter 7</div>
+  <div class="chapter-num">Chapter 9</div>
   <h2>Melodic sequencer</h2>
   <p class="shortcut">Open with <kbd>Custom</kbd>, <kbd>Sequencer</kbd> or <kbd>Projects</kbd> · leave with <kbd>Session</kbd></p>
   <p class="intro">A Push-style note sequencer. Seven rows of notes from Live's key and scale, eight steps per page, and a row of page pads that shows the whole clip. There are three of them, each on its own track.</p>
@@ -616,7 +732,7 @@ footer { padding: 40px 0; color: var(--muted); font-size: 14px; }
 
 <!-- ================================================================== -->
 <section class="chapter" id="note-mode">
-  <div class="chapter-num">Chapter 8</div>
+  <div class="chapter-num">Chapter 10</div>
   <h2>Note mode</h2>
   <p class="shortcut">Open with <kbd>Shift</kbd> + <kbd>Note</kbd> · settings: <kbd>Shift</kbd> + <kbd>Note</kbd> again · leave with <kbd>Session</kbd></p>
   <p class="intro">The grid becomes an instrument for the <b>selected track</b> in Live, as in the Launchpad Pro MK3's Note mode. The track gets Live's hidden arm while you play, so select another track to play that one instead.</p>
@@ -672,7 +788,7 @@ footer { padding: 40px 0; color: var(--muted); font-size: 14px; }
 
 <!-- ================================================================== -->
 <section class="chapter" id="custom-mode">
-  <div class="chapter-num">Chapter 9</div>
+  <div class="chapter-num">Chapter 11</div>
   <h2>Custom mode</h2>
   <p class="shortcut">Open with <kbd>Shift</kbd> + <kbd>Custom</kbd> · leave with <kbd>Session</kbd> or any bottom-row button</p>
   <p class="intro">The 64 pads become sliders, each holding a value from 0 to 127 that its brightness shows. Link a pad to any control in Live and it becomes that control: moving the pad moves the knob, and moving the knob lights the pad.</p>
@@ -714,7 +830,7 @@ footer { padding: 40px 0; color: var(--muted); font-size: 14px; }
 
 <!-- ================================================================== -->
 <section class="chapter" id="tracks">
-  <div class="chapter-num">Chapter 10</div>
+  <div class="chapter-num">Chapter 12</div>
   <h2>Tracks, clips &amp; saving</h2>
   <p class="intro">Each of the five sequencers keeps its own track, so you can have drums and melodies on the go and switch between them freely.</p>
   <div class="cards pairs">
@@ -727,7 +843,7 @@ footer { padding: 40px 0; color: var(--muted); font-size: 14px; }
 
 <!-- ================================================================== -->
 <section class="chapter" id="troubleshooting">
-  <div class="chapter-num">Chapter 11</div>
+  <div class="chapter-num">Chapter 13</div>
   <h2>Troubleshooting</h2>
   <table>
     <tr><th>Symptom</th><th>What to do</th></tr>
