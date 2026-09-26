@@ -855,3 +855,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `959b0f3` | Custom mode: LED redraws batched (64 running LFOs overloaded Live while Custom mode was shown) |
 | `4cc0c51` | Drum: recording automation opens the envelope in Live's clip view; status bar says what's recorded or why not |
 | `e89ac93` | Drum: recorded automation plays back right after you let go (re-enabled, not left overridden) |
+| `677c88b` | Drum: long steps need a 0.3 s hold, so fast programming no longer makes long steps |
