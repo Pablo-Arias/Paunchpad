@@ -9,7 +9,7 @@ from ableton.v2.control_surface.components import (
     UndoRedoComponent)
 from ableton.v2.control_surface.components.mixer import SimpleTrackAssigner
 from ableton.v2.control_surface.mode import AddLayerMode, ModesComponent, MomentaryBehaviour, ReenterBehaviour
-from novation.colors import CLIP_COLOR_TABLE, RGB_COLOR_TABLE
+from novation.colors import CLIP_COLOR_TABLE, RGB_COLOR_TABLE, Rgb
 from novation.fixed_length import FixedLengthComponent, FixedLengthSetting
 from novation.fixed_length_recording import FixedLengthRecording
 from novation.quantization import QuantizationComponent
@@ -24,6 +24,7 @@ from .Elements import Elements, SESSION_HEIGHT, SESSION_WIDTH
 from .Mixer import MixerComponent
 from .Sequencer import DrumSequencerComponent
 from .Melodic import MelodicSequencerComponent
+from .Custom import CustomModeComponent
 from .Skin import skin
 
 logger = logging.getLogger(__name__)
@@ -48,6 +49,9 @@ MELODIC_SEQUENCERS = (('custom', 'custom_mode_button', 2),   # Custom: melodic A
                       ('sequencer', 'sequencer_mode_button', 3),  # Sequencer: melodic B (Track 4)
                       ('projects', 'projects_button', 4))    # Projects: melodic C (Track 5)
 SEQUENCER_MODES = tuple(name for name, _, _ in DRUM_SEQUENCERS + MELODIC_SEQUENCERS)
+# Main modes that use the whole grid (so they exclude the grid faders): the
+# sequencers and Custom mode (Shift + Custom).
+GRID_MAIN_MODES = SEQUENCER_MODES + ('custom_controls',)
 
 
 class Paunchpad(ControlSurface):
@@ -110,6 +114,7 @@ class Paunchpad(ControlSurface):
         self._create_session_modes()
         self._create_mixer_modes()
         self._create_sequencers()
+        self._create_custom_mode()
         self._create_main_modes()
 
     def _create_background(self):
@@ -371,6 +376,23 @@ class Paunchpad(ControlSurface):
                 shift_button='shift_button',
                 play_button='play_button'))
 
+    def _create_custom_mode(self):
+        self._custom = CustomModeComponent(
+            name='Custom_Mode',
+            is_enabled=False,
+            layer=Layer(
+                matrix='clip_launch_matrix',
+                row_buttons='scene_launch_buttons',
+                page_buttons='track_select_buttons',
+                up_button='up_button',
+                down_button='down_button',
+                shift_up_button='up_button_with_shift',
+                shift_down_button='down_button_with_shift',
+                shift_button='shift_button',
+                clear_button='clear_button',
+                duplicate_button='duplicate_button',
+                quantize_button='quantize_button'))
+
     def _create_main_modes(self):
         # Top row mode buttons: Session, then one sequencer per button (see
         # DRUM_SEQUENCERS / MELODIC_SEQUENCERS). In session mode the Session
@@ -380,11 +402,13 @@ class Paunchpad(ControlSurface):
             name='Main_Modes',
             is_enabled=False,
             enable_skinning=True,
-            layer=Layer(session_button='session_mode_button', **buttons))
+            layer=Layer(session_button='session_mode_button',
+                        custom_controls_button='custom_mode_button_with_shift', **buttons))
         self._main_modes.add_mode(
             'session', (self._session_modes, AddLayerMode(self._session_modes, Layer(overview_button='session_mode_button'))))
         for mode, component in list(self._drum_sequencers.items()) + list(self._melodic_sequencers.items()):
             self._main_modes.add_mode(mode, component)
+        self._main_modes.add_mode('custom_controls', self._custom)
         self._main_modes.selected_mode = 'session'
         self._main_modes.set_enabled(True)
         self.__on_main_mode_changed.subject = self._main_modes
@@ -394,8 +418,16 @@ class Paunchpad(ControlSurface):
     @listens('selected_mode')
     def __on_main_mode_changed(self, mode):
         # The grid can't be both sequencer and faders.
-        if mode in SEQUENCER_MODES and self._mixer_modes.selected_mode in GRID_MIXER_MODES:
+        if mode in GRID_MAIN_MODES and self._mixer_modes.selected_mode in GRID_MIXER_MODES:
             self._mixer_modes.selected_mode = 'track_select'
+        if mode == 'custom_controls':
+            # Custom mode shares the Custom button with melodic sequencer A, whose
+            # "off" colour is sent last: light it blue afterwards.
+            self._tasks.add(task.run(self._light_custom_controls_button))
+
+    def _light_custom_controls_button(self):
+        if self._main_modes.selected_mode == 'custom_controls':
+            self._elements.custom_mode_button.send_value(Rgb.BLUE.midi_value)
 
     @listens('selected_mode')
     def __on_session_mode_changed(self, mode):
@@ -405,5 +437,5 @@ class Paunchpad(ControlSurface):
 
     @listens('selected_mode')
     def __on_mixer_mode_changed(self, mode):
-        if mode in GRID_MIXER_MODES and self._main_modes.selected_mode in SEQUENCER_MODES:
+        if mode in GRID_MIXER_MODES and self._main_modes.selected_mode in GRID_MAIN_MODES:
             self._main_modes.selected_mode = 'session'

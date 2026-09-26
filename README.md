@@ -106,6 +106,16 @@ This list is updated as the project moves forward.
 | Pattern Settings: choose the root note (piano keyboard, rows 6–7) and the scale (row 8, Shift = 8 more; tap the selected scale again = chromatic). Sets Live's key/scale and shows it in Live's status bar | 🧪 |
 | Up/Down/Shift+Up/Down show the note range in Live's status bar | 🧪 |
 
+### Custom mode (Shift + Custom)
+| Feature | Status |
+|---|---|
+| 8 custom pages on the track select buttons (like the LPP MK3's custom modes); page 1 = 64 slider pads, pages 2–8 not set up yet | 🧪 |
+| Hold a pad to raise its value, faster the harder you hit (same feel as the drum sequencer's sound controls); brightness shows the value | 🧪 |
+| Scene button held = raise that row · Up/Down held = raise/lower all 64 · Shift + scene = row to 0 · Shift + Up/Down = all 64 to max/0 | 🧪 |
+| Shift or Clear + pad = 0 · Duplicate + pad, then pads = copy the value | 🧪 |
+| Quantise + pad = link the pad to the control clicked last in Live (two-way; pads without a link keep their own 0–127 value) | 🧪 |
+| Values and links saved in the Live Set (links follow moved tracks) | 🧪 |
+
 ### Planned
 | Feature | Status |
 |---|---|
@@ -345,6 +355,28 @@ right column: 1 Patterns · 2 Steps (this grid) · 3 Pattern Settings   (same as
 - **Playhead:** a green column (white over notes). For following and pinning pages, see the next section.
 - **Following the selected slot:** Live has no listener for the highlighted clip slot, so the sequencer follows the detail clip (instant when you click a clip) and checks the selected slot every 0.2 s (for empty slots).
 
+### Custom mode (Shift + Custom)
+
+Hold **Shift** and press **Custom** to enter (the Custom button turns blue); press **Custom** alone for melodic sequencer A, or **Session** to leave. Like the LPP MK3's custom modes, there are **8 pages**, chosen with the **track select buttons** (the row just below the grid): the selected page is white. **Page 1** turns the 64 pads into sliders; pages 2–8 aren't set up yet.
+
+Each pad holds a value. On its own it's a 0–127 value (blue, brighter as it goes up); **linked** to a Live control it *is* that control (orange), and follows it when you move it with the mouse.
+
+| Action | Result |
+|---|---|
+| Hold a pad | Raise its value while held. The harder you hit, the faster (soft ≈ 25 s for the full range, hard ≈ 1.7 s), as with the drum sequencer's sound controls. White while held |
+| Hold a scene button (right column) | Raise that row (medium speed: the side buttons send no velocity) |
+| Hold **Up** / **Down** | Raise / lower all 64 (medium speed) |
+| **Shift + Up** / **Shift + Down** | All 64 to the maximum / to 0, at once |
+| **Shift** + pad, or **Clear** + pad | That pad to 0 (a linked control to its minimum) |
+| **Shift** + scene button | That row to 0 |
+| Hold **Duplicate**, tap a pad, then tap other pads | Copy the first pad's value onto them (keep Duplicate held to paste several times) |
+| Click a control in Live, then **Quantise** + pad | Link the pad to that control. Live's status bar confirms (for example `pad 5-5 -> Auto Filter: Frequency`) |
+| **Quantise** + a linked pad (same control, or nothing clicked) | Unlink it |
+
+**Linking** works with anything Live can select: device parameters (including inside racks and Drum Rack chains), track volume, pan and sends. Moving a pad moves the control, so with Live's automation arm on it records automation. Links can't reach external gear: they aren't MIDI CCs (a script can't send MIDI into Live).
+
+**Saving:** pad values and links are saved in the Live Set (about a second after they change, and when you leave Custom mode). Linked tracks are tagged, so links survive moving tracks. Deleting a linked device or track drops the link.
+
 ### Track lock
 
 Each sequencer is locked to its own track, so you can keep a drum track and a melodic track and switch between them.
@@ -503,6 +535,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 |---|---|
 | `__init__.py` | Entry point Live calls (`create_instance`) |
 | `Paunchpad.py` | The control surface: programmer-mode handshake, creates and wires all components and modes |
+| `Custom.py` | Custom mode (Shift + Custom): 8 pages, page 1 = 64 slider pads, links to Live controls, saved in the Set |
 | `TrackLocks.py` | Saves each sequencer's track lock in the Live Set (a tag on the locked track) |
 | `Elements.py` | Programmer-mode button map, Shift combinations, grid fader columns |
 | `Faders.py` | `ButtonFaderElement`: a column of pads used as a fader |
@@ -526,10 +559,11 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 
 ```
 cd tests
-/opt/local/bin/python3.11 test_session.py     # session mode: 78 checks
-/opt/local/bin/python3.11 test_sequencer.py   # drum sequencer: 242 checks
-/opt/local/bin/python3.11 test_melodic.py     # melodic sequencer: 124 checks
-/opt/local/bin/python3.11 test_live_setup.py  # the five sequencers together: 27 checks
+/opt/local/bin/python3.11 test_session.py     # session mode: 95 checks
+/opt/local/bin/python3.11 test_sequencer.py   # drum sequencer: 257 checks
+/opt/local/bin/python3.11 test_melodic.py     # melodic sequencer: 156 checks
+/opt/local/bin/python3.11 test_live_setup.py  # the five sequencers together: 45 checks
+/opt/local/bin/python3.11 test_custom.py      # Custom mode: 38 checks
 ```
 
 Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE_APP` if Live isn't in `/Applications/Ableton Live 12 Suite.app`. The tests don't replace trying it on the device: real timing and audio only happen in Live.

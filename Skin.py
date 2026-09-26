@@ -34,6 +34,11 @@ class Colors(object):
             On = Rgb.WHITE
             Off = Rgb.WHITE_HALF
 
+        # Custom mode (Shift + Custom): shares the Custom button's LED, blue when active.
+        class CustomControls(object):
+            On = Rgb.BLUE
+            Off = Rgb.WHITE_HALF
+
         # Only shown while in session mode, so "Off" still marks Session as active.
         class Overview(object):
             On = Rgb.GREEN

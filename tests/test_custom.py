@@ -1,0 +1,152 @@
+# Custom mode (Shift + Custom): page 1 = 64 slider pads.
+import logging
+import harness as H, mock_live as M
+from harness import tap, press, release
+
+class Collect(logging.Handler):
+    records = []
+    def emit(self, r): self.records.append(self.format(r))
+h = Collect(); h.setLevel(logging.WARNING); logging.getLogger().addHandler(h)
+results = []
+def check(name, cond, detail=''):
+    results.append(bool(cond)); print('%s %-70s %s' % ('PASS' if cond else 'FAIL', name, detail))
+
+cs, song, c = H.make()
+led = H.Led(c)
+T = song.tracks
+cus = cs._custom
+now = [0.0]
+cus._clock = lambda: now[0]
+def pad(row, col): return (8 - row) * 10 + col + 1       # row 0 = top
+def val(row, col, page=None): return cus._target(row * 8 + col, page).value
+def run(seconds, step=0.015):
+    for _ in range(int(round(seconds / step))):
+        now[0] += step; cus._tick_ramps()
+SHIFT, CLEAR, DUP, QUANT, UP, DOWN = 90, 60, 50, 40, 80, 70
+
+press(cs, 'cc', SHIFT); tap(cs, 'cc', 96); release(cs, 'cc', SHIFT)
+check('Shift + Custom -> Custom mode', cs._main_modes.selected_mode == 'custom_controls', cs._main_modes.selected_mode)
+H.tick(cs, 2)
+check('Custom button lit blue', led.get('cc', 96).get(0) == 41, led.get('cc', 96))
+check('page buttons (track select row): page 1 white, others dim', [led.get('cc', i).get(0) for i in range(101, 109)] == [3] + [1] * 7,
+      [led.get('cc', i).get(0) for i in range(101, 109)])
+check('all 64 pads start at 0, faintly lit', val(0, 0) == 0 and led.get('note', pad(0, 0)).get(0) not in (0, None), led.get('note', pad(0, 0)))
+
+# Pads: hold to raise, speed from velocity
+press(cs, 'note', pad(0, 0), 127)
+check('hard press: nudged at once, pad white while held', 0 < val(0, 0) < 5 and led.get('note', pad(0, 0)).get(0) == 3, val(0, 0))
+run(1.0)
+hard = val(0, 0)
+release(cs, 'note', pad(0, 0))
+press(cs, 'note', pad(0, 1), 20); run(1.0); release(cs, 'note', pad(0, 1))
+soft = val(0, 1)
+check('holding raises the value; hard hits much faster than soft', hard > 60 and 0 < soft < 20, (hard, soft))
+run(1.0)
+check('released: the value stays', val(0, 0) == hard and val(0, 1) == soft)
+check('pad brightness follows the value', led.get('note', pad(0, 0)).get(0) != led.get('note', pad(0, 1)).get(0))
+press(cs, 'note', pad(0, 0), 127); run(5.0); release(cs, 'note', pad(0, 0))
+check('values stop at 127', val(0, 0) == 127.0, val(0, 0))
+
+# Shift / Clear + pad -> 0
+press(cs, 'cc', SHIFT); tap(cs, 'note', pad(0, 1)); release(cs, 'cc', SHIFT)
+check('Shift + pad: back to 0', val(0, 1) == 0.0, val(0, 1))
+press(cs, 'note', pad(0, 2), 127); run(0.5); release(cs, 'note', pad(0, 2))
+press(cs, 'cc', CLEAR); tap(cs, 'note', pad(0, 2)); release(cs, 'cc', CLEAR)
+check('Clear + pad: back to 0', val(0, 2) == 0.0)
+
+# Duplicate + pad, then other pads
+press(cs, 'cc', DUP); tap(cs, 'note', pad(0, 0)); tap(cs, 'note', pad(3, 3)); tap(cs, 'note', pad(7, 7)); release(cs, 'cc', DUP)
+check('Duplicate + pad, then pads: value copied to each', val(3, 3) == 127.0 and val(7, 7) == 127.0 and val(0, 0) == 127.0)
+check('Live says what is copied', any('copy pad 1-1' in m for m in c.messages), c.messages[-2:])
+
+# Scene buttons: hold to raise that row; Shift + scene: row to 0
+press(cs, 'cc', 79)                     # second scene button = row 2
+run(1.0)
+row2 = [val(1, col) for col in range(8)]
+release(cs, 'cc', 79)
+check('holding a scene button raises its whole row (medium speed)', all(5 < v < 60 for v in row2) and len(set(row2)) == 1, row2)
+check('...other rows untouched', val(2, 0) == 0.0)
+press(cs, 'cc', SHIFT); tap(cs, 'cc', 79); release(cs, 'cc', SHIFT)
+check('Shift + scene button: that row back to 0', all(val(1, col) == 0.0 for col in range(8)))
+
+# Up / Down held: all 64; Shift + Up / Down: all to max / 0
+press(cs, 'cc', UP); run(1.0); release(cs, 'cc', UP)
+check('holding Up raises all 64', all(val(r, cc) > 0 for r in range(8) for cc in range(8)), val(5, 5))
+before = val(5, 5)
+press(cs, 'cc', DOWN); run(0.5); release(cs, 'cc', DOWN)
+check('holding Down lowers all 64', 0 <= val(5, 5) < before, (before, val(5, 5)))
+press(cs, 'cc', SHIFT); tap(cs, 'cc', UP); release(cs, 'cc', SHIFT)
+check('Shift + Up: all 64 to 127 at once', all(val(r, cc) == 127.0 for r in range(8) for cc in range(8)))
+press(cs, 'cc', SHIFT); tap(cs, 'cc', DOWN); release(cs, 'cc', SHIFT)
+check('Shift + Down: all 64 to 0 at once', all(val(r, cc) == 0.0 for r in range(8) for cc in range(8)))
+check('session ring not moved by Up/Down in Custom mode', cs._session_ring.scene_offset == 0)
+
+# Links: Quantise + pad links the pad to the control clicked last in Live
+vol = T[2].mixer_device.volume
+press(cs, 'cc', QUANT); tap(cs, 'note', pad(4, 4)); release(cs, 'cc', QUANT)
+check('Quantise + pad with nothing clicked in Live: explains', 'click a control in Live' in c.messages[-1], c.messages[-1:])
+song.view.selected_parameter = vol
+press(cs, 'cc', QUANT); tap(cs, 'note', pad(4, 4)); release(cs, 'cc', QUANT)
+check('click a control, Quantise + pad: linked, Live says to what', cus._links[0][36] is vol and 'T2: Volume' in c.messages[-1], c.messages[-1:])
+check('a linked pad shows the control\'s value, in the linked colour', led.get('note', pad(4, 4)).get(0) != led.get('note', pad(4, 5)).get(0),
+      (led.get('note', pad(4, 4)), led.get('note', pad(4, 5))))
+vol.value = 0.0
+press(cs, 'note', pad(4, 4), 127); run(0.5); release(cs, 'note', pad(4, 4))
+check('holding a linked pad raises the Live control', 0.2 < vol.value < 1.0, vol.value)
+color = led.get('note', pad(4, 4)).get(0)
+vol.value = 1.0
+check('moving the control in Live updates the pad', led.get('note', pad(4, 4)).get(0) != color)
+press(cs, 'cc', SHIFT); tap(cs, 'note', pad(4, 4)); release(cs, 'cc', SHIFT)
+check('Shift + linked pad: the control to its minimum', vol.value == 0.0)
+dev = T[3].devices[0]
+param = dev.parameters[5]
+song.view.selected_parameter = param
+press(cs, 'cc', QUANT); tap(cs, 'note', pad(4, 5)); release(cs, 'cc', QUANT)
+press(cs, 'cc', SHIFT); tap(cs, 'cc', UP); release(cs, 'cc', SHIFT)
+check('Shift + Up moves linked controls too', vol.value == 1.0 and param.value == 1.0, (vol.value, param.value))
+rack = M.DrumRack(T[1], set([36]))
+T[1].devices = (rack,)
+send = rack.drum_pads[36].chains[0].devices[0]
+simpler_param = send.parameters[2] if hasattr(send, 'parameters') else None
+chain_send = rack.drum_pads[36].chains[0].mixer_device.sends[1]
+song.view.selected_parameter = chain_send
+press(cs, 'cc', QUANT); tap(cs, 'note', pad(5, 0)); release(cs, 'cc', QUANT)
+check('can link a Drum Rack chain send', cus._links[0][40] is chain_send)
+
+# Pages
+tap(cs, 'cc', 102)
+check('page button 2 -> page 2 (not set up yet: dark, Live says so)', cus._page == 1 and led.get('note', pad(0, 0)).get(0) == 0 and 'page 2 is not set up' in c.messages[-1],
+      c.messages[-1:])
+tap(cs, 'note', pad(0, 0))
+check('...its pads do nothing', val(0, 0, 1) == 0.0)
+tap(cs, 'cc', 101)
+check('back to page 1: values and links kept', cus._page == 0 and cus._links[0][36] is vol and led.get('note', pad(4, 4)).get(0) not in (0, None))
+
+# Saved in the Live Set, restored when it's reopened (even if tracks move)
+press(cs, 'note', pad(7, 0), 127); run(0.5); release(cs, 'note', pad(7, 0))
+saved_value = val(7, 0)
+tap(cs, 'cc', 93)   # leaving Custom mode saves what's pending
+check('leaving Custom mode saves at once', 'paunchpad_custom' in song._data and not song._data['paunchpad_custom'].count('null') == 512)
+song.tracks = (T[3], T[0], T[1], T[2]) + tuple(T[4:])
+cs.disconnect()
+cs, _, c = H.make(song=song)
+cus = cs._custom
+check('reopening: pad values restored', abs(cus._target(56).value - round(saved_value)) < 1e-9, (cus._target(56).value, saved_value))
+check('reopening: links restored to the same controls, though tracks moved',
+      cus._links[0][36] is vol and cus._links[0][37] is param and cus._links[0][40] is chain_send,
+      (cus._links[0][36], cus._links[0][37], cus._links[0][40]))
+
+# Mode interplay
+led = H.Led(c)
+press(cs, 'cc', SHIFT); tap(cs, 'cc', 96); release(cs, 'cc', SHIFT)
+tap(cs, 'cc', 4)
+check('Volume from Custom mode -> session + volume faders', cs._main_modes.selected_mode == 'session' and cs._mixer_modes.selected_mode == 'volume')
+press(cs, 'cc', SHIFT); tap(cs, 'cc', 96); release(cs, 'cc', SHIFT)
+check('Custom mode drops the faders', cs._mixer_modes.selected_mode == 'track_select' and cs._main_modes.selected_mode == 'custom_controls')
+tap(cs, 'cc', 96)
+check('Custom (no Shift) -> melodic sequencer A', cs._main_modes.selected_mode == 'custom')
+tap(cs, 'cc', 93)
+
+print('\npassed %d/%d' % (sum(results), len(results)))
+print('log warnings/errors:', len(Collect.records))
+for r in Collect.records[:3]: print(r[:3000])

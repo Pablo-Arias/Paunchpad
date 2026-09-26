@@ -63,9 +63,15 @@ class LiveObj(object):
         for k, v in props.items():
             object.__setattr__(self, k, v)
 
+    # True: like Live, attributes the class doesn't have raise AttributeError
+    # (instead of returning a Fallback), so hasattr() checks behave as in Live.
+    STRICT = False
+
     def __getattr__(self, name):
         if name.startswith('__'):
             raise AttributeError(name)
+        if type(self).STRICT and not (name.startswith('add_') or name.startswith('remove_') or name.endswith('_has_listener')):
+            raise AttributeError('%s has no attribute %r' % (type(self).__name__, name))
         if name.startswith('add_') and name.endswith('_listener'):
             prop = name[4:-9]
             if self.LISTENABLE is not None and prop not in self.LISTENABLE:
@@ -211,6 +217,8 @@ class ClipSlot(LiveObj):
 
 
 class MixerDevice(LiveObj):
+    STRICT = True
+
     def __init__(self, track, num_sends):
         super(MixerDevice, self).__init__(canonical_parent=track)
         self.volume = Parameter('Volume', 0.85, parent=self)
@@ -246,18 +254,25 @@ class Simpler(LiveObj):
         self.view = LiveObj(is_collapsed=False, canonical_parent=self)
 
 
+class ChainMixerDevice(LiveObj):
+    STRICT = True
+
+
 class Chain(LiveObj):
+    STRICT = True
     NUM_RETURN_CHAINS = 2   # sends each drum chain has (one per rack return chain)
 
     def __init__(self, pad):
         super(Chain, self).__init__(canonical_parent=pad, name=pad.name, color=0xFF0000, mute=False, solo=False)
         self.devices = (Simpler(self, 'Simpler %d' % pad.note),)
-        self.mixer_device = LiveObj(canonical_parent=self)
+        self.mixer_device = ChainMixerDevice(canonical_parent=self)
         self.mixer_device.sends = tuple(Parameter('Send %d' % (i + 1), 0.0, parent=self.mixer_device)
                                         for i in range(Chain.NUM_RETURN_CHAINS))
 
 
 class DrumPad(LiveObj):
+    STRICT = True
+
     def __init__(self, note, filled):
         super(DrumPad, self).__init__(note=note, mute=False, solo=False, name='Pad %d' % note)
         self.chains = (Chain(self),) if filled else ()
@@ -276,6 +291,8 @@ class DrumRack(Device):
         self.view = LiveObj(selected_drum_pad=self.drum_pads[36], drum_pads_scroll_position=9, canonical_parent=self,
                             is_showing_chain_devices=False,
                             selected_chain=self.drum_pads[36].chains[0] if self.drum_pads[36].chains else None)
+        for pad in self.drum_pads:
+            object.__setattr__(pad, 'canonical_parent', self)
         self.chains = tuple(c for p in self.drum_pads for c in p.chains)
         self.return_chains = tuple(LiveObj(name='Return %d' % (i + 1), color=(0x00FF00, 0xFFA500)[i], canonical_parent=self)
                                    for i in range(Chain.NUM_RETURN_CHAINS))
@@ -355,6 +372,13 @@ class Song(LiveObj):
                             draw_mode=True, canonical_parent=self, selected_device=None)
         object.__setattr__(self.view, 'select_device', self._select_device)
         self.log = []
+
+    # Script data saved in the Live Set (Song.get_data / set_data).
+    def get_data(self, key, default):
+        return self.__dict__.setdefault('_data', {}).get(key, default)
+
+    def set_data(self, key, value):
+        self.__dict__.setdefault('_data', {})[key] = value
 
     def _select_device(self, device, should_appoint=True):
         self.view.selected_device = device

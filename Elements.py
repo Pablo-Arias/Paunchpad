@@ -94,7 +94,7 @@ class Elements(object):
             name='Track_Select_Buttons_With_Shift')
         for name in ('up', 'down', 'left', 'right', 'clear', 'duplicate', 'quantize', 'fixed_length',
                      'play', 'record', 'record_arm', 'mute', 'solo', 'volume', 'pan', 'sends',
-                     'device', 'stop_clip'):
+                     'device', 'stop_clip', 'custom_mode'):
             control = getattr(self, name + '_button')
             setattr(self, name + '_button_with_shift', self._with_shift(control))
 

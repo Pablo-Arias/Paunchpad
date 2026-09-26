@@ -1,0 +1,504 @@
+from __future__ import absolute_import, print_function, unicode_literals
+from functools import lru_cache
+import json
+import logging
+import time
+import Live
+from ableton.v2.base import clamp, depends, listens_group, liveobj_valid, nop, task
+from ableton.v2.control_surface import Component
+from ableton.v2.control_surface.control import ButtonControl, control_list, control_matrix
+from novation.colors import RGB_COLOR_TABLE, Rgb
+from novation.util import find_nearest_color
+
+from .Melodic import VelocityButtonControl
+from .ParameterControl import ParameterRamp
+
+logger = logging.getLogger(__name__)
+
+WIDTH = 8
+NUM_PADS = 64
+NUM_PAGES = 8
+SLIDER_PAGES = (0,)           # page 1: 64 slider pads; pages 2-8 aren't set up yet
+# Scene buttons and arrows send no velocity: they move values at this fixed
+# "press velocity" (a medium speed, about 7 s for the full range).
+BUTTON_VELOCITY = 64
+RAMP_TIMER_MS = 15
+# Pad values and links are saved in the Live Set this long after they last change.
+SAVE_DELAY = 1.0
+DATA_KEY = 'paunchpad_custom'
+TRACK_ID_KEY = 'paunchpad_track_id'
+
+BLACK = Rgb.BLACK.midi_value
+WHITE = Rgb.WHITE.midi_value
+# Pads light in a colour whose brightness follows the value: blue on their own,
+# orange when linked to a Live control. At 0 they stay faintly lit.
+FREE_RGB = 0x0090FF
+LINKED_RGB = 0xFF6A00
+MIN_BRIGHTNESS = 0.08
+BRIGHTNESS_STEPS = 16
+PAGE_SELECTED = WHITE
+PAGE_AVAILABLE = Rgb.WHITE_HALF.midi_value
+PAGE_UNUSED = Rgb.DARK_GREY.midi_value
+ROW_BUTTON = Rgb.BLUE_HALF.midi_value
+
+
+@lru_cache(maxsize=None)
+def brightness_color(rgb, step):
+    """Nearest palette colour to `rgb` at brightness `step` / BRIGHTNESS_STEPS."""
+    level = MIN_BRIGHTNESS + (1.0 - MIN_BRIGHTNESS) * step / float(BRIGHTNESS_STEPS)
+    channels = [int(((rgb >> shift) & 0xFF) * level) for shift in (16, 8, 0)]
+    color = find_nearest_color(RGB_COLOR_TABLE, (channels[0] << 16) | (channels[1] << 8) | channels[2])
+    if color == BLACK:
+        color = find_nearest_color(RGB_COLOR_TABLE, rgb)
+        channels = [max(c, 1) for c in channels]
+    return color
+
+
+class PadValue(object):
+    """A pad's own 0-127 value when it isn't linked to a Live control. Looks
+    enough like a Live parameter for ParameterRamp."""
+    min = 0.0
+    max = 127.0
+    is_quantized = False
+    is_enabled = True
+
+    def __init__(self, value=0.0, on_change=nop):
+        self._value = float(value)
+        self._on_change = on_change
+
+    @property
+    def value(self):
+        return self._value
+
+    @value.setter
+    def value(self, value):
+        value = clamp(float(value), self.min, self.max)
+        if value != self._value:
+            self._value = value
+            self._on_change()
+
+
+def normalized(target):
+    value_range = target.max - target.min
+    return (target.value - target.min) / value_range if value_range else 0.0
+
+
+def set_normalized(target, amount):
+    value = target.min + clamp(amount, 0.0, 1.0) * (target.max - target.min)
+    target.value = round(value) if target.is_quantized else value
+
+
+class CustomModeComponent(Component):
+    """
+    Custom mode (Shift + Custom), after the LPP MK3's custom modes: 8 pages on the
+    track select buttons. Page 1: the 64 pads are sliders. Hold a pad to raise its
+    value (faster the harder you hit, like the sound controls); scene buttons raise
+    a row, Up/Down raise/lower all 64. Shift or Clear + pad zeroes it, Shift + scene
+    a row, Shift + Up/Down all 64 to max/0; Duplicate + pad copies a value to other
+    pads. Quantise + pad links the pad to the Live control clicked last, so the pad
+    moves that control (and follows it); unlinked pads just keep their own value.
+    Links and values are saved in the Live Set.
+    """
+    matrix = control_matrix(VelocityButtonControl)
+    row_buttons = control_list(ButtonControl, control_count=WIDTH)
+    page_buttons = control_list(ButtonControl, control_count=NUM_PAGES)
+    up_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
+    down_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
+    shift_up_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
+    shift_down_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
+    shift_button = ButtonControl(color='DefaultButton.Off', pressed_color='DefaultButton.Off')
+    clear_button = ButtonControl(color='Action.Delete', pressed_color='Action.DeletePressed')
+    duplicate_button = ButtonControl(color='Action.Duplicate', pressed_color='Action.DuplicatePressed')
+    quantize_button = ButtonControl(color='DefaultButton.Off', pressed_color='DefaultButton.On')
+
+    @depends(show_message=None)
+    def __init__(self, show_message=None, clock=time.time, *a, **k):
+        super(CustomModeComponent, self).__init__(*a, **k)
+        self._show_message = show_message or nop
+        self._clock = clock
+        self._page = 0
+        self._values = [[PadValue(on_change=self._on_values_changed) for _ in range(NUM_PADS)]
+                        for _ in range(NUM_PAGES)]
+        self._links = [[None] * NUM_PADS for _ in range(NUM_PAGES)]
+        self._ramps = {}                # key -> [ParameterRamp]
+        self._held_pads = set()
+        self._duplicate_source = None
+        self._pad_colors = {}
+        self._ramp_timer = Live.Base.Timer(callback=self._tick_ramps, interval=RAMP_TIMER_MS, repeat=True)
+        self._save_task = self._tasks.add(task.sequence(task.wait(SAVE_DELAY), task.run(self._save)))
+        self._save_task.kill()
+        self._load()
+
+    # --- Targets --------------------------------------------------------------
+
+    def _target(self, index, page=None):
+        page = self._page if page is None else page
+        link = self._links[page][index]
+        return link if liveobj_valid(link) else self._values[page][index]
+
+    def _is_slider_page(self):
+        return self._page in SLIDER_PAGES
+
+    def _on_values_changed(self):
+        self._save_task.restart()
+        self._update_leds_unless_ramping()
+
+    @listens_group('value')
+    def __on_linked_value_changed(self, _):
+        self._update_leds_unless_ramping()
+
+    def _update_leds_unless_ramping(self):
+        # While values ramp, the LEDs are redrawn once per timer tick instead.
+        if not self._ramps:
+            self._update_leds()
+
+    def _update_link_listeners(self):
+        self.__on_linked_value_changed.replace_subjects(
+            [link for link in self._links[self._page] if liveobj_valid(link)])
+
+    # --- Pads -----------------------------------------------------------------
+
+    @matrix.pressed
+    def matrix(self, button):
+        if not self._is_slider_page():
+            self._show_message('Paunchpad Custom: page %d is not set up yet' % (self._page + 1))
+            return
+        row, col = button.coordinate
+        index = row * WIDTH + col
+        if self.quantize_button.is_pressed:
+            self._toggle_link(index)
+        elif self.shift_button.is_pressed or self.clear_button.is_pressed:
+            self._set_to(self._target(index), 0.0)
+        elif self.duplicate_button.is_pressed:
+            self._on_duplicate_pad(index)
+        else:
+            self._held_pads.add(index)
+            self._start_ramp(('pad', index), [index], 1, button.velocity)
+        self._update_leds()
+
+    @matrix.released
+    def matrix(self, button):
+        row, col = button.coordinate
+        index = row * WIDTH + col
+        self._held_pads.discard(index)
+        self._stop_ramp(('pad', index))
+        self._update_leds()
+
+    def _on_duplicate_pad(self, index):
+        if self._duplicate_source is None:
+            self._duplicate_source = index
+            self._show_message('Paunchpad Custom: copy pad %s - now tap the pad(s) to paste to' % pad_name(index))
+        elif index != self._duplicate_source:
+            set_normalized(self._target(index), normalized(self._target(self._duplicate_source)))
+
+    @duplicate_button.released
+    def duplicate_button(self, _):
+        self._duplicate_source = None
+        self._update_leds()
+
+    # --- Rows, all pads, pages -----------------------------------------------
+
+    @row_buttons.pressed
+    def row_buttons(self, button):
+        if not self._is_slider_page():
+            return
+        pads = [button.index * WIDTH + col for col in range(WIDTH)]
+        if self.shift_button.is_pressed or self.clear_button.is_pressed:
+            for index in pads:
+                self._set_to(self._target(index), 0.0)
+            self._update_leds()
+        else:
+            self._start_ramp(('row', button.index), pads, 1, BUTTON_VELOCITY)
+
+    @row_buttons.released
+    def row_buttons(self, button):
+        self._stop_ramp(('row', button.index))
+
+    @up_button.pressed
+    def up_button(self, _):
+        self._on_all_pressed(1)
+
+    @up_button.released
+    def up_button(self, _):
+        self._stop_ramp(('all', 1))
+
+    @down_button.pressed
+    def down_button(self, _):
+        self._on_all_pressed(-1)
+
+    @down_button.released
+    def down_button(self, _):
+        self._stop_ramp(('all', -1))
+
+    # Shift + Up: all 64 to the maximum at once; Shift + Down: all to 0.
+    @shift_up_button.pressed
+    def shift_up_button(self, _):
+        self._set_all(1.0)
+
+    @shift_down_button.pressed
+    def shift_down_button(self, _):
+        self._set_all(0.0)
+
+    def _set_all(self, amount):
+        if self._is_slider_page():
+            for index in range(NUM_PADS):
+                self._set_to(self._target(index), amount)
+            self._update_leds()
+
+    def _on_all_pressed(self, direction):
+        if self._is_slider_page():
+            self._start_ramp(('all', direction), range(NUM_PADS), direction, BUTTON_VELOCITY)
+
+    @page_buttons.pressed
+    def page_buttons(self, button):
+        self._stop_all_ramps()
+        self._page = button.index
+        self._update_link_listeners()
+        if not self._is_slider_page():
+            self._show_message('Paunchpad Custom: page %d is not set up yet' % (self._page + 1))
+        self._update_leds()
+
+    def _set_to(self, target, amount):
+        set_normalized(target, amount)
+
+    # --- Links to Live controls ----------------------------------------------
+
+    def _toggle_link(self, index):
+        parameter = self.song.view.selected_parameter
+        links = self._links[self._page]
+        if liveobj_valid(links[index]) and (not liveobj_valid(parameter) or links[index] == parameter):
+            name = parameter_name(links[index])
+            links[index] = None
+            self._show_message('Paunchpad Custom: pad %s unlinked from %s' % (pad_name(index), name))
+        elif not liveobj_valid(parameter):
+            self._show_message('Paunchpad Custom: click a control in Live first, then Quantise + pad to link it')
+            return
+        else:
+            links[index] = parameter
+            self._show_message('Paunchpad Custom: pad %s -> %s' % (pad_name(index), parameter_name(parameter)))
+        self._update_link_listeners()
+        self._save_task.restart()
+
+    # --- Ramps (same dynamics as the drum sequencer's sound controls) ---------
+
+    def _start_ramp(self, key, pads, direction, velocity):
+        now = self._clock()
+        self._ramps[key] = []    # (registered first, so the first nudges don't redraw 64 times)
+        self._ramps[key] = [ParameterRamp(self._target(index), direction, velocity, now) for index in pads]
+        self._ramp_timer.start()
+        self._update_leds()
+
+    def _stop_ramp(self, key):
+        self._ramps.pop(key, None)
+        if not self._ramps:
+            self._ramp_timer.stop()
+        self._update_leds()
+
+    def _stop_all_ramps(self):
+        self._ramps = {}
+        self._held_pads = set()
+        self._ramp_timer.stop()
+
+    def _tick_ramps(self):
+        now = self._clock()
+        for ramps in list(self._ramps.values()):
+            for ramp in ramps:
+                ramp.tick(now)
+        self._update_leds()
+
+    # --- LEDs -----------------------------------------------------------------
+
+    def _pad_color(self, index):
+        if not self._is_slider_page():
+            return BLACK
+        if index in self._held_pads or index == self._duplicate_source:
+            return WHITE
+        linked = liveobj_valid(self._links[self._page][index])
+        step = int(round(normalized(self._target(index)) * BRIGHTNESS_STEPS))
+        return brightness_color(LINKED_RGB if linked else FREE_RGB, step)
+
+    def _update_leds(self):
+        if not self.is_enabled():
+            return
+        for button in self.matrix:
+            row, col = button.coordinate
+            color = self._pad_color(row * WIDTH + col)
+            if self._pad_colors.get((row, col)) != color:
+                self._pad_colors[(row, col)] = color
+                button.color = color
+        for button in self.row_buttons:
+            button.color = ROW_BUTTON if self._is_slider_page() else BLACK
+        for button in self.page_buttons:
+            if button.index == self._page:
+                button.color = PAGE_SELECTED
+            else:
+                button.color = PAGE_AVAILABLE if button.index in SLIDER_PAGES else PAGE_UNUSED
+
+    def set_matrix(self, matrix):
+        self.matrix.set_control_element(matrix)
+        self._pad_colors = {}
+        self._update_leds()
+
+    def on_enabled_changed(self):
+        super(CustomModeComponent, self).on_enabled_changed()
+        self._stop_all_ramps()
+        self._duplicate_source = None
+        self._pad_colors = {}
+        if self.is_enabled():
+            self._update_link_listeners()
+            self._show_message('Paunchpad Custom: page %d' % (self._page + 1))
+        elif not self._save_task.is_killed:
+            # Leaving with a save still pending: save now.
+            self._save_task.kill()
+            self._save()
+        self._update_leds()
+
+    def disconnect(self):
+        self._ramp_timer.stop()
+        super(CustomModeComponent, self).disconnect()
+
+    # --- Saving in the Live Set ----------------------------------------------
+
+    def _save(self):
+        data = {'pages': []}
+        for page in range(NUM_PAGES):
+            data['pages'].append({
+                'values': [int(round(v.value)) for v in self._values[page]],
+                'links': [parameter_path(self.song, link) if liveobj_valid(link) else None
+                          for link in self._links[page]]})
+        try:
+            self.song.set_data(DATA_KEY, json.dumps(data))
+        except (AttributeError, RuntimeError) as e:
+            logger.info('Paunchpad Custom: could not save (%s)', e)
+
+    def _load(self):
+        try:
+            data = json.loads(self.song.get_data(DATA_KEY, '') or '{}')
+        except (AttributeError, RuntimeError, ValueError, TypeError):
+            return
+        for page, saved in enumerate(data.get('pages', [])[:NUM_PAGES]):
+            for index, value in enumerate(saved.get('values', [])[:NUM_PADS]):
+                self._values[page][index]._value = clamp(float(value), 0.0, 127.0)
+            for index, path in enumerate(saved.get('links', [])[:NUM_PADS]):
+                if path:
+                    self._links[page][index] = resolve_parameter_path(self.song, path)
+
+
+def pad_name(index):
+    return '%d-%d' % (index // WIDTH + 1, index % WIDTH + 1)
+
+
+def parameter_name(parameter):
+    try:
+        owner = parameter.canonical_parent
+        if _is_mixer(owner):   # name the track (or chain) the mixer belongs to
+            owner = owner.canonical_parent
+        return '%s: %s' % (owner.name, parameter.name)
+    except (AttributeError, RuntimeError):
+        return getattr(parameter, 'name', '?')
+
+
+# --- Paths to Live parameters, so links survive reopening the Set -------------
+# A path goes from a track (tagged with an id, so moving tracks doesn't break it;
+# 'master' for the master track) down through devices and rack chains to the
+# parameter. For example ["t:3", ["d", 0], ["c", 1], ["d", 2], ["p", 5]] or
+# ["t:3", ["mixer", "volume"]].
+
+def _track_id(song, track):
+    if track == song.master_track:
+        return 'master'
+    existing = track.get_data(TRACK_ID_KEY, '')
+    if existing:
+        return existing
+    used = set(t.get_data(TRACK_ID_KEY, '') for t in list(song.tracks) + list(song.return_tracks))
+    new_id = next('t:%d' % n for n in range(1, 10000) if 't:%d' % n not in used)
+    track.set_data(TRACK_ID_KEY, new_id)
+    return new_id
+
+
+def _index_of(item, items):
+    items = list(items)
+    return items.index(item) if item in items else None
+
+
+def _is_mixer(obj):
+    # Mixer devices have sends but no parameter list (devices have parameters).
+    return hasattr(obj, 'sends') and not hasattr(obj, 'parameters')
+
+
+def _is_track(song, node):
+    return node == song.master_track or node in list(song.tracks) + list(song.return_tracks)
+
+
+def parameter_path(song, parameter):
+    try:
+        owner = parameter.canonical_parent
+        steps = []                       # collected from the parameter upwards
+        if _is_mixer(owner):
+            if parameter == getattr(owner, 'volume', None):
+                steps.append(['mixer', 'volume'])
+            elif parameter == getattr(owner, 'panning', None):
+                steps.append(['mixer', 'panning'])
+            elif _index_of(parameter, owner.sends) is not None:
+                steps.append(['send', _index_of(parameter, owner.sends)])
+            else:
+                return None
+            node = owner.canonical_parent            # its track or rack chain
+        else:
+            index = _index_of(parameter, owner.parameters)
+            if index is None:
+                return None
+            steps.append(['p', index])
+            node = owner                             # a device
+        while not _is_track(song, node):
+            if hasattr(node, 'parameters'):          # a device: find it in its track or chain
+                holder = node.canonical_parent
+                index = _index_of(node, holder.devices)
+                if index is None:
+                    return None
+                steps.append(['d', index])
+                node = holder
+            else:                                    # a rack chain: find it in its rack
+                rack = node.canonical_parent
+                if not hasattr(rack, 'parameters'):  # a drum chain's parent can be its drum pad
+                    rack = rack.canonical_parent
+                index = _index_of(node, rack.chains)
+                if index is not None:
+                    steps.append(['c', index])
+                else:
+                    index = _index_of(node, getattr(rack, 'return_chains', ()))
+                    if index is None:
+                        return None
+                    steps.append(['rc', index])
+                node = rack
+        return [_track_id(song, node)] + list(reversed(steps))
+    except (AttributeError, RuntimeError, TypeError):
+        return None
+
+
+def resolve_parameter_path(song, path):
+    try:
+        track_id, steps = path[0], path[1:]
+        if track_id == 'master':
+            obj = song.master_track
+        else:
+            obj = next((t for t in list(song.tracks) + list(song.return_tracks)
+                        if t.get_data(TRACK_ID_KEY, '') == track_id), None)
+        for kind, value in steps:
+            if obj is None:
+                return None
+            if kind == 'mixer':
+                obj = getattr(obj.mixer_device, value)
+            elif kind == 'send':
+                obj = list(obj.mixer_device.sends)[value]
+            elif kind == 'd':
+                obj = list(obj.devices)[value]
+            elif kind == 'c':
+                obj = list(obj.chains)[value]
+            elif kind == 'rc':
+                obj = list(obj.return_chains)[value]
+            elif kind == 'p':
+                obj = list(obj.parameters)[value]
+        return obj if liveobj_valid(obj) else None
+    except (AttributeError, RuntimeError, IndexError, TypeError, ValueError):
+        return None
