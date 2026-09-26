@@ -133,7 +133,6 @@ This list is updated as the project moves forward.
 | Feature | Status |
 |---|---|
 | Custom mode: more pages (dozens of custom modes). Today there's one page, the 64 slider pads; each page already keeps its own values and links | 📋 |
-| Push to GitHub (`paunchpad` repo) | 📋 waiting on `gh auth login` |
 | Choose the sequencer's target track (for example with the track select buttons) | 📋 |
 | Chain patterns | 📋 |
 | Scenes (launch several patterns at once) | 📋 |
