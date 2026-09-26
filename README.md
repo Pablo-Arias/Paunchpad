@@ -57,12 +57,12 @@ This list is updated as the project moves forward.
 | 32 steps (top half) · 4×4 drum pads (bottom-left) | ✅ |
 | Sound controls (bottom-right 4×4): blue −/red + pads for the selected sound's first 4 blue-hand parameters, speed depends on velocity (soft = slow, hard = fast), tap = nudge, hold = continuous | 🧪 |
 | Selecting a sound moves Live's blue hand to its device; selecting a pad in Live syncs back | 🧪 |
-| Selecting a sound on the Launchpad shows its device in Live (selects Track 1, opens the Drum Rack chain and the device view) | 🧪 |
-| Note repeat pads (bottom row of the lower-right, orange): hold to play the selected sound repeated at 1/8, 1/8T, 1/16, 1/32 (Live's Note Repeat) | 🧪 |
+| Selecting a sound on the Launchpad shows its device in Live (selects the sequencer's track, opens the Drum Rack chain and the device view) | 🧪 |
+| Note repeat pads (bottom row of the lower-right, orange): hold to play the selected sound repeated at 1/8, 1/8T, 1/16, 1/32 (Live's Note Repeat), from the first press | ✅ |
 | Throw pads (row above the orange pads): hold to send the selected sound to Drum Rack return chain 1–4 (routed to the Set's returns), release restores the send; Shift + pad latches it on/off | 🧪 |
-| Repeats keep the velocity of the first hit (pressure can't follow the repeat pads' translated notes) | 🧪 |
+| Repeats keep the velocity of the first hit (pressure can't follow the repeat pads' translated notes) | ✅ |
 | Mute sounds: tap Print to Clip = mute/unmute the selected sound; hold Print to Clip + tap drum pads = mute/unmute those (Drum Rack pad mute). Muted pads are dim red, flash bright red when pressed or played (never green), pulse red when selected, and the muted sound's steps are red | 🧪 |
-| Play area plays sound on Track 1 in record mode (Track 1 is armed automatically while in the sequencer) | ✅ |
+| Play area plays sound on its track in record mode (the track gets Live's hidden arm while in the sequencer) | ✅ |
 | Repeats and recorded hits only reach the sequencer's track: other armed tracks listening to the Launchpad are disarmed while a drum sequencer is shown, and re-armed when you leave | 🧪 |
 | Record off: play-area pads are silent and only select the sound | 🧪 |
 | Select a sound, then tap steps to place or remove it (grid shows only the selected sound) | ✅ |
@@ -150,7 +150,7 @@ So for a live set, put the two drum tracks (MIDI tracks with a Drum Rack) first 
    | Output | **Launchpad Pro MK3 (LPProMK3 MIDI)** |
 
    Ports:
-   - **LPProMK3 MIDI (input):** Remote ✔, **Track ✔** (needed so the sequencer's play area sounds on Track 1 in record mode).
+   - **LPProMK3 MIDI (input):** Remote ✔, **Track ✔** (needed so the drum sequencers' pads sound on their tracks).
    - **LPProMK3 MIDI (output):** Remote ✔, Track ✘, Sync ✘.
    - **LPProMK3 DAW (input and output):** everything ✘.
    - Don't load the stock *Launchpad_Pro_MK3* script at the same time.
@@ -241,7 +241,7 @@ Press **Note** (drum sequencer A) or **Chord** (drum sequencer B) to enter, **Se
 
 | Button | View |
 |---|---|
-| 1 Patterns | Row 1 = Track 1's clip slots 1–8. Tap to select and launch (Shift: select only). Clear + pattern deletes it; Duplicate + pattern, then another, copies it. The selected pattern pulses |
+| 1 Patterns | Row 1 = the track's clip slots 1–8. Tap to select and launch (Shift: select only). Clear + pattern deletes it; Duplicate + pattern, then another, copies it. The selected pattern pulses |
 | 2 Steps | Main view (default) |
 | 3 Pattern Settings | Loop length (tap a step = loop end) and step rate (row 5). See [Loop length, rate, pages and scales](#loop-length-rate-pages-and-scales) |
 | 4 Velocity | Edit one sound on one step (see below). Slider levels = velocity 16, 32 … 127 |
@@ -284,13 +284,13 @@ Then, with a sound selected:
 **Sound controls:**
 - The control pads act on the **selected sound's device**: the first device in that pad's chain, for example its Simpler. They use that device's first 4 blue-hand parameters. For Simpler those are Filter Freq, Filter Res, S Start and S Length; for Sampler, Filter Freq, Filter Res, Fe < Env and Fe Decay. If a device's standard parameter names aren't found, its first 4 parameters are used.
 - Selecting a sound (tapping its pad, with Record off) also moves Live's **blue hand** to that device, when Live allows it. Live keeps the blue hand on a Drum Rack that has macro mappings (as library kits do), which is why the controls target the sound's device directly rather than following the blue hand.
-- Without a Drum Rack on Track 1, the controls act on whatever device the blue hand is on.
+- Without a Drum Rack on the sequencer's track, the controls act on whatever device the blue hand is on.
 - Each time the controlled device changes, a `Paunchpad sound controls: <device> (<type>) -> [parameters]` line is written to Live's `Log.txt`.
-- Selecting a sound on the Launchpad also **shows its device in Live**: Track 1 becomes the selected track, the Drum Rack shows its chain devices, the sound's device is selected, and the device view opens. You see the parameters the red/blue pads are moving. Entering the sequencer doesn't move Live's view.
+- Selecting a sound on the Launchpad also **shows its device in Live**: the sequencer's track becomes the selected track, the Drum Rack shows its chain devices, the sound's device is selected, and the device view opens. You see the parameters the red/blue pads are moving. Entering the sequencer doesn't move Live's view.
 - Selecting a pad in Live's Drum Rack also selects it on the Launchpad (without moving Live's view).
 - In Pattern Settings, the top two rows of the bottom half show its settings across the whole width, so the controls are hidden there. In every other view they stay available.
 
-**Patterns** are Track 1's first 8 clip slots. Adding a step to an empty pattern creates a 2-bar clip, and launches it if Live is playing. The pattern shown is the playing clip, or else the first clip on Track 1.
+**Patterns** are the first 8 clip slots of the sequencer's track. Adding a step to an empty pattern creates a 2-bar clip, and launches it if Live is playing. The pattern shown follows the clip playing on the track (see [Track lock](#track-lock)); otherwise it's the first clip.
 
 **Mixer interplay:** Record Arm, Mute, Solo and Stop Clip still work in the sequencer, on the track buttons. Volume, Pan, Sends and Device need the grid, so pressing one leaves the sequencer. Entering the sequencer turns off any fader mode.
 
@@ -349,7 +349,7 @@ Each sequencer is locked to its own track, so you can keep a drum track and a me
 - **It follows the playing clip:** the track stays the same, but when a clip starts on the locked track (after launch quantization), the sequencer switches to that clip: for the drum sequencer it becomes the selected pattern, and the melodic sequencer edits it and highlights it in Live while shown. This also happens while the sequencer isn't shown, so opening it shows what's playing. When the track stops, the last clip stays. A clip you pick by hand (pattern pads, or a slot in Live) stays until the next clip starts on that track. Clips starting on other tracks are ignored.
 - **Audio tracks** can't be sequenced: selecting one while in a sequencer keeps the current lock and shows a message.
 - **Saved in the Set:** each lock is stored on the locked track itself (`Track.set_data`, as Ableton's Push and Move scripts do), so it's saved with the Live Set and follows the track if you move it. Reopening the Set puts each sequencer back on its track; a sequencer never relocked uses its default track. Changing a lock marks the Set as modified.
-- If the locked track is deleted, the drum sequencer goes back to Track 1, and the melodic sequencer locks to the selected track.
+- If the locked track is deleted, a drum sequencer goes back to its default track (Track 1 or 2), and the melodic sequencer locks to the selected track.
 
 ### Loop length, rate, pages and scales
 
@@ -470,7 +470,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
   - In record mode, each play-area pad is a `PlayableControl` in *playable and listenable* mode. Live's MIDI map translates the pad's note to the drum note on **channel 9** and passes it to the track, and the script also gets a copy to record the sound.
   - With Record off, the pads are *listenable* only: no translation, so they don't reach the track and only select.
   - The separate channel matters. On channel 1, a translated drum note (for example 52) would clash with the pad that really sends note 52, and Live would send that pad's presses to the wrong place.
-  - While in the sequencer, Track 1 is armed automatically (`implicit_arm`, like Push) so it hears the pads that sound: the orange repeat pads always, the drum pads in record mode. It's disarmed when you leave. Track 1's Monitor should be on Auto. Like Ableton's own auto-arm, if something clears the implicit arm while the sequencer is shown, it's set again (from a task, since Live doesn't allow changes from inside a notification), and Log.txt says so.
+  - While a drum sequencer is shown, its track gets Live's hidden arm (`implicit_arm`, like Push; Live shows it as a dimmer red arm button) so it hears the pads that sound: the orange repeat pads always, the drum pads in record mode. It's removed when you leave, and a track armed by hand is left alone. The track's Monitor should be on Auto. A real arm was tried briefly (`21706df`) and reverted: the hidden arm works, the silent repeats had other causes (below). Like Ableton's own auto-arm, if something clears the implicit arm while the sequencer is shown, it's set again (from a task, since Live doesn't allow changes from inside a notification), and Log.txt says so.
   - Live sends the Launchpad's notes to *every* armed track listening to it, so the repeats (and recorded hits) also played on other armed tracks. While a drum sequencer is shown, it disarms the other armed MIDI tracks whose input is All Ins or the Launchpad, and re-arms them when you leave (or when the script shuts down). Tracks on another input are left alone, and nothing is disarmed while Live's Record is on. A track you arm yourself while in the sequencer will hear the pads.
 - **Sound controls (`ParameterControl.py`):**
   - Each held control pad runs a `ParameterRamp`. A press moves the parameter by `speed × 0.03 s` straight away, then keeps moving it at `speed` (fraction of the range per second) while held. Speed goes exponentially from 0.04/s (velocity 1) to 0.6/s (velocity 127), so soft hits give fine control. Live's regular script updates only come every ~100 ms, which felt steppy, so held pads are driven by a 15 ms `Live.Base.Timer` (the same timer Ableton's Push 2 and Move scripts use), and even the hardest hit moves under 1% per tick. Change `MIN_SPEED`, `MAX_SPEED` and `TAP_TIME` in `ParameterControl.py` to adjust the feel. Stepped (quantized) parameters move one value per press and repeat every 0.4–0.08 s while held.
@@ -482,7 +482,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 - **Note Repeat on/off:** a repeat pad's note reaches the track at the same moment the script hears the press, so turning Live's Note Repeat on at that moment was a race, and the first hits often didn't repeat. With Record off only the repeat pads send notes to the track, so Note Repeat stays on for as long as the drum sequencer is shown, and pressing a repeat pad just sets the rate. With Record on the drum pads sound too, so Note Repeat is only on while a repeat pad is held (there the race remains).
 - **Repeat velocity:** repeats keep the velocity of the first hit. Live's Note Repeat can hand the velocity over to the pad's pressure (`aftertouch_ramp_start` / `aftertouch_ramp_length`, as Move does), and an earlier version did (150 / 150 ms). But the repeat pads' notes are translated to the drum note, and Live's script API can't translate the pad's pressure with them, so Live saw no pressure and repeated at velocity 0: only the first hit was heard. Live keeps these settings for the whole session, so the script now pushes the handover to 10 minutes (`AFTERTOUCH_RAMP_START` in `Sequencer.py`). The first repeat after loading logs Note Repeat's attributes to Log.txt.
 - **Throw pads:** they set the selected pad's chain send (`chain.mixer_device.sends[i]`, which feeds the Drum Rack's return chain `i`). The value before the throw (or latch) is remembered with the send parameter itself, so it's restored correctly even if you select another sound in between.
-- **Note repeat pads:** each is a *playable and listenable* pad translated to the selected sound's note, on its own channel (10–13). Four pads on one note/channel would leave only one reachable in Live's MIDI map. While one is held, the script turns on Live's Note Repeat (`c_instance.note_repeat`, as Push does) at that pad's rate (0.5, 1/3, 0.25, 0.125 beats), and turns it off on release. Changing the selected sound retargets them.
+- **Note repeat pads:** each is a *playable and listenable* pad translated to the selected sound's note, on its own channel (10–13). Four pads on one note/channel would leave only one reachable in Live's MIDI map. They use Live's Note Repeat (`c_instance.note_repeat`, as Push does): pressing one sets its rate (0.5, 1/3, 0.25, 0.125 beats). With Record off, Note Repeat stays on while the drum sequencer is shown (see *Note Repeat on/off* above); with Record on, it's on only while a repeat pad is held. Changing the selected sound retargets them.
 - **Pad feedback:** each time the playhead moves to a new step, the script works out which sounds are playing (notes that started on that step or earlier and are still within their gate length) and lights their pads green.
 - **Leaving the sequencer** returns every pad to its programmer-mode note.
 
@@ -533,7 +533,8 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 |---|---|
 | Launchpad dark or not responding | Control Surface input/output must be the **LPProMK3 MIDI** port, not DAW |
 | Pad pressure (aftertouch) reaches armed tracks | Pad presses themselves are handled by the script, but aftertouch passes through. Turn aftertouch off in the Launchpad's settings, or set other tracks' MIDI input to something other than the Launchpad |
-| Play area silent in the sequencer | Pads only sound with **Record on** (with Record off they just select; the orange repeat pads always sound). Turn Track ✔ on for the LPProMK3 MIDI input. Track 1 must be a MIDI track with an instrument and its input on All Channels |
+| Play area silent in the sequencer | Pads only sound with **Record on** (with Record off they just select; the orange repeat pads always sound). Turn Track ✔ on for the LPProMK3 MIDI input. The drum track must be a MIDI track with an instrument, its input on All Ins (or the Launchpad) and All Channels, and Monitor on Auto |
+| Orange pads play the sound once but don't repeat | Reload the script (Control Surface → None → Paunchpad) to get the current version: older versions handed repeat velocity to pad pressure (silent repeats) and turned Note Repeat on too late for the first hit. In record mode the first hit can still miss the repeat |
 | Sounds are late | Use wired audio output and a small buffer; Bluetooth adds about 200 ms |
 | A change doesn't show up after reloading | Check the `Paunchpad: loaded (files modified …)` line in Log.txt. After a change to `__init__.py`, restart Live once |
 | Launchpad behaves erratically | Make sure no other control surface slot uses the Launchpad (for example the stock *Launchpad_Pro_MK3* on the DAW port): it switches the device out of programmer mode |
