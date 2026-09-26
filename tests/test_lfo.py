@@ -243,6 +243,21 @@ check('...also when Duplicate is let go before Quantise (no switch to rates)', l
 lfo._links[0][10] = lfo._links[0][20] = lfo._links[0][21] = None; cust._links[0][10] = cust._links[0][20] = None
 lfo._update_link_listeners()
 
+# No copying needed: an LFO pad without its own link moves its Custom mode pad's control
+pan = T[5].mixer_device.panning if hasattr(T[5].mixer_device, 'panning') else T[5].mixer_device.sends[0]
+pan.value = 0.5
+cust._links[0][30] = pan; lfo._links[0][30] = None; lfo._values[0][30]._value = 127.0
+seen = []
+for _ in range(120):
+    run(0.1); seen.append(pan.value)
+check('an LFO pad with no link of its own moves the control its Custom pad has', max(seen) - min(seen) > 0.01 and lfo._link(30) is pan,
+      (round(min(seen), 3), round(max(seen), 3)))
+check('...in that control\'s track colour', lfo._pad_base_rgb(30) != FREE_RGB, hex(lfo._pad_base_rgb(30)))
+own = sum(1 for i in range(64) if lfo._links[0][i] is not None)
+check('...and LFO mode counts it as linked', ('%d pad(s) linked' % (own + 1)) in lfo._entry_message(), (own, lfo._entry_message()))
+lfo._values[0][30]._value = 0.0; run(0.1); cust._links[0][30] = None
+check('...depth 0: the control goes back', abs(pan.value - 0.5) < 1e-9, pan.value)
+
 # Saved in the Live Set, with the rates, separately from Custom mode
 lfo._rates_for(0)[9]._value = 100.0
 lfo._save()

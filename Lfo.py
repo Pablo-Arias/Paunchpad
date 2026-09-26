@@ -8,7 +8,8 @@ from ableton.v2.base import clamp, liveobj_valid
 from ableton.v2.control_surface.control import ButtonControl, control_list
 
 from .Custom import (BRIGHTNESS_CURVE, BRIGHTNESS_STEPS, FREE_RGB, LINKED_RGB, MIN_BRIGHTNESS, NUM_PADS, NUM_PAGES,
-                     WIDTH, CustomModeComponent, PadValue, brightness_color, normalized, pad_name, parameter_name)
+                     WIDTH, CustomModeComponent, PadValue, brightness_color, normalized, pad_name, parameter_name,
+                     parameter_rgb)
 
 logger = logging.getLogger(__name__)
 
@@ -258,12 +259,21 @@ class LfoModeComponent(CustomModeComponent):
         super(LfoModeComponent, self).update()
         self._update_shape_leds()
 
+    def _link(self, index):
+        """The control a pad's LFO moves: its own link, or else the control the
+        same pad has in Custom mode (so both modes play the same controls)."""
+        own = self._links[0][index]
+        if liveobj_valid(own):
+            return own
+        custom = self._custom_links() if self._custom_links else ()
+        return custom[index] if index < len(custom) and liveobj_valid(custom[index]) else None
+
     def _entry_message(self):
-        linked = sum(1 for link in self._links[0] if liveobj_valid(link))
+        linked = sum(1 for index in range(NUM_PADS) if liveobj_valid(self._link(index)))
         if not linked:
             return ('Paunchpad LFO mode: no pad linked yet. Click a control in Live, then hold Quantise + pad '
                     '(or Duplicate + Quantise: the same links as Custom mode)')
-        running = sum(1 for index in range(NUM_PADS) if liveobj_valid(self._links[0][index]) and self._depth(index))
+        running = sum(1 for index in range(NUM_PADS) if liveobj_valid(self._link(index)) and self._depth(index))
         return 'Paunchpad LFO mode: %d pad(s) linked, %d LFO(s) running (hold a pad for depth; tap Quantise for rates)' % (linked, running)
 
     def on_enabled_changed(self):
@@ -314,7 +324,7 @@ class LfoModeComponent(CustomModeComponent):
         now = self._clock()
         elapsed, self._lfo_time = now - self._lfo_time, now
         elapsed = clamp(elapsed, 0.0, 1.0)
-        links = self._links[0]
+        links = [self._link(index) for index in range(NUM_PADS)]
         for index in range(NUM_PADS):
             self._phases[index] = (self._phases[index] + elapsed / self._period(index)) % 1.0
             step = int(self._phases[index] * RANDOM_STEPS)
@@ -400,8 +410,10 @@ class LfoModeComponent(CustomModeComponent):
         return MIN_BRIGHTNESS + (peak - MIN_BRIGHTNESS) * pulse
 
     def _pad_base_rgb(self, index):
-        link = self._links[0][index]
+        link = self._link(index)
         if liveobj_valid(link):
+            if link not in self._link_colors:          # a Custom mode pad's control
+                self._link_colors[link] = parameter_rgb(self.song, link)
             rgb = self._link_colors.get(link)
             return LINKED_RGB if rgb is None else rgb
         return FREE_RGB
@@ -427,7 +439,7 @@ class LfoModeComponent(CustomModeComponent):
             self.quantize_button.color = 'DefaultButton.On' if self._rate_view else 'DefaultButton.Off'
 
     def _on_pad_released(self, index):
-        link = self._links[0][index]
+        link = self._link(index)
         logger.info('Paunchpad LFO: pad %s released: depth %d%%, rate %d (one cycle every %.1f s), %s', pad_name(index),
                     round(self._depth(index) * 100), round(self._rates_for(0)[index].value), self._period(index),
                     'linked to ' + parameter_name(link) if liveobj_valid(link) else 'not linked')

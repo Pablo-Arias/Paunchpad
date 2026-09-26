@@ -250,6 +250,10 @@ class CustomModeComponent(Component):
     def _entry_message(self):
         return self.MESSAGE_PREFIX + ': page %d' % (self._page + 1)
 
+    @duplicate_button.pressed
+    def duplicate_button(self, _):
+        logger.info('%s: Duplicate pressed', self.MESSAGE_PREFIX)
+
     @duplicate_button.released
     def duplicate_button(self, _):
         self._duplicate_source = None
