@@ -606,14 +606,15 @@ class MelodicSequencerComponent(Component):
         row_page = self._row_page(col)
         page = row_page - self._pages_before_loop()     # view page (from the loop start)
         in_loop = 0 <= page < self._num_pages()
-        # Clear / Duplicate + loop pad work on whole pages (without changing the view).
+        # Clear / Duplicate + loop pad work on whole pages, on any page of the clip
+        # (inside or outside the loop), without changing the view.
         if self.clear_button.is_pressed or self.duplicate_button.is_pressed:
-            if liveobj_valid(self._clip) and in_loop:
+            if liveobj_valid(self._clip) and row_page < self._clip_pages():
                 if self.clear_button.is_pressed:
                     self._clear_page(page)
                 elif self._duplicate_page_source is None:
                     self._duplicate_page_source = page
-                    self._show_message('Paunchpad: copy page %d - now tap the page(s) to paste to' % (page + 1))
+                    self._show_message('Paunchpad: copy page %d - now tap the page(s) to paste to' % (row_page + 1))
                 elif page != self._duplicate_page_source:
                     self._copy_page(self._duplicate_page_source, page)
             return
@@ -730,13 +731,13 @@ class MelodicSequencerComponent(Component):
         if clip.end_marker < start + length:
             clip.end_marker = start + length
         self._show_message('Paunchpad: page %d randomised, %d of %d steps (velocity %d)'
-                           % (page + 1, count, STEPS_PER_PAGE, velocity))
+                           % (self._pages_before_loop() + page + 1, count, STEPS_PER_PAGE, velocity))
         self._refresh_notes()
 
     def _clear_page(self, page):
         start, length = self._page_time_range(page)
         self._clip.remove_notes_extended(0, 128, start, length)
-        self._show_message('Paunchpad: page %d cleared' % (page + 1))
+        self._show_message('Paunchpad: page %d cleared' % (self._pages_before_loop() + page + 1))
         self._refresh_notes()
 
     def _copy_page(self, source, target):
@@ -752,7 +753,8 @@ class MelodicSequencerComponent(Component):
                 velocity=n.velocity, mute=n.mute, probability=n.probability,
                 velocity_deviation=n.velocity_deviation)
             for n in notes))
-        self._show_message('Paunchpad: page %d copied to page %d' % (source + 1, target + 1))
+        before = self._pages_before_loop()
+        self._show_message('Paunchpad: page %d copied to page %d' % (before + source + 1, before + target + 1))
         self._refresh_notes()
 
     # Shift shows the second page of scales on the scale row.

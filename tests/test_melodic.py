@@ -182,6 +182,21 @@ check('the view and the loop did not change', mel._page == page_before and (clip
 check('Live confirms the copy', 'page 1 copied to page 4' in c.messages[-1], c.messages[-1:])
 tap(cs, 'note', pad(7, 5))
 check('after releasing Duplicate, a loop pad shows its page again', mel._page == 5)
+loop_saved = (clip.loop_start, clip.loop_end, clip.end_marker)
+clip.end_marker = 16.0; clip.loop_start = 0.0; clip.loop_end = 2.0      # only page 1 looped
+mel._show_page(0); mel._update_leds()
+press(cs, 'cc', 50); tap(cs, 'note', pad(7, 0)); tap(cs, 'note', pad(7, 5)); release(cs, 'cc', 50)
+check('Duplicate: copy page 1 to page 6, outside the loop', [x for x in notes() if 10.0 <= x[0] < 12.0] == [(10.0, 60, 0.25), (10.5, 64, 0.25)],
+      [x for x in notes() if 10.0 <= x[0] < 12.0])
+check('...the loop is unchanged', (clip.loop_start, clip.loop_end) == (0.0, 2.0))
+press(cs, 'cc', 50); tap(cs, 'note', pad(7, 2)); tap(cs, 'note', pad(7, 0)); release(cs, 'cc', 50)
+check('Duplicate: copy page 3 (outside the loop) onto page 1', [x for x in notes() if x[0] < 2.0] == [(0.0, 60, 0.25), (0.5, 64, 0.25)],
+      [x for x in notes() if x[0] < 2.0])
+check('Live names pages as on the row', 'page 3 copied to page 1' in c.messages[-1], c.messages[-1:])
+press(cs, 'cc', 60); tap(cs, 'note', pad(7, 5)); release(cs, 'cc', 60)
+check('Clear + a page outside the loop clears it', not [x for x in notes() if 10.0 <= x[0] < 12.0])
+clip.loop_start, clip.loop_end, clip.end_marker = loop_saved
+mel._show_page(0); mel._update_leds()
 mel._show_page(0); mel._update_leds()
 press(cs, 'cc', 60); tap(cs, 'note', pad(7, 2)); release(cs, 'cc', 60)
 check('Clear + page 3: all its notes gone', not [x for x in notes() if 4.0 <= x[0] < 6.0], notes())
