@@ -647,3 +647,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `517a757` | Melodic: randomise note count follows velocity on a curve (soft = 1 note, hard = 8) |
 | `255b8ce` | Melodic: Duplicate / Clear + page pads work on any page of the clip, inside or outside the loop |
 | `c3ad7c6` | Melodic: a new loop takes over at the end of the playing page |
+| `b414219` | Custom mode (Shift + Custom): 8 pages, page 1 = 64 slider pads, Quantise + pad links a pad to a Live control |
