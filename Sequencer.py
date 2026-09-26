@@ -264,6 +264,7 @@ class DrumSequencerComponent(Component):
             self._select_initial_pattern()
             self._sync_selection_from_rack()
             self._arm_track()
+            self._update_note_repeat()
         else:
             self._disarm_track()
             self._reset_interaction()
@@ -864,22 +865,29 @@ class DrumSequencerComponent(Component):
             logger.info('Paunchpad Note Repeat: could not list attributes (%s)', e)
 
     def _update_note_repeat(self):
-        """Live's Note Repeat is on while a repeat pad is held, at the last pressed pad's rate."""
+        """
+        Live's Note Repeat, at the last pressed repeat pad's rate. A pad's note
+        reaches the track at the same time as the script hears the press, so
+        turning Note Repeat on then was a race: the first hit often didn't repeat.
+        With Record off only the repeat pads sound, so Note Repeat stays on for the
+        whole time the sequencer is shown and holding a pad is what repeats. With
+        Record on the drum pads sound too, so it's only on while a repeat pad is held.
+        """
         note_repeat = self._note_repeat
         if note_repeat is None:
             return
         if self._held_repeat_pads:
             note_repeat.repeat_rate = REPEAT_RATES[self._held_repeat_pads[-1] - CONTROL_COLUMNS[0]]
-            if not note_repeat.enabled:
-                self._log_note_repeat_once(note_repeat)
-                try:
-                    note_repeat.aftertouch_ramp_start = AFTERTOUCH_RAMP_START
-                    note_repeat.aftertouch_ramp_length = AFTERTOUCH_RAMP_LENGTH
-                except (AttributeError, RuntimeError, TypeError, ValueError) as e:
-                    logger.info('Paunchpad: could not set the Note Repeat aftertouch ramp (%s)', e)
-            note_repeat.enabled = True
-        else:
-            note_repeat.enabled = False
+        enabled = bool(self._held_repeat_pads) or (self.is_enabled() and not self._record_mode)
+        if enabled and not note_repeat.enabled:
+            self._log_note_repeat_once(note_repeat)
+            try:
+                note_repeat.aftertouch_ramp_start = AFTERTOUCH_RAMP_START
+                note_repeat.aftertouch_ramp_length = AFTERTOUCH_RAMP_LENGTH
+            except (AttributeError, RuntimeError, TypeError, ValueError) as e:
+                logger.info('Paunchpad: could not set the Note Repeat aftertouch ramp (%s)', e)
+        if enabled != note_repeat.enabled:
+            note_repeat.enabled = enabled
 
     # --- Throw pads (send the selected sound to a Drum Rack return chain) ----
 
@@ -1224,6 +1232,7 @@ class DrumSequencerComponent(Component):
     @record_button.pressed
     def record_button(self, _):
         self._record_mode = not self._record_mode
+        self._update_note_repeat()
         self._update_pad_modes()
         self._update_leds()
 
