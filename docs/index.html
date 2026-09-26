@@ -324,13 +324,15 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
     <div class="eyebrow">For Ableton Live 12 · Launchpad Pro MK3</div>
     <h1>Your Launchpad, <span>rebuilt as an instrument.</span></h1>
     <p class="byline">Created by <b>Pablo Arias Sarah</b>, made for <b>Ableton Live</b>. Music maker, researcher and techno producer based in Grenoble, France, making music as <a href="https://www.youtube.com/@artrprod9620" target="_blank" rel="noopener"><b>Mlle de Salignac</b></a>.</p>
-    <p class="lead">Paunchpad is an Ableton Live remote script that takes over every pad and light of the Launchpad Pro MK3. You get Session mode, velocity-sensitive faders, two drum sequencers, three melodic sequencers, Note mode and a Custom mode of 64 sliders. Everything is saved with your Live Set.</p>
+    <p class="lead">Paunchpad is an Ableton Live remote script that takes over every pad and light of the Launchpad Pro MK3 and turns it into the controller you design. Alongside Session mode and velocity-sensitive faders, it gives you drum sequencers, melodic sequencers, Note mode and a Custom mode of 64 slider pads, and <b>you choose which button opens what</b>, up to ten modes on the five top-row buttons (each pressed, or with Shift). Everything is saved with your Live Set.</p>
+    <p class="byline" style="margin:-8px 0 22px">Tested with Ableton Live 12.4.6 Suite · macOS 26.6 · Launchpad Pro MK3 · <a href="#tested">details</a></p>
     <div class="chips">
       <span class="chip"><i style="background:#35d45a"></i>Session &amp; faders</span>
-      <span class="chip"><i style="background:#ff4d8d"></i>2 drum sequencers</span>
-      <span class="chip"><i style="background:#7b61ff"></i>3 melodic sequencers</span>
+      <span class="chip"><i style="background:#ff4d8d"></i>Drum sequencers</span>
+      <span class="chip"><i style="background:#7b61ff"></i>Melodic sequencers</span>
       <span class="chip"><i style="background:#b04dff"></i>Note mode</span>
       <span class="chip"><i style="background:#0090ff"></i>Custom mode</span>
+      <span class="chip"><i style="background:linear-gradient(90deg,#ff5a1f,#7b61ff)"></i>Any mode on any button</span>
     </div>
   </div>
   <div id="lp-hero"></div>
@@ -349,7 +351,7 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
     </div>
     <a class="donate-button" href="https://www.paypal.com/donate/?business=artrprod%40gmail.com&amp;item_name=Paunchpad&amp;no_recurring=0" target="_blank" rel="noopener" id="donateButton">♥ Donate with PayPal</a>
   </div>
-  <p class="intro">Paunchpad puts the Launchpad in <b>programmer mode</b>. In that mode the script, rather than the Launchpad's firmware, decides what every pad does and how it lights. On top of that it builds everything below, laid out like the Launchpad Pro MK3's own modes wherever it can.</p>
+  <p class="intro">Paunchpad puts the Launchpad in <b>programmer mode</b>. In that mode the script, rather than the Launchpad's firmware, decides what every pad does and how it lights. On top of that it builds everything below, laid out like the Launchpad Pro MK3's own modes wherever it can. Out of the box, the top-row buttons open two drum sequencers, three melodic sequencers, Note mode and Custom mode, but that's only a starting point: you can rearrange them and add more (<a href="#customise">chapter 4</a>).</p>
   <div class="cards">
     <div class="card"><div class="dot" style="background:#e8f9ee">▶</div><h4>Session mode</h4><p>Launch clips and scenes, move the session box, record, and arm, mute or solo tracks: the stock Launchpad Session mode.</p></div>
     <div class="card"><div class="dot" style="background:#e9f7ea">≡</div><h4>Faders</h4><p>Volume, pan, sends and device parameters on the grid. The harder you hit, the faster a fader glides, and a pad pressed twice gives finer steps.</p></div>
@@ -453,6 +455,14 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
   </ol>
   <div class="note warn"><strong>Use the MIDI port</strong>In programmer mode the Launchpad only talks on its <b>MIDI</b> port, not the DAW port. Live's dropdowns cut the names short ("Launchpad Pro M…"), so check the Ports list afterwards: the entry renamed "Paunchpad Input/Output" must be the MIDI one.</div>
   <div class="note"><strong>Tip</strong>For the lowest latency, use wired audio with a 128-sample buffer. Bluetooth headphones add around 200 ms.</div>
+  <h3 id="tested">Tested with</h3>
+  <table>
+    <tr><th>What</th><th>Tested</th></tr>
+    <tr><td>Ableton Live</td><td class="wrap"><b>Live 12.4.6 Suite</b>. Live 12 is needed: Paunchpad uses Live 12's key and scale, and its note API</td></tr>
+    <tr><td>Computer</td><td class="wrap"><b>macOS 26.6</b> on an Apple silicon Mac</td></tr>
+    <tr><td>Controller</td><td class="wrap"><b>Novation Launchpad Pro MK3</b>, over USB, in programmer mode (Paunchpad switches it)</td></tr>
+  </table>
+  <div class="note warn"><strong>Not tested yet</strong>Windows, other editions of Live 12 (Intro, Standard), and other Launchpad models. Other editions of Live 12 on a Mac should work the same way. If you try Paunchpad on another setup, please share how it goes.</div>
 </section>
 
 <!-- ================================================================== -->
