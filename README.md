@@ -776,3 +776,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `718834e` | Scale pads read the current scale by name, so every change transposes (not only the first) |
 | `b54794a` | Custom mode: Up / Down move the last selected scene row (lit brighter) |
 | `8401497` | Melodic: arrows light for notes above / below, the rows jump to a clip's notes, off-scale notes are flagged |
+| `7b044ee` | Drum: record sound controls and throws as clip automation (Shift + Record); Clear, hand moves, Duplicate; rainbow for automated pads |
