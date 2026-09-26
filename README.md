@@ -843,3 +843,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `36ed3c1` | LFO mode: volumes / sends swing ±10 dB under a −10 dB ceiling, others ±15 % (Config.py); Custom pad on the same control moves the LFO's centre |
 | `7bb6651` | LFO mode: Duplicate + Quantise copies Custom mode's links |
 | `f3a2541` | LFO mode on Shift + Sequencer (was Shift + Chord); a status-bar message when it opens |
+| `70a0e9a` | Melodic: long notes need a 0.3 s hold, so fast programming no longer stretches notes |
