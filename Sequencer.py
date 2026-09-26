@@ -245,6 +245,9 @@ class DrumSequencerComponent(Component):
         self._sounding_notes = frozenset()
         self._armed_track = None
         self._disarmed_tracks = []    # other armed tracks silenced while the sequencer is shown
+        # Live doesn't allow changes from inside a notification: re-arm from a task.
+        self._implicit_arm_task = self._tasks.add(task.run(self._reapply_implicit_arm))
+        self._implicit_arm_task.kill()
         self.__on_tracks_changed.subject = self.song
         self.__on_selected_track_changed.subject = self.song.view
         self.__on_song_is_playing_changed.subject = self.song
@@ -269,21 +272,47 @@ class DrumSequencerComponent(Component):
             self._update_flash_timer()
 
     def _arm_track(self):
-        # Arm the track while in the sequencer, so notes from the pads that sound
-        # (repeat pads; drum pads in record mode) reach it. A real arm, not Push's
-        # implicit arm: Live didn't reliably pass the notes to an implicitly armed
-        # track. A track armed by hand is left armed when leaving.
+        # Implicit arm (like Push) while in the sequencer, so notes from the pads
+        # that sound (repeat pads; drum pads in record mode) reach the track.
+        # Like Ableton's own auto-arm, it's put back if something clears it.
         track = self._track
         if liveobj_valid(track) and track.can_be_armed and not track.arm:
-            track.arm = True
+            track.implicit_arm = True
             self._armed_track = track
+            self.__on_implicit_arm_changed.subject = track
         self._disarm_other_tracks()
 
     def _disarm_track(self):
-        if liveobj_valid(self._armed_track) and self._armed_track.can_be_armed:
-            self._armed_track.arm = False
+        self.__on_implicit_arm_changed.subject = None
+        if liveobj_valid(self._armed_track):
+            self._armed_track.implicit_arm = False
         self._armed_track = None
         self._rearm_other_tracks()
+
+    @listens('implicit_arm')
+    def __on_implicit_arm_changed(self):
+        self._implicit_arm_task.restart()
+
+    def _reapply_implicit_arm(self):
+        track = self._armed_track
+        if self.is_enabled() and liveobj_valid(track) and not track.implicit_arm and not track.arm:
+            logger.info('Paunchpad: implicit arm of "%s" was cleared, setting it again', track.name)
+            track.implicit_arm = True
+
+    def _log_arm_state(self):
+        # Diagnostics for the repeat pads: which tracks can hear the Launchpad.
+        def describe(track):
+            routing = getattr(track, 'input_routing_type', None)
+            return '%s%s: arm=%s implicit=%s input=%s monitor=%s' % (
+                '*' if track == self._track else '', track.name, track.arm, track.implicit_arm,
+                getattr(routing, 'display_name', None), track.current_monitoring_state)
+        try:
+            logger.info('Paunchpad repeat: note %s, note repeat %s, exclusive arm %s, selected "%s" | %s',
+                        self._selected_note, self._note_repeat is not None and self._note_repeat.enabled,
+                        self.song.exclusive_arm, self.song.view.selected_track.name,
+                        ' | '.join(describe(t) for t in self.song.tracks if t.can_be_armed))
+        except (AttributeError, RuntimeError) as e:
+            logger.info('Paunchpad repeat: could not log arm state (%s)', e)
 
     def _disarm_other_tracks(self):
         # Live sends the Launchpad's notes to every armed track listening to it,
@@ -742,6 +771,7 @@ class DrumSequencerComponent(Component):
         elif role == 'repeat':
             self._held_repeat_pads.append(col)
             self._update_note_repeat()
+            self._log_arm_state()
         elif role == 'throw':
             if self.shift_button.is_pressed:
                 self._toggle_latched_throw(col, button.velocity)

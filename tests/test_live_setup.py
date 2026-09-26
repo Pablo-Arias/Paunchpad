@@ -38,9 +38,9 @@ tap(cs, 'cc', 95); tap(cs, 'note', pad(7, 2)); tap(cs, 'note', step_pad(4))
 def pitches(track): return sorted((n.start_time, n.pitch) for n in track.clip_slots[0].clip._notes)
 check('drum A (Note) wrote C1 on Track 1 only', pitches(T[0]) == [(0.0, 36)], pitches(T[0]))
 check('drum B (Chord) wrote D1 on Track 2 only', pitches(T[1]) == [(1.0, 38)], pitches(T[1]))
-check('drum B arms Track 2, not Track 1', T[1].arm and not T[0].arm)
+check('drum B arms Track 2, not Track 1', T[1].implicit_arm and not T[0].implicit_arm)
 tap(cs, 'cc', 94)
-check('back on drum A: Track 1 armed, Track 2 not', T[0].arm and not T[1].arm)
+check('back on drum A: Track 1 armed, Track 2 not', T[0].implicit_arm and not T[1].implicit_arm)
 
 # Melodic A/B/C write to their own tracks' clips
 for cc, index in ((96, 2), (97, 3), (98, 4)):
