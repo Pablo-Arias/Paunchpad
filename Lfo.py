@@ -8,7 +8,7 @@ from ableton.v2.base import clamp, liveobj_valid
 from ableton.v2.control_surface.control import ButtonControl, control_list
 
 from .Custom import (BRIGHTNESS_CURVE, BRIGHTNESS_STEPS, FREE_RGB, LINKED_RGB, MIN_BRIGHTNESS, NUM_PADS, NUM_PAGES,
-                     WIDTH, CustomModeComponent, PadValue, brightness_color, normalized, pad_name)
+                     WIDTH, CustomModeComponent, PadValue, brightness_color, normalized, pad_name, parameter_name)
 
 logger = logging.getLogger(__name__)
 
@@ -260,6 +260,12 @@ class LfoModeComponent(CustomModeComponent):
         running = sum(1 for index in range(NUM_PADS) if liveobj_valid(self._links[0][index]) and self._depth(index))
         return 'Paunchpad LFO mode: %d pad(s) linked, %d LFO(s) running (hold a pad for depth; tap Quantise for rates)' % (linked, running)
 
+    def on_enabled_changed(self):
+        super(LfoModeComponent, self).on_enabled_changed()
+        if self.is_enabled():
+            self._lfo_timer.start()            # (again: in case it didn't start while loading)
+            logger.info('%s; timer ticks so far: %d', self._entry_message(), self._ticks)
+
     def _copy_custom_links(self):
         """Duplicate + Quantise: each pad linked in Custom mode gets the same control
         here (its depth stays as it is: 0 = off until you raise it)."""
@@ -271,6 +277,7 @@ class LfoModeComponent(CustomModeComponent):
                 copied += 1
         self._show_message('Paunchpad LFO: %d pad(s) linked to the same controls as in Custom mode%s' % (
             copied, '' if copied else ' (link pads there first)'))
+        logger.info('Paunchpad LFO: copied %d link(s) from Custom mode', copied)
         self._update_link_listeners()
         self._save_task.restart()
         self._update_leds()
@@ -282,7 +289,22 @@ class LfoModeComponent(CustomModeComponent):
 
     # --- The LFOs --------------------------------------------------------------
 
+    _ticks = 0
+    _error_logged = False
+
     def _tick_lfos(self):
+        # Live may drop an error raised in a timer callback without a trace: log it.
+        try:
+            self._advance_lfos()
+        except Exception:
+            if not self._error_logged:
+                self._error_logged = True
+                logger.exception('Paunchpad LFO: error in the LFO timer')
+
+    def _advance_lfos(self):
+        self._ticks += 1
+        if self._ticks == 1:
+            logger.info('Paunchpad LFO: timer running')
         now = self._clock()
         elapsed, self._lfo_time = now - self._lfo_time, now
         elapsed = clamp(elapsed, 0.0, 1.0)
@@ -307,6 +329,9 @@ class LfoModeComponent(CustomModeComponent):
             return
         if state is None:
             state = self._modulated[index] = {'parameter': parameter, 'base': parameter.value, 'last': parameter.value}
+            logger.info('Paunchpad LFO: pad %s starts moving %s (depth %d%%, one cycle every %.1f s, %s)', pad_name(index),
+                        parameter_name(parameter), round(depth * 100), self._period(index),
+                        'in dB' if self._db_curve(parameter) is not None else 'in %')
         elif abs(parameter.value - state['last']) > 1e-6:
             state['base'] = parameter.value    # moved by hand (or automation): the LFO swings around it now
         curve = self._db_curve(parameter)
