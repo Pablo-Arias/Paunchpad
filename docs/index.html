@@ -221,6 +221,19 @@ ul.clean li { margin: 6px 0; }
 .zone p { margin: 0; font-size: 14.5px; color: var(--muted); }
 
 footer { padding: 40px 0; color: var(--muted); font-size: 14px; }
+.music { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 28px; align-items: center;
+  margin: 26px 0; padding: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); }
+.video { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; }
+.video img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .3s; }
+.video:hover img { transform: scale(1.03); }
+.video .play { position: absolute; inset: 0; display: grid; place-items: center; }
+.video .play span { width: 68px; height: 48px; border-radius: 14px; background: #ff0033; display: grid; place-items: center; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+.video .play span::before { content: ''; border-left: 18px solid #fff; border-top: 11px solid transparent; border-bottom: 11px solid transparent; margin-left: 4px; }
+.music h4 { margin: 0 0 6px; font-size: 18px; }
+.music p { margin: 0 0 12px; font-size: 15px; color: var(--muted); }
+.yt-button { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 10px; background: #ff0033; color: #fff; font-weight: 700; font-size: 15px; }
+.yt-button:hover { text-decoration: none; filter: brightness(1.08); }
+@media (max-width: 980px) { .music { grid-template-columns: 1fr; } }
 .story { font-size: 17px; border-left: 3px solid var(--accent-2); padding: 4px 0 4px 18px; margin: 22px 0; color: var(--text); }
 .story p { margin: 0 0 10px; }
 .story .who { font-size: 14px; color: var(--muted); margin: 0; }
@@ -301,7 +314,7 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
     <li><a href="#troubleshooting">Troubleshooting</a></li>
   </ol>
   <button class="theme-toggle" id="themeToggle">Switch to dark</button>
-  <p style="margin:22px 10px 0;font-size:13px;color:var(--muted)">Created by <b style="color:var(--text)">Pablo Arias Sarah</b><br><a href="#support">Support this project ♥</a></p>
+  <p style="margin:22px 10px 0;font-size:13px;color:var(--muted)">Created by <b style="color:var(--text)">Pablo Arias Sarah</b><br><a href="#support">Support this project ♥</a><br><a href="https://www.youtube.com/@artrprod9620" target="_blank" rel="noopener">Mlle de Salignac on YouTube ▶</a></p>
 </nav>
 
 <main>
@@ -310,7 +323,7 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
   <div>
     <div class="eyebrow">For Ableton Live 12 · Launchpad Pro MK3</div>
     <h1>Your Launchpad, <span>rebuilt as an instrument.</span></h1>
-    <p class="byline">Created by <b>Pablo Arias Sarah</b>, made for <b>Ableton Live</b>.</p>
+    <p class="byline">Created by <b>Pablo Arias Sarah</b>, made for <b>Ableton Live</b>. Music maker, researcher and techno producer based in Grenoble, France, making music as <a href="https://www.youtube.com/@artrprod9620" target="_blank" rel="noopener"><b>Mlle de Salignac</b></a>.</p>
     <p class="lead">Paunchpad is an Ableton Live remote script that takes over every pad and light of the Launchpad Pro MK3. You get Session mode, velocity-sensitive faders, two drum sequencers, three melodic sequencers, Note mode and a Custom mode of 64 sliders. Everything is saved with your Live Set.</p>
     <div class="chips">
       <span class="chip"><i style="background:#35d45a"></i>Session &amp; faders</span>
@@ -357,6 +370,18 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
   <div class="story">
     <p>"After 11 years with an original Launchpad, which I was using with the amazing Launchpad95 scripts, I bought a brand new Launchpad Pro MK3, thinking I'd have a better experience. After testing it for a few days, I was so disappointed that a love for Launchpads that had lasted more than a decade dissolved in a matter of days."</p>
     <p class="who">— Pablo Arias Sarah, from a post on r/Novation</p>
+  </div>
+  <div class="music">
+    <a class="video" href="https://www.youtube.com/watch?v=-5rtAvNFcrg" target="_blank" rel="noopener" aria-label="Watch the Electroacoustic Live Set on YouTube">
+      <img src="https://img.youtube.com/vi/-5rtAvNFcrg/hqdefault.jpg" alt="Electroacoustic Live Set, played with an original Launchpad and Launchpad95" loading="lazy">
+      <span class="play"><span></span></span>
+    </a>
+    <div>
+      <h4>Where it comes from: a Launchpad95 live set</h4>
+      <p>I'm Pablo Arias Sarah, a music maker, researcher and techno producer based in <b>Grenoble, France</b>, and I make music as <b>Mlle de Salignac</b>.</p>
+      <p>This is the kind of live performance Paunchpad is built for. My <i>Electroacoustic Live Set</i> was played on an original Launchpad with the Launchpad95 scripts, the setup Paunchpad brings to the Launchpad Pro MK3, and beyond.</p>
+      <a class="yt-button" href="https://www.youtube.com/@artrprod9620" target="_blank" rel="noopener">▶ Mlle de Salignac on YouTube</a>
+    </div>
   </div>
   <p>The Launchpad Pro MK3 is beautiful hardware, sold as an Ableton Live controller. Out of the box, though, these were the limitations that made it hard to use with Ableton, especially live. Paunchpad takes over the Launchpad in programmer mode and rebuilds it around them:</p>
   <div class="vs">
@@ -864,7 +889,7 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
   <div class="note"><strong>Checking what's running</strong>Paunchpad writes to Live's log, <code>~/Library/Preferences/Ableton/Live 12.x/Log.txt</code>. Search for <code>Paunchpad: loaded</code> to see which version is running.</div>
 </section>
 
-<footer>Paunchpad was created by <b>Pablo Arias Sarah</b>: a remote script for the Novation Launchpad Pro MK3, made for Ableton Live 12. If it helps your music, please consider <a href="#support">supporting it</a>. Not affiliated with Novation or Ableton.</footer>
+<footer>Paunchpad was created by <b>Pablo Arias Sarah</b> (music maker, researcher and techno producer in Grenoble, France, who makes music as Mlle de Salignac): a remote script for the Novation Launchpad Pro MK3, made for Ableton Live 12. If it helps your music, please consider <a href="#support">supporting it</a>, and <a href="https://www.youtube.com/@artrprod9620" target="_blank" rel="noopener">listen to Mlle de Salignac on YouTube</a>. Not affiliated with Novation or Ableton.</footer>
 </main>
 </div>
 
