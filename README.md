@@ -600,3 +600,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `ab8368f` | Drum: Note Repeat stays on in the sequencer (Record off) so the first hit repeats |
 | `beacbf5` | Drum: latched throw pads flash fast; tapping one (no Shift needed) turns it off |
 | `8499726` | Melodic: double-tap a loop pad loops only that page (was: its bar) |
+| `8635d16` | Melodic: loop row shows the whole clip, so any page can be looped |
