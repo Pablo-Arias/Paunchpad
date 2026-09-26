@@ -232,6 +232,9 @@ for cc, mode in ((4, 'volume'), (5, 'pan'), (6, 'sends'), (7, 'device'), (2, 'mu
     check('from %s -> Custom: the buttons below the pads move columns, not select tracks' % mode,
           moving and song.view.selected_track is T[0], (moving, song.view.selected_track))
 press(cs, 'cc', SHIFT); tap(cs, 'cc', 96); release(cs, 'cc', SHIFT)
+press(cs, 'cc', SHIFT); tap(cs, 'cc', 94); release(cs, 'cc', SHIFT)
+check('Shift + Note from Custom mode -> Note mode (was: drum A, Shift hidden by Custom mode)', cs._main_modes.selected_mode == 'note_mode', cs._main_modes.selected_mode)
+press(cs, 'cc', SHIFT); tap(cs, 'cc', 96); release(cs, 'cc', SHIFT)
 tap(cs, 'cc', 96)
 check('Custom (no Shift) -> melodic sequencer A', cs._main_modes.selected_mode == 'custom')
 tap(cs, 'cc', 93)

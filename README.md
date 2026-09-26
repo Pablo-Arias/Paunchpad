@@ -163,6 +163,28 @@ The top-row buttons open five independent sequencers, each on its own track:
 
 So for a live set, put the two drum tracks (MIDI tracks with a Drum Rack) first and the three melodic MIDI tracks next. Each sequencer can be moved to another MIDI track by selecting it while that sequencer is shown (see [Track lock](#track-lock)). Each lock is saved in the Live Set: save the Set and the sequencers come back on the same tracks when you reopen it, even if you've moved those tracks. If a default track isn't a MIDI track, a melodic sequencer takes the selected track instead.
 
+### Choosing what each button opens (`Config.py`)
+
+Any mode can go on any top-row button, as a press or with Shift. Edit `Config.py` (plain text), then reload the script (Control Surface → None → Paunchpad):
+
+```python
+TOP_ROW = {
+    # button        press          Shift + press
+    'Note':      ('drum A',     'note mode'),
+    'Chord':     ('drum B',     None),
+    'Custom':    ('melodic A',  'custom mode'),
+    'Sequencer': ('melodic B',  None),
+    'Projects':  ('melodic C',  None),
+}
+START_TRACKS = {'drum A': 1, 'drum B': 2, 'melodic A': 3, 'melodic B': 4, 'melodic C': 5}
+```
+
+- **Modes:** `'drum A'`, `'drum B'` (drum sequencers), `'melodic A'`, `'melodic B'`, `'melodic C'` (melodic sequencers), `'note mode'`, `'custom mode'`, or `None`. Any other name after `drum` or `melodic` (`'drum C'`, `'melodic bass'`) creates an extra sequencer, with its own track, pattern and view.
+- **START_TRACKS:** the track each sequencer starts on (1 = first). Selecting a track while a sequencer is shown still moves it, and that's saved in the Set. A drum sequencer not listed starts on Track 1; a melodic one on the selected track.
+- Each mode goes on one button only; Session always shows the clips. A sequencer's saved track goes with its **name** (the first five keep the lock names used before `Config.py`, so existing Sets keep working).
+- Mistakes are skipped, not fatal: Live's `Log.txt` explains them (search for `Paunchpad config`). If `Config.py` can't be read at all, the default layout above applies (`TopRow.DEFAULT_TOP_ROW`).
+- Pressing Note mode's button again opens its settings, whichever button it's on. Modes on a Shift slot light their button in their colour while on (Note mode purple, Custom mode blue, sequencers white).
+
 ### Connecting the Launchpad
 
 1. Put this folder in `~/Music/Ableton/User Library/Remote Scripts/Paunchpad`.
@@ -585,6 +607,8 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 | `Paunchpad.py` | The control surface: programmer-mode handshake, creates and wires all components and modes |
 | `NoteMode.py` | Note mode (Shift + Note): chromatic / scale / drum layouts for the selected track, settings page |
 | `Custom.py` | Custom mode (Shift + Custom): 8 pages, page 1 = 64 slider pads, links to Live controls, saved in the Set |
+| `Config.py` | **Settings:** which mode each top-row button opens (press / Shift + press), and each sequencer's start track |
+| `TopRow.py` | Reads `Config.py`: checks it, explains mistakes in Log.txt, and lists the modes to build |
 | `TrackLocks.py` | Saves each sequencer's track lock in the Live Set (a tag on the locked track) |
 | `Elements.py` | Programmer-mode button map, Shift combinations, grid fader columns |
 | `Faders.py` | `ButtonFaderElement`: a column of pads used as a fader |
@@ -604,7 +628,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 
 ## Testing
 
-`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **674 checks** in six files:
+`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **690 checks** in seven files:
 
 | File | Covers | Checks |
 |---|---|---|
@@ -612,7 +636,8 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 | `test_sequencer.py` | Drum sequencer: steps, pages, patterns, Pattern Settings, Velocity / Probability / Mutation / Micro Steps views, sound controls, note repeat, throw pads, mute, record mode, the hidden arm and other armed tracks | 257 |
 | `test_melodic.py` | Melodic sequencer: notes and lengths, pages (follow / pin, double-tap, loop any page, switching at the end of the playing page), Duplicate / Clear / Shift (randomise) + page, Pattern Settings (loop, rate, root, scale), octaves, Shift not left stuck | 158 |
 | `test_live_setup.py` | The five sequencers together: one track each, track locks (saved in the Set, moving tracks), selecting a track to relock, following the playing clip, a key change moving the playing clips' notes | 63 |
-| `test_custom.py` | Custom mode: slider pads, rows and columns, Up / Down, Shift / Clear / Duplicate, links to Live controls (volume, device, Drum Rack chain sends), track colours, RGB lighting, saving in the Set, the bottom row, entering from fader modes | 67 |
+| `test_config.py` | `Config.py`: modes moved between buttons and Shift slots, a new sequencer, start tracks, a button left empty, mistakes skipped and logged, a broken config, the shipped defaults | 15 |
+| `test_custom.py` | Custom mode: slider pads, rows and columns, Up / Down, Shift / Clear / Duplicate, links to Live controls (volume, device, Drum Rack chain sends), track colours, RGB lighting, saving in the Set, the bottom row, entering from fader modes, Shift + Note from Custom mode | 68 |
 | `test_note_mode.py` | Note mode: chromatic / scale layouts, overlap and sequential, colours, arrows, settings page, Drum layout, the selected track and its arm | 34 |
 
 Run them all from `tests/`:

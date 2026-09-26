@@ -50,6 +50,22 @@ class Colors(object):
             Off = Rgb.WHITE
 
 
-# Stock Launchpad Pro MK3 colours (clip, mixer, transport, mode buttons...)
-# plus the few extras Paunchpad needs.
-skin = merge_skins(launchpad_pro_skin, Skin(Colors))
+def camel_case(mode_name):
+    """The skin name the mode buttons use for a mode: 'melodic_d' -> 'MelodicD'."""
+    return ''.join(part.capitalize() for part in mode_name.split('_'))
+
+
+def make_skin(mode_names=()):
+    """Stock Launchpad Pro MK3 colours (clip, mixer, transport, mode buttons...)
+    plus Paunchpad's, with a white / dim white button colour for each extra mode
+    (sequencers added in Config.py)."""
+    modes = dict((k, v) for k, v in vars(Colors.Mode).items() if not k.startswith('_'))
+    for name in mode_names:
+        key = camel_case(name)
+        if key not in modes:
+            modes[key] = type(str(key), (object,), {'On': Rgb.WHITE, 'Off': Rgb.WHITE_HALF})
+    colors = type(str('Colors'), (object,), {'Mode': type(str('Mode'), (object,), modes)})
+    return merge_skins(launchpad_pro_skin, Skin(colors))
+
+
+skin = make_skin()

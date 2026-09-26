@@ -1,0 +1,91 @@
+from __future__ import absolute_import, print_function, unicode_literals
+import re
+
+# Reads Config.TOP_ROW / START_TRACKS: which mode each top-row button opens.
+
+# Top-row button names (as printed on the Launchpad) -> element names.
+BUTTON_ELEMENTS = {
+    'note': 'note_mode_button',
+    'chord': 'chord_mode_button',
+    'custom': 'custom_mode_button',
+    'sequencer': 'sequencer_mode_button',
+    'projects': 'projects_button',
+}
+# Internal mode names. The first five sequencers keep the names their track
+# locks are saved under in Live Sets (so existing Sets keep working).
+KNOWN_MODES = {
+    'drum a': 'note', 'drum b': 'chord',
+    'melodic a': 'custom', 'melodic b': 'sequencer', 'melodic c': 'projects',
+    'note mode': 'note_mode', 'custom mode': 'custom_controls',
+}
+KINDS = ('drum', 'melodic')
+# Used if Config.py can't be read (the same as the Config.py that ships).
+DEFAULT_TOP_ROW = {
+    'Note': ('drum A', 'note mode'),
+    'Chord': ('drum B', None),
+    'Custom': ('melodic A', 'custom mode'),
+    'Sequencer': ('melodic B', None),
+    'Projects': ('melodic C', None),
+}
+DEFAULT_START_TRACKS = {'drum A': 1, 'drum B': 2, 'melodic A': 3, 'melodic B': 4, 'melodic C': 5}
+
+
+class ModeAssignment(object):
+    def __init__(self, element, shifted, mode, kind, label, start_track):
+        self.element = element          # e.g. 'note_mode_button'
+        self.shifted = shifted          # True: Shift + the button
+        self.mode = mode                # internal mode name, e.g. 'note', 'melodic_d'
+        self.kind = kind                # 'drum', 'melodic', 'note mode' or 'custom mode'
+        self.label = label              # as written in Config, e.g. 'drum A'
+        self.start_track = start_track  # 0-based index, or None
+
+    @property
+    def layer_element(self):
+        return self.element + ('_with_shift' if self.shifted else '')
+
+
+def _mode_name(label):
+    key = ' '.join(label.lower().split())
+    if key in KNOWN_MODES:
+        return KNOWN_MODES[key]
+    return re.sub(r'[^a-z0-9]+', '_', key).strip('_')
+
+
+def read_top_row(top_row, start_tracks):
+    """
+    Returns (assignments, problems): a ModeAssignment per button slot in use,
+    and a list of messages about entries that were skipped.
+    """
+    assignments, problems, used = [], [], set()
+    if not isinstance(top_row, dict):
+        return [], ['TOP_ROW must be a list of buttons in { }, like the one Paunchpad ships with']
+    if not isinstance(start_tracks, dict):
+        problems.append('START_TRACKS must be a list in { }, like the one Paunchpad ships with')
+        start_tracks = {}
+    starts = dict((' '.join(str(k).lower().split()), v) for k, v in start_tracks.items())
+    for button, modes in top_row.items():
+        element = BUTTON_ELEMENTS.get(str(button).strip().lower())
+        if element is None:
+            problems.append('unknown button %r (use %s)' % (button, ', '.join(b.title() for b in BUTTON_ELEMENTS)))
+            continue
+        if not isinstance(modes, (tuple, list)) or len(modes) != 2:
+            problems.append('%s: write (press, Shift + press), for example (%r, None)' % (button, 'drum A'))
+            continue
+        for shifted, label in zip((False, True), modes):
+            if label is None:
+                continue
+            key = ' '.join(str(label).lower().split())
+            kind = key if key in ('note mode', 'custom mode') else key.split(' ')[0]
+            if kind not in KINDS + ('note mode', 'custom mode') or (kind in KINDS and key == kind):
+                problems.append('%s: unknown mode %r (use drum <name>, melodic <name>, note mode, custom mode or None)'
+                                % (button, label))
+                continue
+            mode = _mode_name(key)
+            if mode in used:
+                problems.append('%s: %r is already on another button (each mode goes on one button)' % (button, label))
+                continue
+            used.add(mode)
+            start = starts.get(key)
+            start = start - 1 if isinstance(start, int) and start >= 1 else None
+            assignments.append(ModeAssignment(element, shifted, mode, kind, str(label), start))
+    return assignments, problems

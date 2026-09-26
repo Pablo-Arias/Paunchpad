@@ -26,7 +26,8 @@ from .Sequencer import DrumSequencerComponent
 from .Melodic import MelodicSequencerComponent, transpose_clip_key
 from .Custom import CustomModeComponent
 from .NoteMode import NoteModeComponent
-from .Skin import skin
+from .Skin import make_skin
+from .TopRow import KINDS, read_top_row
 
 logger = logging.getLogger(__name__)
 
@@ -42,41 +43,57 @@ SYSEX_PROGRAMMER_MODE = SYSEX_HEADER + (14, 1, 247)
 SYSEX_LIVE_MODE = SYSEX_HEADER + (14, 0, 247)
 PROGRAMMER_MODE_DELAY = 0.3
 GRID_MIXER_MODES = ('volume', 'pan', 'sends', 'device')
-# Top-row buttons -> sequencers, each locked to its own track (default track in
-# brackets, 0-based; selecting another MIDI track while it's shown relocks it).
-DRUM_SEQUENCERS = (('note', 'note_mode_button', 0),          # Note: drums A (Track 1)
-                   ('chord', 'chord_mode_button', 1))        # Chord: drums B (Track 2)
-MELODIC_SEQUENCERS = (('custom', 'custom_mode_button', 2),   # Custom: melodic A (Track 3)
-                      ('sequencer', 'sequencer_mode_button', 3),  # Sequencer: melodic B (Track 4)
-                      ('projects', 'projects_button', 4))    # Projects: melodic C (Track 5)
-SEQUENCER_MODES = tuple(name for name, _, _ in DRUM_SEQUENCERS + MELODIC_SEQUENCERS)
-# Main modes that use the whole grid (so they exclude the grid faders): the
-# sequencers and Custom mode (Shift + Custom).
-GRID_MAIN_MODES = SEQUENCER_MODES + ('custom_controls', 'note_mode')
-# Shift + a top-row button: these modes share the button (and its LED) with a sequencer.
-SHIFTED_MODE_BUTTONS = {
-    'custom_controls': ('custom_mode_button', Rgb.BLUE.midi_value),
-    'note_mode': ('note_mode_button', Rgb.PURPLE.midi_value),
-}
+# Which mode each top-row button opens is set in Config.py (see TopRow.py).
+# Colours of modes opened with Shift + a button: they share the button (and its
+# LED) with the button's own mode, so it's lit in their colour while they're on.
+SHIFT_MODE_COLORS = {'note_mode': Rgb.PURPLE.midi_value, 'custom_controls': Rgb.BLUE.midi_value}
 
 
 class Paunchpad(ControlSurface):
     """
     Launchpad Pro MK3 in programmer mode, recreating the stock Session mode:
     clip launching, overview, mixer modes on the bottom row, software faders
-    on the grid, and the Shift functions of the stock script. The Sequencer
-    button switches to a drum step sequencer for Track 1.
+    on the grid, and the Shift functions of the stock script. The other top-row
+    buttons open the modes Config.py puts on them: drum and melodic sequencers,
+    Note mode and Custom mode.
     """
 
     def __init__(self, *a, **k):
         super(Paunchpad, self).__init__(*a, **k)
         self._element_injector = inject(element_container=const(None)).everywhere()
+        self._read_config()
         with self.component_guard():
-            self._elements = Elements(skin)
+            self._elements = Elements(make_skin(a.mode for a in self._assignments))
         self._element_injector = inject(element_container=const(self._elements)).everywhere()
         with self.component_guard():
             self._create_components()
         logger.info('Paunchpad: loaded (files modified %s)', _files_modified())
+
+    def _read_config(self):
+        """Config.py: which mode each top-row button opens. Mistakes are skipped
+        and explained in Log.txt; if the file can't be read, the defaults apply."""
+        from . import TopRow
+        import sys
+        # The offline tests set this on the package to try other layouts.
+        override = getattr(sys.modules.get(__package__), 'CONFIG_FOR_TESTS', None)
+        try:
+            if override is not None:
+                top_row, start_tracks = override
+            else:
+                from . import Config
+                top_row, start_tracks = Config.TOP_ROW, getattr(Config, 'START_TRACKS', {})
+        except Exception as e:
+            logger.warning('Paunchpad config: could not read Config.py (%s), using the default buttons', e)
+            top_row, start_tracks = TopRow.DEFAULT_TOP_ROW, TopRow.DEFAULT_START_TRACKS
+        self._assignments, problems = read_top_row(top_row, start_tracks)
+        for problem in problems:
+            logger.warning('Paunchpad config: %s (skipped)', problem)
+        self._sequencer_modes = tuple(a.mode for a in self._assignments if a.kind in KINDS)
+        # Main modes that use the whole grid, so they exclude the grid faders.
+        self._grid_main_modes = self._sequencer_modes + ('custom_controls', 'note_mode')
+        self._shift_mode_buttons = dict(
+            (a.mode, (a.element, SHIFT_MODE_COLORS.get(a.mode, Rgb.WHITE.midi_value)))
+            for a in self._assignments if a.shifted)
 
     @contextmanager
     def _component_guard(self):
@@ -333,13 +350,17 @@ class Paunchpad(ControlSurface):
         self._mixer_modes.set_enabled(True)
 
     def _create_sequencers(self):
+        # One sequencer per 'drum ...' / 'melodic ...' mode in Config.py.
         self._drum_sequencers = dict(
-            (mode, self._create_drum_sequencer(mode, index)) for mode, _, index in DRUM_SEQUENCERS)
+            (a.mode, self._create_drum_sequencer(a.mode, a.start_track if a.start_track is not None else 0))
+            for a in self._assignments if a.kind == 'drum')
         self._melodic_sequencers = dict(
-            (mode, self._create_melodic_sequencer(mode, index)) for mode, _, index in MELODIC_SEQUENCERS)
-        # The first of each kind, kept under these names for convenience (and the tests).
-        self._sequencer = self._drum_sequencers['note']
-        self._melodic = self._melodic_sequencers['custom']
+            (a.mode, self._create_melodic_sequencer(a.mode, a.start_track))
+            for a in self._assignments if a.kind == 'melodic')
+        # Drum A and melodic A (or the first of each kind), kept under these names
+        # for convenience (and the tests).
+        self._sequencer = self._drum_sequencers.get('note') or next(iter(self._drum_sequencers.values()), None)
+        self._melodic = self._melodic_sequencers.get('custom') or next(iter(self._melodic_sequencers.values()), None)
 
     def _create_drum_sequencer(self, mode, track_index):
         return DrumSequencerComponent(
@@ -398,14 +419,10 @@ class Paunchpad(ControlSurface):
                 down_button='down_button',
                 shift_up_button='up_button_with_shift',
                 shift_down_button='down_button_with_shift',
-                shift_button='shift_button',
                 clear_button='clear_button',
                 duplicate_button='duplicate_button',
                 quantize_button='quantize_button',
-                # Above the mixer's layers: entering from a fader mode switches the
-                # mixer back to track select after this layer is added, and it would
-                # otherwise take the buttons below the pads back (selecting tracks).
-                priority=1))
+                shift_button='shift_button'))
 
     def _create_note_mode(self):
         self._note_mode = NoteModeComponent(
@@ -434,25 +451,29 @@ class Paunchpad(ControlSurface):
             self.show_message('Paunchpad: %d playing clip(s) moved to the new key (%d notes)' % (len(clips), moved))
 
     def _create_main_modes(self):
-        # Top row mode buttons: Session, then one sequencer per button (see
-        # DRUM_SEQUENCERS / MELODIC_SEQUENCERS). In session mode the Session
-        # button is handed to the overview modes.
-        buttons = dict(('%s_button' % mode, button) for mode, button, _ in DRUM_SEQUENCERS + MELODIC_SEQUENCERS)
+        # Top row mode buttons: Session, then the modes Config.py puts on each
+        # button (pressed, or with Shift). In session mode the Session button is
+        # handed to the overview modes.
+        buttons = dict(('%s_button' % a.mode, a.layer_element) for a in self._assignments)
         self._main_modes = ModesComponent(
             name='Main_Modes',
             is_enabled=False,
             enable_skinning=True,
-            layer=Layer(session_button='session_mode_button',
-                        custom_controls_button='custom_mode_button_with_shift',
-                        note_mode_button='note_mode_button_with_shift', **buttons))
+            layer=Layer(session_button='session_mode_button', **buttons))
         self._main_modes.add_mode(
             'session', (self._session_modes, AddLayerMode(self._session_modes, Layer(overview_button='session_mode_button'))))
         for mode, component in list(self._drum_sequencers.items()) + list(self._melodic_sequencers.items()):
             self._main_modes.add_mode(mode, component)
-        self._main_modes.add_mode('custom_controls', self._custom)
-        # Shift + Note again while in Note mode opens its settings (the LPP's Shift + Note).
-        self._main_modes.add_mode('note_mode', self._note_mode,
-                                  behaviour=ReenterBehaviour(on_reenter=self._note_mode.toggle_settings))
+        assigned = set(a.mode for a in self._assignments)
+        if 'custom_controls' in assigned:
+            # Leave the grid faders first: the mixer's track select layer then comes
+            # before Custom mode's, which takes the buttons below the pads (as
+            # columns). Switching the mixer afterwards gave them back to track select.
+            self._main_modes.add_mode('custom_controls', (self._leave_grid_faders, self._custom))
+        if 'note_mode' in assigned:
+            # Its button again while in Note mode opens its settings (the LPP's Shift + Note).
+            self._main_modes.add_mode('note_mode', self._note_mode,
+                                      behaviour=ReenterBehaviour(on_reenter=self._note_mode.toggle_settings))
         self._main_modes.selected_mode = 'session'
         self._main_modes.set_enabled(True)
         self.__on_tracks_changed.subject = self.song
@@ -472,20 +493,24 @@ class Paunchpad(ControlSurface):
         for sequencer in list(self._drum_sequencers.values()) + list(self._melodic_sequencers.values()):
             sequencer.save_current_lock()
 
+    def _leave_grid_faders(self):
+        if self._mixer_modes.selected_mode in GRID_MIXER_MODES:
+            self._mixer_modes.selected_mode = 'track_select'
+
     @listens('selected_mode')
     def __on_main_mode_changed(self, mode):
         # The grid can't be both sequencer and faders.
-        if mode in GRID_MAIN_MODES and self._mixer_modes.selected_mode in GRID_MIXER_MODES:
+        if mode in self._grid_main_modes and self._mixer_modes.selected_mode in GRID_MIXER_MODES:
             self._mixer_modes.selected_mode = 'track_select'
-        if mode in SHIFTED_MODE_BUTTONS:
+        if mode in self._shift_mode_buttons:
             # Shift modes share their button with a sequencer, whose "off" colour is
             # sent last: light the button in the mode's colour afterwards.
             self._tasks.add(task.run(self._light_shifted_mode_button))
 
     def _light_shifted_mode_button(self):
         mode = self._main_modes.selected_mode
-        if mode in SHIFTED_MODE_BUTTONS:
-            element, color = SHIFTED_MODE_BUTTONS[mode]
+        if mode in self._shift_mode_buttons:
+            element, color = self._shift_mode_buttons[mode]
             getattr(self._elements, element).send_value(color)
 
     @listens('selected_mode')
@@ -496,7 +521,7 @@ class Paunchpad(ControlSurface):
 
     @listens('selected_mode')
     def __on_mixer_mode_changed(self, mode):
-        if mode in GRID_MIXER_MODES and self._main_modes.selected_mode in GRID_MAIN_MODES:
+        if mode in GRID_MIXER_MODES and self._main_modes.selected_mode in self._grid_main_modes:
             self._main_modes.selected_mode = 'session'
         elif mode != 'track_select' and self._main_modes.selected_mode == 'custom_controls':
             # Record Arm / Mute / Solo / Stop Clip act on the track buttons, which are
