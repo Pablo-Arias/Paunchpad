@@ -59,7 +59,7 @@ This list is updated as the project moves forward.
 | Selecting a sound moves Live's blue hand to its device; selecting a pad in Live syncs back | 🧪 |
 | Selecting a sound on the Launchpad shows its device in Live (selects the sequencer's track, opens the Drum Rack chain and the device view) | 🧪 |
 | Note repeat pads (bottom row of the lower-right, orange): hold to play the selected sound repeated at 1/8, 1/8T, 1/16, 1/32 (Live's Note Repeat), from the first press | ✅ |
-| Throw pads (row above the orange pads): hold to send the selected sound to Drum Rack return chain 1–4 (routed to the Set's returns), release restores the send; Shift + pad latches it on (the pad flashes fast), tap it again (Shift or not) to turn it off | 🧪 |
+| Throw pads (row above the orange pads): hold to send the selected sound to Drum Rack return chain 1–4 (routed to the Set's returns), release restores the send; Shift + pad latches it on (the pad flashes fast), tap it again (Shift or not) to turn it off | ✅ |
 | Repeats keep the velocity of the first hit (pressure can't follow the repeat pads' translated notes) | ✅ |
 | Mute sounds: tap Print to Clip = mute/unmute the selected sound; hold Print to Clip + tap drum pads = mute/unmute those (Drum Rack pad mute). Muted pads are dim red, flash bright red when pressed or played (never green), pulse red when selected, and the muted sound's steps are red | 🧪 |
 | Play area plays sound on its track in record mode (the track gets Live's hidden arm while in the sequencer) | ✅ |
