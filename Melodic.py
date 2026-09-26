@@ -294,6 +294,12 @@ class MelodicSequencerComponent(Component):
             self._page = 0
         self._update_clip()
 
+    def save_current_lock(self):
+        """Save the lock in the Set (the script does this when tracks are added,
+        moved or deleted), so reopening the Set finds this track even if it moved."""
+        if liveobj_valid(self._track) and self._track in list(self.song.tracks):
+            save_lock(self.song, self._lock_key, self._track)
+
     @listens('color')
     def __on_track_color_changed(self):
         self._update_leds()

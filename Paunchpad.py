@@ -417,9 +417,22 @@ class Paunchpad(ControlSurface):
         self._main_modes.add_mode('custom_controls', self._custom)
         self._main_modes.selected_mode = 'session'
         self._main_modes.set_enabled(True)
+        self.__on_tracks_changed.subject = self.song
         self.__on_main_mode_changed.subject = self._main_modes
         self.__on_mixer_mode_changed.subject = self._mixer_modes
         self.__on_session_mode_changed.subject = self._session_modes
+
+    @listens('tracks')
+    def __on_tracks_changed(self):
+        # Tracks were added, moved or deleted (so the Set is modified anyway): save
+        # every sequencer's track lock, so reopening the Set finds the tracks even if
+        # they moved. From a task: Live allows no changes inside a notification, and
+        # the surface's tasks run whichever mode is shown.
+        self._tasks.add(task.run(self._save_sequencer_locks))
+
+    def _save_sequencer_locks(self):
+        for sequencer in list(self._drum_sequencers.values()) + list(self._melodic_sequencers.values()):
+            sequencer.save_current_lock()
 
     @listens('selected_mode')
     def __on_main_mode_changed(self, mode):

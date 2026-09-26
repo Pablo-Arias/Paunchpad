@@ -346,6 +346,12 @@ class DrumSequencerComponent(Component):
     def __on_tracks_changed(self):
         self._update_target_track()
 
+    def save_current_lock(self):
+        """Save the lock in the Set (the script does this when tracks are added,
+        moved or deleted), so reopening the Set finds this track even if it moved."""
+        if liveobj_valid(self._track):
+            save_lock(self.song, self._lock_key, self._track)
+
     @listens('selected_track')
     def __on_selected_track_changed(self):
         # Selecting a track while the drum sequencer is shown locks it to that track.
@@ -381,7 +387,10 @@ class DrumSequencerComponent(Component):
         if self._locked_track is not None:
             track = self._locked_track
         else:
+            # The default track, by position, then locked to that track itself: moving
+            # it later doesn't hand the sequencer to whatever lands in its place.
             track = tracks[self._target_track_index] if len(tracks) > self._target_track_index else None
+            self._locked_track = track
         if track != self._track:
             if self._armed_track is not None:
                 self._disarm_track()

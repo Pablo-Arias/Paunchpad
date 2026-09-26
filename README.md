@@ -392,7 +392,8 @@ Each sequencer is locked to its own track, so you can keep a drum track and a me
 - **Coming back** to a sequencer re-selects its track in Live (and, for the melodic one, its clip slot), so Live shows what the Launchpad edits.
 - **It follows the playing clip:** the track stays the same, but when a clip starts on the locked track (after launch quantization), the sequencer switches to that clip: for the drum sequencer it becomes the selected pattern, and the melodic sequencer edits it and highlights it in Live while shown. This also happens while the sequencer isn't shown, so opening it shows what's playing. When the track stops, the last clip stays. A clip you pick by hand (pattern pads, or a slot in Live) stays until the next clip starts on that track. Clips starting on other tracks are ignored.
 - **Audio tracks** can't be sequenced: selecting one while in a sequencer keeps the current lock and shows a message.
-- **Saved in the Set:** each lock is stored on the locked track itself (`Track.set_data`, as Ableton's Push and Move scripts do), so it's saved with the Live Set and follows the track if you move it. Reopening the Set puts each sequencer back on its track; a sequencer never relocked uses its default track. Changing a lock marks the Set as modified.
+- **Moving tracks:** a sequencer is always locked to the track itself, including its default track (Track 1, 2… is only where it starts), so moving tracks never hands it to another one.
+- **Saved in the Set:** each lock is stored on the locked track itself (`Track.set_data`, as Ableton's Push and Move scripts do), so it's saved with the Live Set and follows the track if you move it. Reopening the Set puts each sequencer back on its track. Locks are saved when you change one, and whenever tracks are added, moved or deleted (the Set is modified then anyway).
 - If the locked track is deleted, a drum sequencer goes back to its default track (Track 1 or 2), and the melodic sequencer locks to the selected track.
 
 ### Loop length, rate, pages and scales
@@ -565,7 +566,7 @@ cd tests
 /opt/local/bin/python3.11 test_session.py     # session mode: 95 checks
 /opt/local/bin/python3.11 test_sequencer.py   # drum sequencer: 257 checks
 /opt/local/bin/python3.11 test_melodic.py     # melodic sequencer: 158 checks
-/opt/local/bin/python3.11 test_live_setup.py  # the five sequencers together: 45 checks
+/opt/local/bin/python3.11 test_live_setup.py  # the five sequencers together: 49 checks
 /opt/local/bin/python3.11 test_custom.py      # Custom mode: 67 checks
 ```
 

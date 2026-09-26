@@ -137,6 +137,27 @@ tap(cs, 'cc', 95)
 check('sequencers without a saved lock use their default track', cs._drum_sequencers['chord']._track is song.tracks[1])
 tap(cs, 'cc', 93)
 
+# Moving a track never hands a sequencer to another track (even its default one)
+cs.disconnect()
+song2 = M.Song()
+cs, _, c = H.make(song=song2)
+U = song2.tracks
+tap(cs, 'cc', 94); tap(cs, 'cc', 97); tap(cs, 'cc', 93)
+song2.tracks = (U[1], U[2], U[0]) + tuple(U[3:])            # move Track 1 to position 3, in Session
+check('moving its default track: drum A stays on it (was: jumped to the new Track 1)', cs._drum_sequencers['note']._track is U[0],
+      cs._drum_sequencers['note']._track)
+H.tick(cs, 3)
+check('moving tracks saves the sequencers\' locks in the Set (it is modified anyway)',
+      U[0].get_data('paunchpad_sequencers', '') == 'note' and U[3].get_data('paunchpad_sequencers', '') == 'sequencer',
+      [(t.name, t.get_data('paunchpad_sequencers', '')) for t in song2.tracks if t.get_data('paunchpad_sequencers', '')])
+cs.disconnect()
+cs, _, c = H.make(song=song2)
+tap(cs, 'cc', 94)
+check('reopening after the move: drum A on its track', cs._drum_sequencers['note']._track is U[0], cs._drum_sequencers['note']._track)
+tap(cs, 'cc', 97)
+check('reopening after the move: melodic B on its track', cs._melodic_sequencers['sequencer']._track is U[3])
+tap(cs, 'cc', 93)
+
 print('\npassed %d/%d' % (sum(results), len(results)))
 print('log warnings/errors:', len(Collect.records))
 for r in Collect.records[:3]: print(r[:3000])
