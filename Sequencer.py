@@ -104,6 +104,7 @@ MUTED_STEP = Rgb.RED.midi_value
 REPEAT_COLOR = Rgb.ORANGE.midi_value
 REPEAT_HELD_COLOR = WHITE
 THROW_HELD_COLOR = WHITE
+THROW_MIN_LEVEL = 0.05       # a throw's send level for the softest hit (the hardest: full)
 # Print to Clip isn't needed (steps are written straight into clips), so it's
 # the mute button: tap it to mute/unmute the selected sound, or hold it and
 # tap drum pads to mute/unmute those.
@@ -952,8 +953,10 @@ class DrumSequencerComponent(Component):
         return sends[index] if index < len(sends) else None
 
     def _throw_level(self, send, velocity):
-        # Soft hit = half the send range, hard hit = full.
-        return send.min + (send.max - send.min) * (0.5 + 0.5 * (clamp(velocity, 1, 127) - 1) / 126.0)
+        # The send follows how hard you hit: velocity 40 -> about 35%, 80 -> about
+        # 65%, 127 -> full (the softest hit about 5%).
+        amount = (clamp(velocity, 1, 127) - 1) / 126.0
+        return send.min + (send.max - send.min) * (THROW_MIN_LEVEL + (1.0 - THROW_MIN_LEVEL) * amount)
 
     def _explain_throw_setup(self, col):
         self._show_message('Paunchpad: add return chain %d to the Drum Rack (and route its Audio To to a Set '

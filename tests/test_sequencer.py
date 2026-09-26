@@ -606,7 +606,13 @@ check('other sounds untouched', rack.drum_pads[36].chains[0].mixer_device.sends[
 release(cs, 'note', pad(6, 4))
 check('release: send 1 back to where it was', send1.value == 0.1, send1.value)
 press(cs, 'note', pad(6, 5), 1)
-check('soft hit on throw 2: half the send', abs(send2.value - 0.5) < 1e-9, send2.value)
+check('softest hit on throw 2: a touch of send (5%)', abs(send2.value - 0.05) < 1e-9, send2.value)
+release(cs, 'note', pad(6, 5))
+levels = []
+for v_ in (40, 80, 127):
+    press(cs, 'note', pad(6, 5), v_); levels.append(round(send2.value, 2)); release(cs, 'note', pad(6, 5))
+check('the send follows velocity: 40 -> ~35%, 80 -> ~65%, 127 -> full', levels == [0.34, 0.65, 1.0], levels)
+press(cs, 'note', pad(6, 5), 1)
 tap(cs, 'note', pad(7, 0))                                        # change sound while holding
 release(cs, 'note', pad(6, 5))
 check('changing sound mid-throw still restores the right send', send2.value == 0.0, send2.value)

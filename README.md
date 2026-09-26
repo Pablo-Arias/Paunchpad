@@ -281,7 +281,7 @@ Press **Note** (drum sequencer A) or **Chord** (drum sequencer B) to enter, **Se
 | ← → | Shift the drum pads by 4 notes (one row) |
 | Shift + ← → | Previous / next page (loops longer than 32 steps) |
 | Blue pad (−) / red pad (+), bottom-right | Lower / raise one of the selected sound's first 4 blue-hand parameters (P1–P4 in the diagram). Tap = small nudge, hold = keeps moving. The harder you hit, the faster: soft ≈ 25 s for the full range, hard ≈ 1.7 s. A tap moves 0.1% (soft) to about 2% (hard). Holding sweeps smoothly (about 66 updates a second). On/off and switch-type parameters step one value at a time. The pad turns white while held |
-| Throw pads (row 3 of the lower-right) | **Hold** to send the **selected sound** to Drum Rack return chain 1, 2, 3 or 4 (and so to the Set return it's routed to): soft hit = half the send, hard hit = full. **Release** puts the send back where it was. **Shift + pad** latches the send on (the pad flashes quickly, every 125 ms); **tap it again**, with or without Shift, to turn it off. Lit in each return chain's colour, white while held; unlit when the rack has no such return chain. See [Throw pads](#throw-pads) for the setup |
+| Throw pads (row 3 of the lower-right) | **Hold** to send the **selected sound** to Drum Rack return chain 1, 2, 3 or 4 (and so to the Set return it's routed to): the harder you hit, the more: velocity 40 ≈ 35%, 80 ≈ 65%, 127 = full. **Release** puts the send back where it was. **Shift + pad** latches the send on (the pad flashes quickly, every 125 ms); **tap it again**, with or without Shift, to turn it off. Lit in each return chain's colour, white while held; unlit when the rack has no such return chain. See [Throw pads](#throw-pads) for the setup |
 | Orange pads (bottom row, lower-right) | Note repeat: hold to play the **selected sound** repeated at 1/8, 1/8T, 1/16 or 1/32, in time with Live's tempo (Live's Note Repeat, as on Push). Holding two: the last pressed rate wins. White while held. Repeats keep the velocity of your first hit. In record mode the first hit may not repeat. Not in Velocity/Probability/Mutation, where that row is the slider |
 | **Play** | Launch the selected pattern (starts Live). Press again to stop |
 | **Record** | Toggle record mode (red). In record mode pads sound, and pads played while the pattern runs go on the nearest step with their velocity. Record off = select mode: pads are silent |
@@ -337,7 +337,7 @@ Then, with a sound selected:
 
 | Pad | Action |
 |---|---|
-| Hold throw pad 1–4 | The selected sound's send to that return chain goes up (soft hit = half, hard hit = full); releasing puts it back exactly where it was |
+| Hold throw pad 1–4 | The selected sound's send to that return chain goes up (following velocity: 40 ≈ 35%, 80 ≈ 65%, 127 = full); releasing puts it back exactly where it was |
 | Shift + throw pad | Latch the send on: it stays up, and the pad flashes quickly |
 | Tap a flashing (latched) throw pad | Turn the latch off: the send goes back where it was (Shift not needed) |
 
@@ -647,12 +647,12 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 
 ## Testing
 
-`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **725 checks** in seven files:
+`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **726 checks** in seven files:
 
 | File | Covers | Checks |
 |---|---|---|
 | `test_session.py` | Session mode: clip and scene launch, navigation, overview, track select, Record Arm / Mute / Solo / Stop Clip, Volume / Pan / Sends / Device faders (velocity glide, micro values), transport, Shift functions | 95 |
-| `test_sequencer.py` | Drum sequencer: steps, pages, patterns, Pattern Settings, Velocity / Probability / Mutation / Micro Steps views, sound controls, note repeat, throw pads, mute, record mode, the hidden arm and other armed tracks, recording automation (touch, throws, Clear, hand moves, Duplicate, rainbow) | 279 |
+| `test_sequencer.py` | Drum sequencer: steps, pages, patterns, Pattern Settings, Velocity / Probability / Mutation / Micro Steps views, sound controls, note repeat, throw pads, mute, record mode, the hidden arm and other armed tracks, recording automation (touch, throws, Clear, hand moves, Duplicate, rainbow) | 280 |
 | `test_melodic.py` | Melodic sequencer: notes and lengths, pages (follow / pin, double-tap, loop any page, switching at the end of the playing page), Duplicate / Clear / Shift (randomise) + page, Pattern Settings (loop, rate, root, scale), octaves, Shift not left stuck | 158 |
 | `test_live_setup.py` | The five sequencers together: one track each, track locks (saved in the Set, moving tracks), selecting a track to relock, following the playing clip, a key change moving the playing clips' notes | 71 |
 | `test_config.py` | `Config.py`: both formats (one line per button, and (press, Shift) pairs), modes moved between buttons and Shift slots, a new sequencer, start tracks, a button left empty, mistakes skipped and logged, a broken config, the shipped defaults | 17 |
