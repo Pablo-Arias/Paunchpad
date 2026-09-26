@@ -488,9 +488,9 @@ The Custom mode's pads, but each one is a slow **LFO** (a sine, or another shape
 | View | The pads set | Colour |
 |---|---|---|
 | **Depth** (default) | How far the LFO swings its control. 0 = off: **Shift + pad** (or Clear + pad) turns an LFO off, and the control goes back to its place | the linked track's colour (blue if unlinked) |
-| **Rate** (tap **Quantise**, which lights up; tap again to go back) | How fast: from **25 s** a cycle (0) to **4 s** (127), evenly on a log scale; Live's status bar shows the period when you let go of a pad | the same colours |
+| **Rate** (tap **Quantise**, which turns red; tap again to go back) | How fast: from **25 s** a cycle (0) to **4 s** (127), evenly on a log scale; Live's status bar shows the period when you let go of a pad | the same colours |
 
-- **Live's status bar says what changes** with every gesture, while you hold it: `pad 1-1: depth 33%: T2: Volume +-3.3 dB`, `row 3: depth 8-24% (average 10%)`, `row 3: LFOs off`, `row 3: cycles of 4.0-9.9 s`. **Quantise** is always lit: dim in the depth view, bright in the rate view.
+- **Live's status bar says what changes** with every gesture, while you hold it: `pad 1-1: depth 33%: T2: Volume +-3.3 dB`, `row 3: depth 8-24% (average 10%)`, `row 3: LFOs off`, `row 3: cycles of 4.0-9.9 s`. **Quantise** is always lit: dim white in the depth view, red in the rate view.
 - **The pads show the LFOs:** coloured as in Custom mode, as bright as their depth (or rate), and each running LFO's light follows its wave, down to 15 % and back: a sine breathes, a square blinks, sample & hold steps.
 - **Shapes: the bottom row** (Record Arm ... Stop Clip) picks the shape of all the LFOs; the selected one is bright:
 

@@ -436,7 +436,7 @@ class LfoModeComponent(CustomModeComponent):
     def _update_leds(self):
         super(LfoModeComponent, self)._update_leds()
         if self.is_enabled():
-            # Always lit (Quantise switches views): dim for depths, bright for rates.
+            # Always lit (Quantise switches views): dim white for depths, red for rates.
             self.quantize_button.color = 'Lfo.RateViewOn' if self._rate_view else 'Lfo.RateViewOff'
 
     # --- What changes (Live's status bar) ----------------------------------------

@@ -263,7 +263,7 @@ check('...depth 0: the control goes back', abs(pan.value - 0.5) < 1e-9, pan.valu
 lfo._rate_view = False; lfo._update_leds(); H.tick(cs, 2)
 check('Quantise lit dim in the depth view (it switches views)', led.get('cc', QUANT).get(0) == Rgb.WHITE_HALF.midi_value, led.get('cc', QUANT))
 tap(cs, 'cc', QUANT); H.tick(cs, 2)
-check('...bright in the rate view', led.get('cc', QUANT).get(0) == Rgb.WHITE.midi_value, led.get('cc', QUANT))
+check('...red in the rate view', led.get('cc', QUANT).get(0) == Rgb.RED.midi_value, led.get('cc', QUANT))
 press(cs, 'cc', 89 - 10 * 2)                                  # hold scene button 3 (rates)
 run(0.5)
 check('holding a scene button (rate view): Live shows the row\'s cycles as they change', c.messages[-1].startswith('SHOW: Paunchpad LFO: row 3: ') and 'cycle' in c.messages[-1], c.messages[-1:])
