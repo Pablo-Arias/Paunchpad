@@ -4,7 +4,7 @@ from ableton.v2.control_surface import Component
 from ableton.v2.control_surface.control import ButtonControl, PlayableControl, control_matrix
 from novation.colors import Rgb
 
-from .Melodic import BLACK_KEYS, NOTE_NAMES, SCALES, WHITE_KEYS, live_scale_names, note_name
+from .Melodic import BLACK_KEYS, NOTE_NAMES, SCALES, WHITE_KEYS, live_scale_names, note_name, song_scale
 from .Sequencer import VelocityPlayableControl, pad_note
 
 WIDTH = 8
@@ -125,8 +125,7 @@ class NoteModeComponent(Component):
     # --- Layout ---------------------------------------------------------------
 
     def _scale(self):
-        intervals = tuple(getattr(self.song, 'scale_intervals', ()) or ()) or tuple(range(12))
-        return intervals
+        return song_scale(self.song)
 
     def _root(self):
         return getattr(self.song, 'root_note', 0)

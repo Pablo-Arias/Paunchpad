@@ -94,6 +94,21 @@ def live_scale_names():
         return {}
 
 
+def song_scale(song):
+    """
+    The intervals of Live's current scale, from its scale *name*: the script sets
+    the name itself, so it's always current, while Live's scale_intervals may
+    still hold the previous scale for a moment after a change (a scale pad then
+    read the old scale: a new scale looked already selected, or was moved to
+    from the wrong one). Falls back to scale_intervals.
+    """
+    name = getattr(song, 'scale_name', None)
+    by_name = dict((n, i) for i, n in live_scale_names().items())
+    by_name.update((n, i) for i, n in SCALES if n not in by_name)
+    intervals = by_name.get(name) or tuple(getattr(song, 'scale_intervals', ()) or ())
+    return tuple(intervals) or CHROMATIC
+
+
 def remap_pitch(pitch, old_root, old_scale, new_root, new_scale):
     """A pitch moved to a new key: by scale step when the scale changes (the 3rd
     stays the 3rd), by the nearest interval when the root changes (at most 6
@@ -447,8 +462,7 @@ class MelodicSequencerComponent(Component):
     def _intervals(self):
         if not getattr(self.song, 'scale_mode', False):
             return CHROMATIC
-        intervals = tuple(getattr(self.song, 'scale_intervals', ()) or ())
-        return intervals or CHROMATIC
+        return song_scale(self.song)
 
     def _scale_notes(self):
         root, intervals = self._root_note(), set(self._intervals())
@@ -956,7 +970,7 @@ class MelodicSequencerComponent(Component):
         return col + (WIDTH if self.shift_button.is_pressed else 0)
 
     def _current_scale_index(self):
-        intervals = tuple(getattr(self.song, 'scale_intervals', ()) or ())
+        intervals = song_scale(self.song)
         return next((i for i, (scale, _) in enumerate(SCALES) if scale == intervals), None)
 
     def _scale_name(self, index):
@@ -995,7 +1009,7 @@ class MelodicSequencerComponent(Component):
 
     def _song_scale(self):
         """Live's scale (its intervals), even while Scale mode is off."""
-        return tuple(getattr(self.song, 'scale_intervals', ()) or ()) or CHROMATIC
+        return song_scale(self.song)
 
     def _announce_scale(self):
         # Shown in Live's status bar, so you can see what you've set.

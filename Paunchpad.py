@@ -453,6 +453,8 @@ class Paunchpad(ControlSurface):
                 if slots[index].clip not in clips:
                     clips.append(slots[index].clip)
         moved = sum(transpose_clip_key(clip, old_root, old_scale, new_root, new_scale) for clip in clips)
+        logger.info('Paunchpad key: root %s -> %s, scale %s -> %s: %d playing clip(s), %d notes moved',
+                    old_root, new_root, list(old_scale), list(new_scale), len(clips), moved)
         if clips:
             self.show_message('Paunchpad: %d playing clip(s) moved to the new key (%d notes)' % (len(clips), moved))
 

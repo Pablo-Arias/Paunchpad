@@ -216,6 +216,29 @@ check('...and back to C: both return to C3', pitches(playing_a) == [60] and mel_
 tap(cs, 'cc', 69); tap(cs, 'cc', 93)
 ta.playing_slot_index = -1
 
+# Several scale changes in a row each move the notes, even while Live's
+# scale_intervals still holds the previous scale (the scale is read by name)
+S.root_note = 0; S.scale_name = 'Major'; S.scale_intervals = MAJOR; S.scale_mode = True
+object.__setattr__(S, '_stale_intervals', True)
+ta.playing_slot_index = 0
+clip_on(ta, 0, [60, 62, 64, 65, 67, 69, 71])
+tap(cs, 'cc', 96); tap(cs, 'cc', 69)
+seen = []
+for col, name in ((1, 'Minor'), (2, 'Dorian'), (5, 'Phrygian'), (0, 'Major'), (1, 'Minor')):
+    tap(cs, 'note', pad(7, col))
+    seen.append((name, S.scale_name, S.scale_mode, pitches(playing_a)))
+expect = [[60, 62, 63, 65, 67, 68, 70], [60, 62, 63, 65, 67, 69, 70], [60, 61, 63, 65, 67, 68, 70],
+          [60, 62, 64, 65, 67, 69, 71], [60, 62, 63, 65, 67, 68, 70]]
+check('scale pads pressed one after another: each one changes the scale and moves the notes',
+      [x[3] for x in seen] == expect and all(x[1] == x[0] and x[2] for x in seen), seen)
+tap(cs, 'note', pad(7, 1))
+check('...and the selected scale pressed again still switches Scale mode off (no move)',
+      S.scale_mode is False and pitches(playing_a) == expect[-1], (S.scale_mode, pitches(playing_a)))
+object.__setattr__(S, '_stale_intervals', False)
+S.scale_name = 'Major'; S.scale_mode = True
+tap(cs, 'cc', 69); tap(cs, 'cc', 93)
+ta.playing_slot_index = -1
+
 # ...including sequencers not opened since the script loaded
 cs.disconnect()
 song3 = M.Song()
