@@ -612,3 +612,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `d3effed` | Melodic: Shift + loop pad randomises that page (density from velocity) |
 | `517a757` | Melodic: randomise note count follows velocity on a curve (soft = 1 note, hard = 8) |
 | `255b8ce` | Melodic: Duplicate / Clear + page pads work on any page of the clip, inside or outside the loop |
+| `c3ad7c6` | Melodic: a new loop takes over at the end of the playing page |
