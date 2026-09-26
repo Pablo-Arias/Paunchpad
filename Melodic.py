@@ -1,5 +1,6 @@
 from __future__ import absolute_import, print_function, unicode_literals
 from collections import defaultdict
+import logging
 import math
 import random
 import time
@@ -15,6 +16,8 @@ from .TrackLocks import save_lock, saved_lock
 from .Sequencer import (
     DEFAULT_SYNC_RATE, NUM_PATTERNS, OUT_OF_RANGE_NOTES, PATTERNS, PATTERN_SETTINGS, PEACH, RATE_COLOR, STEPS,
     SYNC_RATE_NAMES, SYNC_RATES, TIME_EPSILON, color_for_live_color, pulse, set_clip_loop_end)
+
+logger = logging.getLogger(__name__)
 
 WIDTH = 8
 NOTE_ROWS = 7                 # rows 0-6: pitches, top row = highest
@@ -50,6 +53,7 @@ PAGE_IN_LOOP = DIM
 PAGE_SHOWN = WHITE
 PAGE_PLAYING = Rgb.GREEN.midi_value
 PAGE_PINNED = pulse(WHITE)                # the page the view is pinned to
+HIDDEN_NOTES = WHITE                      # Up / Down when the loop has notes above / below the rows
 # Right column, as in the drum sequencer (LPP MK3 labels): Patterns, Steps,
 # Pattern Settings. The others aren't used in melodic mode yet.
 AVAILABLE_VIEWS = (PATTERNS, STEPS, PATTERN_SETTINGS)
@@ -103,10 +107,20 @@ def song_scale(song):
     from the wrong one). Falls back to scale_intervals.
     """
     name = getattr(song, 'scale_name', None)
-    by_name = dict((n, i) for i, n in live_scale_names().items())
-    by_name.update((n, i) for i, n in SCALES if n not in by_name)
-    intervals = by_name.get(name) or tuple(getattr(song, 'scale_intervals', ()) or ())
+    intervals = _scales_by_name().get(name) or tuple(getattr(song, 'scale_intervals', ()) or ())
     return tuple(intervals) or CHROMATIC
+
+
+_SCALES_BY_NAME = []
+
+
+def _scales_by_name():
+    # Live's scale table never changes: read it once (this runs for every pad drawn).
+    if not _SCALES_BY_NAME:
+        by_name = dict((n, i) for i, n in live_scale_names().items())
+        by_name.update((n, i) for i, n in SCALES if n not in by_name)
+        _SCALES_BY_NAME.append(by_name)
+    return _SCALES_BY_NAME[0]
 
 
 def remap_pitch(pitch, old_root, old_scale, new_root, new_scale):
@@ -396,7 +410,8 @@ class MelodicSequencerComponent(Component):
     def _update_clip(self):
         slot = self._slot
         clip = slot.clip if liveobj_valid(slot) and slot.has_clip and slot.clip.is_midi_clip else None
-        if clip != self._clip:
+        changed = clip != self._clip
+        if changed:
             self._clip = clip
             self.__on_notes_changed.subject = clip
             self.__on_loop_end_changed.subject = clip
@@ -404,6 +419,49 @@ class MelodicSequencerComponent(Component):
             self.__on_playing_position_changed.subject = clip
             self.__on_playing_status_changed.subject = clip
         self._refresh_notes()
+        if changed and liveobj_valid(clip):
+            self._show_clip_notes()
+
+    def _note_rows_summary(self):
+        """(visible, above, below, off scale): the loop's notes against the rows shown."""
+        rows = self._row_pitches()
+        if not rows:
+            return 0, 0, 0, 0
+        in_scale = set(self._scale_notes())
+        visible = above = below = off_scale = 0
+        for _, _, note in self._notes:
+            if note.pitch not in in_scale:
+                off_scale += 1
+            elif note.pitch > rows[-1]:
+                above += 1
+            elif note.pitch < rows[0]:
+                below += 1
+            else:
+                visible += 1
+        return visible, above, below, off_scale
+
+    def _show_clip_notes(self):
+        """A new clip is shown: if none of its notes are on the rows, move the rows
+        to its lowest note (the root at or below it), and say if some notes can't
+        be shown because they're outside the scale."""
+        visible, above, below, off_scale = self._note_rows_summary()
+        in_scale = [note.pitch for _, _, note in self._notes if note.pitch in set(self._scale_notes())]
+        if not visible and in_scale:
+            notes = self._scale_notes()
+            lowest = min(in_scale)
+            root = self._root_note()
+            start = lowest - (lowest - root) % 12
+            self._row_offset = next((i for i, n in enumerate(notes) if n >= start), 0)
+            self._update_leds()
+            visible, above, below, off_scale = self._note_rows_summary()
+        rows = self._row_pitches()
+        logger.info('Paunchpad melodic: clip "%s" on "%s": %d notes, rows %s-%s: %d shown, %d above, %d below, %d outside the scale',
+                    getattr(self._clip, 'name', ''), getattr(self._track, 'name', ''), len(self._notes),
+                    note_name(rows[0]) if rows else '-', note_name(rows[-1]) if rows else '-',
+                    visible, above, below, off_scale)
+        if off_scale and self.is_enabled():
+            self._show_message('Paunchpad: %d note(s) of this clip are outside the scale and not shown '
+                               '(tap the selected scale again in Pattern Settings to switch Scale mode off)' % off_scale)
 
     @listens('notes')
     def __on_notes_changed(self):
@@ -1163,6 +1221,10 @@ class MelodicSequencerComponent(Component):
         notes = self._scale_notes()
         self.up_button.enabled = self._row_offset is not None and self._row_offset < len(notes) - NOTE_ROWS
         self.down_button.enabled = bool(self._row_offset)
+        # Up / Down light white when the loop has notes above / below the rows shown.
+        _, above, below, _ = self._note_rows_summary() if self._view == STEPS else (0, 0, 0, 0)
+        self.up_button.color = HIDDEN_NOTES if above else 'Session.Navigation'
+        self.down_button.color = HIDDEN_NOTES if below else 'Session.Navigation'
         self.left_button.enabled = self._page > 0
         self.right_button.enabled = self._page < self._num_pages() - 1
         self.play_button.color = 'Transport.PlayOn' if self.song.is_playing else 'Transport.PlayOff'

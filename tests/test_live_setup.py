@@ -239,6 +239,32 @@ S.scale_name = 'Major'; S.scale_mode = True
 tap(cs, 'cc', 69); tap(cs, 'cc', 93)
 ta.playing_slot_index = -1
 
+# A clip whose notes are all off the rows shown: the rows move to them; the
+# arrows show notes above / below; notes outside the scale are flagged
+S.root_note = 0; S.scale_name = 'Major'; S.scale_mode = True
+mel_a = cs._melodic_sequencers['custom']
+tap(cs, 'cc', 96)
+if mel_a._view != 1: tap(cs, 'cc', 79)                          # Steps view (the note grid)
+mel_a._row_offset = None; mel_a._update_leds()                  # rows from C3
+bass = clip_on(ta, 1, [36, 40, 43])                              # C1, E1, G1
+ta.playing_slot_index = 1                                        # it starts playing: the sequencer shows it
+check('a clip with all its notes below the rows: the rows move down to them (C1 at the bottom)',
+      mel_a._clip is bass and mel_a._row_pitches()[0] == 36, (mel_a._clip, mel_a._row_pitches()[:1]))
+from novation.colors import Rgb
+bass.add_new_notes((M.MidiNoteSpecification(72, 0.25, 0.25, 100),))  # C4, far above
+bass.flush_notes(); H.tick(cs, 2)
+led_now = H.Led(c)                                               # (this script instance's LEDs)
+check('notes above the rows: Up lights white', led_now.get('cc', 80).get(0) == Rgb.WHITE.midi_value, led_now.get('cc', 80))
+check('...no notes below: Down stays normal', led_now.get('cc', 70).get(0) != Rgb.WHITE.midi_value, led_now.get('cc', 70))
+msgs = len(c.messages)
+ta.playing_slot_index = -1
+odd = clip_on(ta, 0, [61, 63, 60])                               # C#3 and D#3: not in C major
+ta.playing_slot_index = 0
+check('a clip with notes outside the scale: Live says how many are hidden, and how to show them',
+      any('2 note(s) of this clip are outside the scale' in m for m in c.messages[msgs:]), c.messages[msgs:])
+ta.playing_slot_index = -1
+tap(cs, 'cc', 93)
+
 # ...including sequencers not opened since the script loaded
 cs.disconnect()
 song3 = M.Song()
