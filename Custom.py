@@ -10,7 +10,7 @@ from ableton.v2.control_surface.control import ButtonControl, control_list, cont
 from novation.colors import CLIP_COLOR_TABLE, RGB_COLOR_TABLE, Rgb
 from novation.util import find_nearest_color
 
-from .Melodic import VelocityButtonControl
+from .Melodic import VelocityButtonControl, release_modifiers
 from .ParameterControl import ParameterRamp
 
 logger = logging.getLogger(__name__)
@@ -413,6 +413,8 @@ class CustomModeComponent(Component):
 
     def on_enabled_changed(self):
         super(CustomModeComponent, self).on_enabled_changed()
+        release_modifiers(self.shift_button, self.clear_button, self.duplicate_button, self.quantize_button,
+                          self.shift_up_button, self.shift_down_button, *self.shift_column_buttons)
         self._stop_all_ramps()
         self._duplicate_source = None
         self._pad_colors = {}

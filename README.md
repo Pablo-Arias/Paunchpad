@@ -564,7 +564,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 cd tests
 /opt/local/bin/python3.11 test_session.py     # session mode: 95 checks
 /opt/local/bin/python3.11 test_sequencer.py   # drum sequencer: 257 checks
-/opt/local/bin/python3.11 test_melodic.py     # melodic sequencer: 156 checks
+/opt/local/bin/python3.11 test_melodic.py     # melodic sequencer: 158 checks
 /opt/local/bin/python3.11 test_live_setup.py  # the five sequencers together: 45 checks
 /opt/local/bin/python3.11 test_custom.py      # Custom mode: 57 checks
 ```

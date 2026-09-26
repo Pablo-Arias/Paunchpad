@@ -173,6 +173,13 @@ mel._page = 0; mel._follow = True   # (the hold + press above pinned a page)
 mel._update_leds()
 
 # Shift + loop pad: random notes on that page, density from velocity
+press(cs, 'cc', 90); tap(cs, 'cc', 96); release(cs, 'cc', 90)   # Shift + Custom: to Custom mode with Shift held
+tap(cs, 'cc', 96)                                                # ...and back
+check('Shift + Custom and back: Shift not left "held" in the melodic sequencer', not mel.shift_button.is_pressed)
+notes_before = sorted((n.start_time, n.pitch) for n in clip._notes)
+tap(cs, 'note', pad(7, 3)); tap(cs, 'note', pad(7, 3), dt=1.0)
+check('...so a page tap no longer randomises', sorted((n.start_time, n.pitch) for n in clip._notes) == notes_before)
+mel._page = 0; mel._follow = True; mel._update_leds()
 import random
 mel._random = random.Random(7)
 def page_notes(first, last):

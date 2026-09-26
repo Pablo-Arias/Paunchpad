@@ -94,6 +94,15 @@ def live_scale_names():
         return {}
 
 
+def release_modifiers(*buttons):
+    """Release modifier buttons still marked as held. A component switched away
+    from (or to) while a modifier is down never hears it go up: Shift + Custom from
+    the melodic sequencer left its Shift "held", so page taps kept randomising."""
+    for button in buttons:
+        if button.is_pressed:
+            button._release_button()
+
+
 def random_note_count(velocity):
     """How many of a page's steps Shift + loop pad fills, for a press velocity."""
     amount = (clamp(velocity, 1, 127) - 1) / 126.0
@@ -1036,6 +1045,7 @@ class MelodicSequencerComponent(Component):
 
     def on_enabled_changed(self):
         super(MelodicSequencerComponent, self).on_enabled_changed()
+        release_modifiers(self.shift_button, self.clear_button, self.duplicate_button)
         self._held_cells, self._held_loop_pads, self._pressed_cells = [], [], {}
         self._edited_cells, self._pending_removal = set(), set()
         if self.is_enabled():
