@@ -475,6 +475,8 @@ class Song(LiveObj):
         LiveObj.__setattr__(self, name, value)
 
     def undo(self): self.log.append('undo')
+    def re_enable_automation(self):
+        self.log.append('re_enable_automation'); self.re_enable_automation_enabled = False
     def redo(self): self.log.append('redo')
     def tap_tempo(self): self.log.append('tap_tempo')
     def continue_playing(self): self.log.append('continue'); self.is_playing = True

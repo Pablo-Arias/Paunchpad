@@ -1256,6 +1256,11 @@ class DrumSequencerComponent(Component):
         self._automation_record = not self._automation_record
         logger.info('Paunchpad automation: recording %s (pattern clip %s)', 'on' if self._automation_record else 'off',
                     'playing' if liveobj_valid(self._clip) and self._clip.is_playing else 'not playing')
+        if self._automation_record and self.song.re_enable_automation_enabled:
+            # Automation on while recording it: earlier takes left overridden play again
+            # (Live's Re-Enable Automation button).
+            self.song.re_enable_automation()
+            logger.info('Paunchpad automation: overridden automation re-enabled')
         self._show_message('Paunchpad: record automation %s%s' % (
             'on' if self._automation_record else 'off',
             ' - sound controls and throws are recorded into the playing pattern' if self._automation_record else ''))

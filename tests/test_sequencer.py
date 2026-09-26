@@ -669,9 +669,11 @@ pclip = seq._clip
 pclip.is_playing = True; pclip.playing_position = 0.0
 def tick_at(position):
     pclip.playing_position = position; now[0] += 0.03; timer.callback()
+song.re_enable_automation_enabled = True; song.log[:] = []
 press(cs, 'cc', 90); tap(cs, 'cc', 10); release(cs, 'cc', 90)
 check('Shift + Record: record automation on (Record pulses orange)', seq._automation_record and led.get('cc', 10).get(2) is not None,
       led.get('cc', 10))
+check('...and Live\'s overridden automation is re-enabled (automation on while recording it)', 're_enable_automation' in song.log, song.log)
 freq = param(38, 'Filter Freq'); freq.value = 0.5
 press(cs, 'note', pad(4, 5), 127)
 env = pclip.automation_envelope(freq)
