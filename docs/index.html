@@ -221,6 +221,14 @@ ul.clean li { margin: 6px 0; }
 .zone p { margin: 0; font-size: 14.5px; color: var(--muted); }
 
 footer { padding: 40px 0; color: var(--muted); font-size: 14px; }
+.about { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin: 22px 0; }
+.about .card h4 { margin: 0 0 10px; font-size: 17px; }
+.links { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.links a { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; background: var(--surface-2); color: var(--text); font-weight: 600; font-size: 14.5px; }
+.links a:hover { text-decoration: none; filter: brightness(.97); }
+.links a small { color: var(--muted); font-weight: 500; margin-left: auto; }
+.links i { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; color: #fff; font-style: normal; font-size: 13px; font-weight: 800; flex: none; }
+@media (max-width: 980px) { .about { grid-template-columns: 1fr; } }
 .music { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 28px; align-items: center;
   margin: 26px 0; padding: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); }
 .video { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; }
@@ -312,9 +320,10 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
     <li><a href="#custom-mode">Custom mode</a></li>
     <li><a href="#tracks">Tracks, clips &amp; saving</a></li>
     <li><a href="#troubleshooting">Troubleshooting</a></li>
+    <li><a href="#about">About me</a></li>
   </ol>
   <button class="theme-toggle" id="themeToggle">Switch to dark</button>
-  <p style="margin:22px 10px 0;font-size:13px;color:var(--muted)">Created by <b style="color:var(--text)">Pablo Arias Sarah</b><br><a href="#support">Support this project ♥</a><br><a href="https://www.youtube.com/@artrprod9620" target="_blank" rel="noopener">Mlle de Salignac on YouTube ▶</a></p>
+  <p style="margin:22px 10px 0;font-size:13px;color:var(--muted)">Built by <b style="color:var(--text)"><a href="#about" style="color:inherit">Pablo Arias Sarah</a></b><br><a href="#support">Support this project ♥</a><br><a href="https://www.instagram.com/mlledesalignac/" target="_blank" rel="noopener">Mlle de Salignac on Instagram</a><br><a href="https://www.youtube.com/@artrprod9620" target="_blank" rel="noopener">ARTR on YouTube ▶</a></p>
 </nav>
 
 <main>
@@ -323,7 +332,7 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
   <div>
     <div class="eyebrow">For Ableton Live 12 · Launchpad Pro MK3</div>
     <h1>Launchpad, rebuilt as what I always wanted it to be: <span>an in-depth Ableton controller.</span></h1>
-    <p class="byline">Created by <b>Pablo Arias Sarah</b>, made for <b>Ableton Live</b>. Music maker, researcher and techno producer based in Grenoble, France, making music as <a href="https://www.youtube.com/@artrprod9620" target="_blank" rel="noopener"><b>Mlle de Salignac</b></a>.</p>
+    <p class="byline">Built by <b>Pablo Arias Sarah</b>, made for <b>Ableton Live</b>. Music maker, researcher and techno producer based in Grenoble, France, making music as <a href="https://www.instagram.com/mlledesalignac/" target="_blank" rel="noopener"><b>Mlle de Salignac</b></a> · <a href="#about">about me</a>.</p>
     <p class="lead">Paunchpad is an Ableton Live remote script that takes over every pad and light of the Launchpad Pro MK3 and turns it into the controller you design. Alongside Session mode and velocity-sensitive faders, it gives you drum sequencers, melodic sequencers, Note mode and a Custom mode of 64 slider pads, and <b>you choose which button opens what</b>, up to ten modes on the five top-row buttons (each pressed, or with Shift). Everything is saved with your Live Set.</p>
     <p class="byline" style="margin:-8px 0 22px">Tested with Ableton Live 12.4.6 Suite · macOS 26.6 · Launchpad Pro MK3 · <a href="#tested">details</a></p>
     <div class="chips">
@@ -370,7 +379,7 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
   <h2>Why Paunchpad</h2>
   <p class="intro">Paunchpad started from a disappointment. It's the Launchpad I expected the Pro MK3 to be when I bought it.</p>
   <div class="story">
-    <p>"After 11 years with an original Launchpad, which I was using with the amazing Launchpad95 scripts, I bought a brand new Launchpad Pro MK3, thinking I'd have a better experience. After testing it for a few days, I was so disappointed that a love for Launchpads that had lasted more than a decade dissolved in a matter of days."</p>
+    <p>"After 16 years with the original Launchpad, released in 2009, which I was using with the amazing Launchpad95 scripts, I bought a brand new Launchpad Pro MK3, thinking I'd have a better experience. After testing it for a few days, I was so disappointed that a love for Launchpads that had lasted more than a decade dissolved in a matter of days."</p>
     <p class="who">— Pablo Arias Sarah, from a post on r/Novation</p>
   </div>
   <div class="music">
@@ -382,7 +391,7 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
       <h4>Where it comes from: a Launchpad95 live set</h4>
       <p>I'm Pablo Arias Sarah, a music maker, researcher and techno producer based in <b>Grenoble, France</b>, and I make music as <b>Mlle de Salignac</b>.</p>
       <p>This is the kind of live performance Paunchpad is built for. My <i>Electroacoustic Live Set</i> was played on an original Launchpad with the Launchpad95 scripts, the setup Paunchpad brings to the Launchpad Pro MK3, and beyond.</p>
-      <a class="yt-button" href="https://www.youtube.com/@artrprod9620" target="_blank" rel="noopener">▶ Mlle de Salignac on YouTube</a>
+      <a class="yt-button" href="https://www.youtube.com/@artrprod9620" target="_blank" rel="noopener">▶ ARTR on YouTube</a> &nbsp;<a href="#about">More about me</a>
     </div>
   </div>
   <p>The Launchpad Pro MK3 is beautiful hardware, sold as an Ableton Live controller. Out of the box, though, these were the limitations that made it hard to use with Ableton, especially live. Paunchpad takes over the Launchpad in programmer mode and rebuilds it around them:</p>
@@ -400,7 +409,7 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
       <div class="vs-after"><span class="tag">With Paunchpad</span><h4>Per sound, per step</h4><p>Velocity, probability, mutation and micro-timing are set for the selected sound on the selected step. The other sounds on that step keep their own values.</p></div>
     </div>
     <div class="vs-row">
-      <div class="vs-before"><span class="tag">Launchpad Pro MK3 on its own</span><h4>No mute for drum sounds</h4><p>You can't mute an individual drum sound, something even an 11-year-old Launchpad running Launchpad95 could do.</p></div>
+      <div class="vs-before"><span class="tag">Launchpad Pro MK3 on its own</span><h4>No mute for drum sounds</h4><p>You can't mute an individual drum sound, something even the original 2009 Launchpad could do with the Launchpad95 scripts.</p></div>
       <div class="vs-after"><span class="tag">With Paunchpad</span><h4>Mute any sound</h4><p>The Mute button (the LPP's Print to Clip) mutes and unmutes the selected sound, or hold it and tap pads. Muted sounds keep their steps and show dim red.</p></div>
     </div>
     <div class="vs-row">
@@ -901,7 +910,38 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
   <div class="note"><strong>Checking what's running</strong>Paunchpad writes to Live's log, <code>~/Library/Preferences/Ableton/Live 12.x/Log.txt</code>. Search for <code>Paunchpad: loaded</code> to see which version is running.</div>
 </section>
 
-<footer>Paunchpad was created by <b>Pablo Arias Sarah</b> (music maker, researcher and techno producer in Grenoble, France, who makes music as Mlle de Salignac): a remote script for the Novation Launchpad Pro MK3, made for Ableton Live 12. If it helps your music, please consider <a href="#support">supporting it</a>, and <a href="https://www.youtube.com/@artrprod9620" target="_blank" rel="noopener">listen to Mlle de Salignac on YouTube</a>. Not affiliated with Novation or Ableton.</footer>
+<!-- ================================================================== -->
+<section class="chapter" id="about">
+  <div class="chapter-num">Chapter 14</div>
+  <h2>About me</h2>
+  <p class="intro">Paunchpad was built by <b>Pablo Arias Sarah</b>, a music maker, researcher and techno producer based in Grenoble, France.</p>
+  <p><b>Music.</b> I used to make and play music as <b>Mlle de Salignac</b>: analog techno, improvised live on machines, on an original Launchpad running the Launchpad95 scripts. It came out on <b>ARTR</b>, my independent record label in Paris, which released music and filmed live sets: my first EP, <i>Foreword</i>, was ARTR01. We stopped ARTR many years ago, and I took a break from music. <b>Now I'm coming back</b>, and Paunchpad is part of that comeback: the instrument I wanted for playing live again.</p>
+  <p><b>Research.</b> By day I'm a researcher. I work at the CNRS in the Psychology and Neurocognition Lab at Université Grenoble Alpes, and I'm a lecturer at the University of Glasgow. I study how people interact, using real-time voice and face transformations, for example with DuckSoup, a videoconferencing platform I developed that can change a smile or a tone of voice live, during a conversation. Before that I studied sound and signal processing at IRCAM and did a PhD in cognitive science at Sorbonne University, which is where sound, code and music meet for me.</p>
+  <div class="about">
+    <div class="card">
+      <h4>Music</h4>
+      <ul class="links">
+        <li><a href="https://www.instagram.com/mlledesalignac/" target="_blank" rel="noopener"><i style="background:linear-gradient(135deg,#f58529,#dd2a7b,#8134af)">◎</i>Mlle de Salignac<small>Instagram</small></a></li>
+        <li><a href="https://www.youtube.com/@artrprod9620" target="_blank" rel="noopener"><i style="background:#ff0033">▶</i>ARTR<small>YouTube</small></a></li>
+        <li><a href="https://www.instagram.com/artrprod/" target="_blank" rel="noopener"><i style="background:linear-gradient(135deg,#f58529,#dd2a7b,#8134af)">◎</i>ARTR<small>Instagram</small></a></li>
+        <li><a href="https://mlledesalignac.bandcamp.com/" target="_blank" rel="noopener"><i style="background:#1da0c3">b</i>Mlle de Salignac<small>Bandcamp</small></a></li>
+        <li><a href="https://open.spotify.com/artist/1wi3uZOGdKVb3LjTlyePy9" target="_blank" rel="noopener"><i style="background:#1db954">♫</i>Mlle de Salignac<small>Spotify</small></a></li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Research</h4>
+      <ul class="links">
+        <li><a href="https://pablo-arias.github.io/" target="_blank" rel="noopener"><i style="background:#7b61ff">P</i>Personal website<small>pablo-arias.github.io</small></a></li>
+        <li><a href="https://www.gla.ac.uk/schools/psychologyneuroscience/staff/pabloarias/" target="_blank" rel="noopener"><i style="background:#003865">G</i>University of Glasgow<small>staff page</small></a></li>
+        <li><a href="https://scholar.google.com/citations?user=6jMFwJQAAAAJ&amp;hl=en" target="_blank" rel="noopener"><i style="background:#4285f4">S</i>Publications<small>Google Scholar</small></a></li>
+        <li><a href="https://github.com/Pablo-Arias" target="_blank" rel="noopener"><i style="background:#24292f">&lt;/&gt;</i>Code<small>GitHub</small></a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="note" style="border-color:var(--accent);background:var(--accent-soft)"><strong>Support the comeback</strong>If Paunchpad is part of your music, please consider <a href="#support">making a donation</a>, and come and say hi on Instagram.</div>
+</section>
+
+<footer>Paunchpad was built by <b><a href="#about" style="color:inherit">Pablo Arias Sarah</a></b> (music maker, researcher and techno producer in Grenoble, France, who makes music as Mlle de Salignac): a remote script for the Novation Launchpad Pro MK3, made for Ableton Live 12. If it helps your music, please consider <a href="#support">supporting it</a>, and follow <a href="https://www.instagram.com/mlledesalignac/" target="_blank" rel="noopener">Mlle de Salignac on Instagram</a>. Not affiliated with Novation or Ableton.</footer>
 </main>
 </div>
 
