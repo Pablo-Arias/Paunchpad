@@ -221,6 +221,24 @@ ul.clean li { margin: 6px 0; }
 .zone p { margin: 0; font-size: 14.5px; color: var(--muted); }
 
 footer { padding: 40px 0; color: var(--muted); font-size: 14px; }
+.byline { margin: -8px 0 22px; font-size: 15px; color: var(--muted); }
+.byline b { color: var(--text); }
+.donate {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: center;
+  margin: 26px 0 30px; padding: 26px 28px; border-radius: 18px;
+  background: linear-gradient(135deg, rgba(255, 90, 31, .12), rgba(255, 45, 135, .10) 50%, rgba(123, 97, 255, .12));
+  border: 1px solid rgba(255, 90, 31, .35);
+}
+.donate h3 { margin: 0 0 8px; font-size: 22px; }
+.donate p { margin: 0 0 8px; font-size: 16px; }
+.donate p:last-child { margin-bottom: 0; }
+.donate-button {
+  display: inline-flex; align-items: center; gap: 8px; padding: 14px 22px; border-radius: 12px;
+  background: linear-gradient(90deg, var(--accent), #ff2d87); color: #fff; font-weight: 700; font-size: 16px;
+  white-space: nowrap; box-shadow: 0 8px 22px rgba(255, 60, 90, .3);
+}
+.donate-button:hover { text-decoration: none; filter: brightness(1.06); }
+@media (max-width: 980px) { .donate { grid-template-columns: 1fr; } }
 
 /* ---- Small screens ------------------------------------------------------ */
 @media (max-width: 980px) {
@@ -248,7 +266,7 @@ footer { padding: 40px 0; color: var(--muted); font-size: 14px; }
 <nav class="side" id="side">
   <div class="brand">
     <div class="brand-mark" id="brandMark"></div>
-    <div><div class="brand-name">Paunchpad</div><div class="brand-sub">User Guide</div></div>
+    <div><div class="brand-name">Paunchpad</div><div class="brand-sub">for Ableton Live · User Guide</div></div>
   </div>
   <ol>
     <li><a href="#introduction">Introduction</a></li>
@@ -264,15 +282,17 @@ footer { padding: 40px 0; color: var(--muted); font-size: 14px; }
     <li><a href="#troubleshooting">Troubleshooting</a></li>
   </ol>
   <button class="theme-toggle" id="themeToggle">Switch to dark</button>
+  <p style="margin:22px 10px 0;font-size:13px;color:var(--muted)">Created by <b style="color:var(--text)">Pablo Arias Sarah</b><br><a href="#support">Support this project ♥</a></p>
 </nav>
 
 <main>
 <!-- ================================================================== -->
 <header class="hero">
   <div>
-    <div class="eyebrow">Launchpad Pro MK3 · Ableton Live 12</div>
+    <div class="eyebrow">For Ableton Live 12 · Launchpad Pro MK3</div>
     <h1>Your Launchpad, <span>rebuilt as an instrument.</span></h1>
-    <p class="lead">Paunchpad is a remote script that takes over every pad and light of the Launchpad Pro MK3. You get Session mode, velocity-sensitive faders, two drum sequencers, three melodic sequencers, Note mode and a Custom mode of 64 sliders. Everything is saved with your Live Set.</p>
+    <p class="byline">Created by <b>Pablo Arias Sarah</b>, made for <b>Ableton Live</b>.</p>
+    <p class="lead">Paunchpad is an Ableton Live remote script that takes over every pad and light of the Launchpad Pro MK3. You get Session mode, velocity-sensitive faders, two drum sequencers, three melodic sequencers, Note mode and a Custom mode of 64 sliders. Everything is saved with your Live Set.</p>
     <div class="chips">
       <span class="chip"><i style="background:#35d45a"></i>Session &amp; faders</span>
       <span class="chip"><i style="background:#ff4d8d"></i>2 drum sequencers</span>
@@ -288,6 +308,15 @@ footer { padding: 40px 0; color: var(--muted); font-size: 14px; }
 <section class="chapter" id="introduction">
   <div class="chapter-num">Chapter 1</div>
   <h2>Introduction</h2>
+  <div class="donate" id="support">
+    <div>
+      <h3><span style="color:#ff2d87">♥</span> Please consider supporting Paunchpad</h3>
+      <p>Paunchpad took <b>countless hours</b> to build: designing every mode, testing each pad and light on the Launchpad, and chasing down bugs inside Ableton Live, one late night at a time.</p>
+      <p>If it's part of your music, please really consider making a donation. Even a small one makes a real difference: it keeps Paunchpad alive, pays for the time that goes into new features and fixes, and tells me the work matters to you. Thank you.</p>
+      <p style="font-size:14px;color:var(--muted)">— Pablo Arias Sarah</p>
+    </div>
+    <a class="donate-button" href="#DONATION-LINK" id="donateButton">♥ Donate</a>
+  </div>
   <p class="intro">Paunchpad puts the Launchpad in <b>programmer mode</b>. In that mode the script, rather than the Launchpad's firmware, decides what every pad does and how it lights. On top of that it builds everything below, laid out like the Launchpad Pro MK3's own modes wherever it can.</p>
   <div class="cards">
     <div class="card"><div class="dot" style="background:#e8f9ee">▶</div><h4>Session mode</h4><p>Launch clips and scenes, move the session box, record, and arm, mute or solo tracks: the stock Launchpad Session mode.</p></div>
@@ -710,7 +739,7 @@ footer { padding: 40px 0; color: var(--muted); font-size: 14px; }
   <div class="note"><strong>Checking what's running</strong>Paunchpad writes to Live's log, <code>~/Library/Preferences/Ableton/Live 12.x/Log.txt</code>. Search for <code>Paunchpad: loaded</code> to see which version is running.</div>
 </section>
 
-<footer>Paunchpad, a remote script for the Novation Launchpad Pro MK3 in Ableton Live 12. Not affiliated with Novation or Ableton.</footer>
+<footer>Paunchpad was created by <b>Pablo Arias Sarah</b>: a remote script for the Novation Launchpad Pro MK3, made for Ableton Live 12. If it helps your music, please consider <a href="#support">supporting it</a>. Not affiliated with Novation or Ableton.</footer>
 </main>
 </div>
 
