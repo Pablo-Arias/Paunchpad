@@ -809,3 +809,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `6848140` | LFO mode (Shift + Chord): 64 slow LFOs (25 s to 4 s) on Live controls; tap Quantise for the rate view |
 | `f141c2a` | LFO mode: 8 shapes on the bottom row (random = one per LFO); pads follow their LFO's wave, in Custom mode's colours |
 | `36ed3c1` | LFO mode: volumes / sends swing ±10 dB under a −10 dB ceiling, others ±15 % (Config.py); Custom pad on the same control moves the LFO's centre |
+| `7bb6651` | LFO mode: Duplicate + Quantise copies Custom mode's links |
