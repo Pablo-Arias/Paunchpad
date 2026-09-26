@@ -724,3 +724,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `a2716df` | Drum: selecting a track relocks reliably (the arm no longer changes inside Live's notification) |
 | `7f3caea` | Note mode (Shift + Note): chromatic / scale / drum layouts for the selected track, settings with Shift + Note |
 | `b21d424` | Melodic: changing key or scale moves the playing clips' notes to it |
+| `a1aa99b` | Key change moves every melodic sequencer's playing clip, including ones not opened since loading |
