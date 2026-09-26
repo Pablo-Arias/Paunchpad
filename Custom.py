@@ -34,7 +34,7 @@ TRACK_ID_KEY = 'paunchpad_track_id'
 BLACK = Rgb.BLACK.midi_value
 WHITE = Rgb.WHITE.midi_value
 # Pads light in a colour whose brightness follows the value: blue on their own;
-# linked to a Live control, the colour of its track (a send: its return track).
+# linked to a Live control, the colour of the track the control sits on.
 # At 0 they stay faintly lit.
 FREE_RGB = 0x0090FF
 LINKED_RGB = 0xFF6A00           # linked controls whose track colour can't be found
@@ -454,30 +454,14 @@ def _index_of(item, items):
 
 
 def parameter_rgb(song, parameter):
-    """RGB colour for a linked control: its track's colour; a send takes the colour
-    of the return track (or Drum Rack return chain) it feeds. None if not found."""
+    """RGB colour for a linked control: the colour of the track it sits on (a
+    knob on return A: return A's colour; Track 2's send: Track 2's). None if not found."""
     try:
-        owner = parameter.canonical_parent
-        if _is_mixer(owner):
-            holder = owner.canonical_parent
-            send_index = _index_of(parameter, owner.sends)
-            if send_index is not None:
-                if _is_track(song, holder):
-                    returns = list(song.return_tracks)
-                    return returns[send_index].color if send_index < len(returns) else holder.color
-                rack = holder.canonical_parent            # a rack chain's send
-                if not hasattr(rack, 'parameters'):
-                    rack = rack.canonical_parent
-                return_chains = list(getattr(rack, 'return_chains', ()))
-                if send_index < len(return_chains):
-                    return return_chains[send_index].color
-            node = holder
-        else:
-            node = owner
+        node = parameter.canonical_parent
         while not _is_track(song, node):
             node = node.canonical_parent
         return node.color
-    except (AttributeError, RuntimeError, TypeError, IndexError):
+    except (AttributeError, RuntimeError, TypeError):
         return None
 
 

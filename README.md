@@ -113,7 +113,7 @@ This list is updated as the project moves forward.
 | Hold a pad to raise its value, faster the harder you hit (same feel as the drum sequencer's sound controls); brightness shows the value | 🧪 |
 | Scene button: tap = row to max (to 0 if it's all at max), hold = raise slowly · Shift + scene: tap = row to 0, hold = lower slowly · Up/Down held = raise/lower all 64 · Shift + Up/Down = all 64 to max/0 | 🧪 |
 | Shift or Clear + pad = 0 · Duplicate + pad, then pads = copy the value | 🧪 |
-| Quantise + pad = link the pad to the control clicked last in Live (two-way; pads without a link keep their own 0–127 value). Linked pads light in their track's colour (a send: its return track's) | 🧪 |
+| Quantise + pad = link the pad to the control clicked last in Live (two-way; pads without a link keep their own 0–127 value). Linked pads light in the colour of the track the control is on | 🧪 |
 | Values and links saved in the Live Set (links follow moved tracks) | 🧪 |
 
 ### Planned
@@ -359,7 +359,7 @@ right column: 1 Patterns · 2 Steps (this grid) · 3 Pattern Settings   (same as
 
 Hold **Shift** and press **Custom** to enter (the Custom button turns blue); press **Custom** alone for melodic sequencer A, or **Session** to leave. Like the LPP MK3's custom modes, there are **8 pages**, chosen with the **track select buttons** (the row just below the grid): the selected page is white. **Page 1** turns the 64 pads into sliders; pages 2–8 aren't set up yet.
 
-Each pad holds a value, and its brightness shows it. On its own it's a 0–127 value (blue); **linked** to a Live control it *is* that control, and follows it when you move it with the mouse. Linked pads light in the colour of the **track** the control belongs to; a **send** takes the colour of the **return track** it feeds (so everything linked to a yellow Send A is yellow), and a Drum Rack chain send the colour of the rack's return chain. At full value the colour matches that track's clips on the session grid. (A track colour changed while Custom mode is shown is picked up on the next page change or visit.)
+Each pad holds a value, and its brightness shows it. On its own it's a 0–127 value (blue); **linked** to a Live control it *is* that control, and follows it when you move it with the mouse. Linked pads light in the colour of the **track the control is on**: a knob on return A is return A's colour, Track 2's Send A or volume is Track 2's colour, and a control inside a rack takes the rack's track colour. At full value the colour matches that track's clips on the session grid. (A track colour changed while Custom mode is shown is picked up on the next page change or visit.)
 
 | Action | Result |
 |---|---|
@@ -565,7 +565,7 @@ cd tests
 /opt/local/bin/python3.11 test_sequencer.py   # drum sequencer: 257 checks
 /opt/local/bin/python3.11 test_melodic.py     # melodic sequencer: 156 checks
 /opt/local/bin/python3.11 test_live_setup.py  # the five sequencers together: 45 checks
-/opt/local/bin/python3.11 test_custom.py      # Custom mode: 45 checks
+/opt/local/bin/python3.11 test_custom.py      # Custom mode: 46 checks
 ```
 
 Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE_APP` if Live isn't in `/Applications/Ableton Live 12 Suite.app`. The tests don't replace trying it on the device: real timing and audio only happen in Live.

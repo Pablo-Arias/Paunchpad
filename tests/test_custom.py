@@ -123,17 +123,24 @@ chain_send = rack.drum_pads[36].chains[0].mixer_device.sends[1]
 song.view.selected_parameter = chain_send
 press(cs, 'cc', QUANT); tap(cs, 'note', pad(5, 0)); release(cs, 'cc', QUANT)
 check('can link a Drum Rack chain send', cus._links[0][40] is chain_send)
-check('...lit in the colour of the rack return chain it feeds', led.get('note', pad(5, 0)).get(0) == lit(rack.return_chains[1].color, 0.0),
-      (led.get('note', pad(5, 0)), lit(rack.return_chains[1].color, 0.0)))
+check('...lit in the colour of the track the rack is on', led.get('note', pad(5, 0)).get(0) == lit(T[1].color, 0.0),
+      (led.get('note', pad(5, 0)), lit(T[1].color, 0.0)))
 send_a = T[5].mixer_device.sends[0]
 song.return_tracks[0].color = 0xFFF034          # yellow return A
 song.view.selected_parameter = send_a
 press(cs, 'cc', QUANT); tap(cs, 'note', pad(5, 1)); release(cs, 'cc', QUANT)
 send_a.value = 1.0
 from novation.util import get_midi_color_value_for_track
-check('a pad linked to Send A is lit in return A\'s colour (yellow, as its clips on the grid)',
-      led.get('note', pad(5, 1)).get(0) == get_midi_color_value_for_track(song.return_tracks[0]),
+check('a pad linked to T5\'s Send A is lit in T5\'s colour (as its clips on the grid), not return A\'s',
+      led.get('note', pad(5, 1)).get(0) == get_midi_color_value_for_track(T[5]) != get_midi_color_value_for_track(song.return_tracks[0]),
       (led.get('note', pad(5, 1)), lit(0xFFF034, 1.0)))
+ret_param = M.Device(song.return_tracks[0], 'Reverb').parameters[3]
+object.__setattr__(song.return_tracks[0], 'devices', (ret_param.canonical_parent,))
+song.view.selected_parameter = ret_param
+press(cs, 'cc', QUANT); tap(cs, 'note', pad(5, 2)); release(cs, 'cc', QUANT)
+ret_param.value = 1.0
+check('a knob on return A is lit in return A\'s colour', led.get('note', pad(5, 2)).get(0) == get_midi_color_value_for_track(song.return_tracks[0]),
+      (led.get('note', pad(5, 2)), get_midi_color_value_for_track(song.return_tracks[0])))
 check('a device parameter pad takes its track\'s colour', led.get('note', pad(4, 5)).get(0) == lit(T[3].color, param.value),
       (led.get('note', pad(4, 5)), lit(T[3].color, param.value)))
 
