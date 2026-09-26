@@ -851,3 +851,5 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `84c151a` | LFO mode: Duplicate + Quantise works whichever button is let go first |
 | `d8051cb` | LFO mode: pads use their Custom mode pad's control automatically |
 | `9211e84` | Custom / LFO: status bar shows what each gesture changes; Quantise always lit in LFO mode |
+| `959b0f3` | Custom mode: LED redraws batched (64 running LFOs overloaded Live while Custom mode was shown) |
+| `4cc0c51` | Drum: recording automation opens the envelope in Live's clip view; status bar says what's recorded or why not |
