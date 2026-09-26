@@ -123,7 +123,7 @@ This list is updated as the project moves forward.
 |---|---|
 | Page 1 = 64 slider pads (the LPP MK3 has 8 custom pages; choosing other pages isn't assigned yet) | 🧪 |
 | Hold a pad to raise its value, faster the harder you hit (same feel as the drum sequencer's sound controls); brightness shows the value | 🧪 |
-| Scene buttons act on rows and the buttons below the pads on columns: hold = raise slowly, tap on a line that's all at max = back to 0 · Shift + hold = lower slowly, Shift + tap = 0 · Shift + scene: tap = row to 0, hold = lower slowly · Up/Down held = raise/lower all 64 · Shift + Up/Down = all 64 to max/0 | 🧪 |
+| Scene buttons act on rows and the buttons below the pads on columns: hold = raise slowly, tap on a line that's all at max = back to 0 · Shift + hold = lower slowly, Shift + tap = 0 · Shift + scene: tap = row to 0, hold = lower slowly · Up/Down held = raise/lower the last selected scene row · Shift + Up/Down = all 64 to max/0 | 🧪 |
 | Volume, Pan, Sends, Device, Record Arm, Mute, Solo, Stop Clip (bottom row) work straight from Custom mode (they switch to Session) | 🧪 |
 | Shift or Clear + pad = 0 · Duplicate + pad, then pads = copy the value | 🧪 |
 | Quantise + pad = link the pad to the control clicked last in Live (two-way; pads without a link keep their own 0–127 value). Linked pads light in the colour of the track the control is on | 🧪 |
@@ -432,7 +432,7 @@ Each pad holds a value, and its brightness shows it. On its own it's a 0–127 v
 | Hold a pad | Raise its value while held. The harder you hit, the faster (soft ≈ 25 s for the full range, hard ≈ 1.7 s), as with the drum sequencer's sound controls. White while held |
 | Hold a scene button (right column) / a button below the pads | Raise that row / column slowly while held (medium speed: these buttons send no velocity) |
 | Tap it when the whole row / column is at the maximum | Back to 0 at once (released within 0.3 s counts as a tap) |
-| Hold **Up** / **Down** | Raise / lower all 64 (medium speed) |
+| Hold **Up** / **Down** | Raise / lower the row of the **last scene button pressed** (lit brighter), at medium speed. Before any scene button is pressed they do nothing |
 | **Shift + Up** / **Shift + Down** | All 64 to the maximum / to 0, at once |
 | **Shift** + pad, or **Clear** + pad | That pad to 0 (a linked control to its minimum) |
 | **Shift** + tap a scene button / a button below the pads | That row / column to 0 at once (Clear + the button too) |
@@ -632,7 +632,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 
 ## Testing
 
-`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **696 checks** in seven files:
+`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **699 checks** in seven files:
 
 | File | Covers | Checks |
 |---|---|---|
@@ -641,7 +641,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 | `test_melodic.py` | Melodic sequencer: notes and lengths, pages (follow / pin, double-tap, loop any page, switching at the end of the playing page), Duplicate / Clear / Shift (randomise) + page, Pattern Settings (loop, rate, root, scale), octaves, Shift not left stuck | 158 |
 | `test_live_setup.py` | The five sequencers together: one track each, track locks (saved in the Set, moving tracks), selecting a track to relock, following the playing clip, a key change moving the playing clips' notes | 67 |
 | `test_config.py` | `Config.py`: both formats (one line per button, and (press, Shift) pairs), modes moved between buttons and Shift slots, a new sequencer, start tracks, a button left empty, mistakes skipped and logged, a broken config, the shipped defaults | 17 |
-| `test_custom.py` | Custom mode: slider pads, rows and columns, Up / Down, Shift / Clear / Duplicate, links to Live controls (volume, device, Drum Rack chain sends), track colours, RGB lighting, saving in the Set, the bottom row, entering from fader modes, Shift + Note from Custom mode | 68 |
+| `test_custom.py` | Custom mode: slider pads, rows and columns, Up / Down, Shift / Clear / Duplicate, links to Live controls (volume, device, Drum Rack chain sends), track colours, RGB lighting, saving in the Set, the bottom row, entering from fader modes, Shift + Note from Custom mode, Up/Down on the selected row | 71 |
 | `test_note_mode.py` | Note mode: chromatic / scale layouts, overlap and sequential, colours, arrows, settings page, Drum layout, the selected track and its arm | 34 |
 
 Run them all from `tests/`:

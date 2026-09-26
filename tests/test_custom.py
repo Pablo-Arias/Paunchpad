@@ -120,12 +120,30 @@ check('a plain tap otherwise is just a nudge (no jump to max)', all(0 < val(r, 6
 press(cs, 'cc', SHIFT); tap(cs, 'cc', 107); release(cs, 'cc', SHIFT)
 press(cs, 'cc', SHIFT); tap(cs, 'note', pad(0, 0)); release(cs, 'cc', SHIFT)
 
-# Up / Down held: all 64; Shift + Up / Down: all to max / 0
+# Up / Down held: the row of the last scene button pressed; Shift + Up / Down: all to max / 0
+cus._selected_row = None
+press(cs, 'cc', UP); run(0.3); release(cs, 'cc', UP)
+check('Up with no scene button pressed yet: nothing moves, Live says what to do',
+      'tap a scene button first' in c.messages[-1] and not cus._ramps, c.messages[-1:])
+tap(cs, 'cc', 39)                                      # scene button 6 = row 6 (index 5)
+check('the last scene button pressed is lit brighter', led.get('cc', 39).get(0) != led.get('cc', 49).get(0),
+      (led.get('cc', 39), led.get('cc', 49)))
+others = [val(r, cc) for r in range(8) for cc in range(8) if r != 5]
+row6 = val(5, 0)
 press(cs, 'cc', UP); run(1.0); release(cs, 'cc', UP)
-check('holding Up raises all 64', all(val(r, cc) > 0 for r in range(8) for cc in range(8)), val(5, 5))
+check('holding Up raises that row only', all(val(5, cc) > row6 for cc in range(8)) and [val(r, cc) for r in range(8) for cc in range(8) if r != 5] == others,
+      [val(5, cc) for cc in range(8)])
 before = val(5, 5)
 press(cs, 'cc', DOWN); run(0.5); release(cs, 'cc', DOWN)
-check('holding Down lowers all 64', 0 <= val(5, 5) < before, (before, val(5, 5)))
+check('holding Down lowers that row only', 0 <= val(5, 5) < before and [val(r, cc) for r in range(8) for cc in range(8) if r != 5] == others,
+      (before, val(5, 5)))
+tap(cs, 'cc', 89)                                      # select row 1
+row1 = val(0, 3)
+press(cs, 'cc', UP); run(0.5); release(cs, 'cc', UP)
+check('pressing another scene button moves the arrows to its row', val(0, 3) > row1 and val(5, 5) < before, (row1, val(0, 3)))
+press(cs, 'cc', UP); run(1.0); release(cs, 'cc', UP)        # (fill so the next checks see every row > 0)
+for r_ in range(8):
+    for c_ in range(8): cus._target(r_ * 8 + c_).value = max(cus._target(r_ * 8 + c_).value, 1.0)
 press(cs, 'cc', SHIFT); tap(cs, 'cc', UP); release(cs, 'cc', SHIFT)
 check('Shift + Up: all 64 to 127 at once', all(val(r, cc) == 127.0 for r in range(8) for cc in range(8)))
 press(cs, 'cc', SHIFT); tap(cs, 'cc', DOWN); release(cs, 'cc', SHIFT)

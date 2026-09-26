@@ -52,6 +52,7 @@ PAGE_SELECTED = WHITE
 PAGE_AVAILABLE = Rgb.WHITE_HALF.midi_value
 PAGE_UNUSED = Rgb.DARK_GREY.midi_value
 ROW_BUTTON = Rgb.BLUE_HALF.midi_value
+ROW_SELECTED = Rgb.BLUE.midi_value      # the scene button whose row Up/Down move
 
 
 @lru_cache(maxsize=None)
@@ -108,7 +109,8 @@ class CustomModeComponent(Component):
     Custom mode (Shift + Custom), after the LPP MK3's custom modes (8 pages; only
     page 1 is used for now). Page 1: the 64 pads are sliders. Hold a pad to raise
     its value (faster the harder you hit, like the sound controls); scene buttons
-    raise a row, the buttons below the pads a column, Up/Down all 64. Shift or Clear + pad zeroes it, Shift + scene
+    raise a row, the buttons below the pads a column, Up/Down the row of the last
+    scene button pressed. Shift or Clear + pad zeroes it, Shift + scene
     a row, Shift + Up/Down all 64 to max/0; Duplicate + pad copies a value to other
     pads. Quantise + pad links the pad to the Live control clicked last, so the pad
     moves that control (and follows it); unlinked pads just keep their own value.
@@ -142,6 +144,7 @@ class CustomModeComponent(Component):
         self._ramps = {}                # key -> [ParameterRamp]
         self._held_pads = set()
         self._line_presses = {}         # ('row' | 'col', index) -> (time, direction, line was all at max)
+        self._selected_row = None       # the last scene button pressed: Up / Down move its row
         self._link_colors = {}          # linked parameter -> RGB of its track
         self._duplicate_source = None
         self._pad_colors = {}
@@ -258,6 +261,9 @@ class CustomModeComponent(Component):
     def _on_line_pressed(self, key):
         if not self._is_slider_page():
             return
+        if key[0] == 'row':
+            self._selected_row = key[1]      # Up/Down now move this row
+            self._update_leds()
         pads = self._line_pads(key)
         if self.clear_button.is_pressed:
             self._set_line(key, 0.0)
@@ -298,7 +304,7 @@ class CustomModeComponent(Component):
 
     @up_button.released
     def up_button(self, _):
-        self._stop_ramp(('all', 1))
+        self._stop_ramp(('arrow', 1))
 
     @down_button.pressed
     def down_button(self, _):
@@ -306,7 +312,7 @@ class CustomModeComponent(Component):
 
     @down_button.released
     def down_button(self, _):
-        self._stop_ramp(('all', -1))
+        self._stop_ramp(('arrow', -1))
 
     # Shift + Up: all 64 to the maximum at once; Shift + Down: all to 0.
     @shift_up_button.pressed
@@ -324,8 +330,13 @@ class CustomModeComponent(Component):
             self._update_leds()
 
     def _on_all_pressed(self, direction):
-        if self._is_slider_page():
-            self._start_ramp(('all', direction), range(NUM_PADS), direction, BUTTON_VELOCITY)
+        # Up / Down held: raise / lower the row of the last scene button pressed.
+        if not self._is_slider_page():
+            return
+        if self._selected_row is None:
+            self._show_message('Paunchpad Custom: tap a scene button first, then Up / Down move its row')
+            return
+        self._start_ramp(('arrow', direction), self._line_pads(('row', self._selected_row)), direction, BUTTON_VELOCITY)
 
     @page_buttons.pressed
     def page_buttons(self, button):
@@ -432,8 +443,12 @@ class CustomModeComponent(Component):
                 specs.extend((LED_RGB, (8 - row) * 10 + col + 1) + rgb)
         if specs:
             self._send_midi(SYSEX_HEADER + (SYSEX_LED_COLOUR,) + tuple(specs) + (247,))
-        for button in list(self.row_buttons) + list(self.column_buttons):
-            button.color = ROW_BUTTON if self._is_slider_page() else BLACK
+        slider = self._is_slider_page()
+        for button in self.row_buttons:
+            # The selected row (moved by Up / Down) is lit brighter.
+            button.color = BLACK if not slider else ROW_SELECTED if button.index == self._selected_row else ROW_BUTTON
+        for button in self.column_buttons:
+            button.color = ROW_BUTTON if slider else BLACK
         for button in self.page_buttons:
             if button.index == self._page:
                 button.color = PAGE_SELECTED
