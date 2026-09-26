@@ -593,3 +593,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `6113c20` | Sequencers follow the clip playing on their locked track |
 | `a42fc18` | Each sequencer's track lock is saved in the Live Set |
 | `21706df` | Drum: the sequencer's track is armed for real (implicit arm didn't let the repeat pads be heard) |
+| `7760dfb` | Drum: back to implicit arm (reverts the real arm), set again if cleared; repeat pads log arm diagnostics |
