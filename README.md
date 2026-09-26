@@ -99,6 +99,7 @@ This list is updated as the project moves forward.
 | Duplicate + loop pad, then other loop pads = copy that page onto them; Clear + loop pad = erase the page's notes | 🧪 |
 | Bottom row = loop selector (one pad per 8-step page of the whole clip; pages outside the loop in the dimmed track colour): tap = show page, hold + press = loop those pages | 🧪 |
 | Double-tap a loop pad = loop only that page, inside or outside the current loop | 🧪 |
+| Shift + loop pad = randomise that page: random notes from the rows shown (Live's scale), one per step at most; hit harder for more notes | 🧪 |
 | Right column as in the drum sequencer (LPP MK3): 1 Patterns (the selected track's first 8 slots: select/launch, Shift = select only, Clear/Duplicate), 2 Steps, 3 Pattern Settings (32 steps = loop end, rate row 1/4 … 1/32T keeping the step count) | 🧪 |
 | Green playhead column (white over notes), view follows the playhead · Play launches/stops the clip | 🧪 |
 | Pattern Settings: choose the root note (piano keyboard, rows 6–7) and the scale (row 8, Shift = 8 more; tap the selected scale again = chromatic). Sets Live's key/scale and shows it in Live's status bar | 🧪 |
@@ -327,6 +328,7 @@ right column: 1 Patterns · 2 Steps (this grid) · 3 Pattern Settings   (same as
 | Double-tap a loop pad | Loop only that page (8 steps: half a bar at 1/16), any page of the clip, including ones outside the current loop. To loop several pages, hold one and press another (also across pages outside the loop). The pin/follow state is left as it was |
 | Hold **Duplicate** + tap a loop pad, then tap other loop pads | Copy that page onto them: their notes are replaced by the first page's (all pitches, not only the 7 rows shown). Keep Duplicate held to paste onto several pages |
 | Hold **Clear** + tap a loop pad | Erase all the notes of that page |
+| Hold **Shift** + tap a loop pad | **Randomise** that page: its notes (all pitches) are replaced by random notes from the 7 rows shown, so they follow Live's scale and the current octave. At most one note per step, one step long, velocity 100. **How hard you hit sets how full it gets:** the softest hit fills about 15% of the steps, a medium hit about half, the hardest every step. Works on any page of the clip, doesn't change the view or the loop. Undo with Live's Undo (Shift + Record Arm) |
 | Right column 1: **Patterns** | Row 1 = the selected track's first 8 clip slots. Tap to select (it becomes Live's highlighted slot) and launch; Shift + tap selects only. Clear + pattern deletes it; Duplicate + pattern, then another, copies it. The selected pattern pulses, playing ones are green |
 | Right column 2: **Steps** | The note grid above |
 | Right column 3: **Pattern Settings** | Loop length and step rate: see [Loop length, rate, pages and scales](#loop-length-rate-pages-and-scales) |

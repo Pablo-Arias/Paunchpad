@@ -1,6 +1,7 @@
 from __future__ import absolute_import, print_function, unicode_literals
 from collections import defaultdict
 import math
+import random
 import time
 import Live
 from ableton.v2.base import clamp, depends, listens, listens_group, liveobj_valid, nop, task
@@ -28,6 +29,10 @@ CHROMATIC = tuple(range(12))
 SLOT_POLL_INTERVAL = 0.2
 # Two taps on the same loop pad within this many seconds: loop only that page.
 DOUBLE_TAP_TIME = 0.4
+# Shift + loop pad: fill that page with random notes from the rows shown. The
+# harder the hit, the more steps get a note: from RANDOM_MIN_DENSITY of the
+# steps (softest) to all of them (hardest). One note per step.
+RANDOM_MIN_DENSITY = 0.15
 
 BLACK = Rgb.BLACK.midi_value
 DIM = Rgb.DARK_GREY.midi_value
@@ -82,6 +87,18 @@ def live_scale_names():
         return {}
 
 
+class VelocityButtonControl(ButtonControl):
+    """ButtonControl that remembers the velocity of the last press."""
+
+    class State(ButtonControl.State):
+        velocity = DEFAULT_VELOCITY
+
+        def _on_value(self, value, *a, **k):
+            if value:
+                self.velocity = value
+            super(VelocityButtonControl.State, self)._on_value(value, *a, **k)
+
+
 class MelodicSequencerComponent(Component):
     """
     A Push-style melodic step sequencer on the full grid, editing the MIDI clip
@@ -93,7 +110,7 @@ class MelodicSequencerComponent(Component):
     Settings views, as in the drum sequencer. Patterns are the selected track's
     first eight clip slots.
     """
-    matrix = control_matrix(ButtonControl)
+    matrix = control_matrix(VelocityButtonControl)
     view_buttons = control_list(ButtonControl, control_count=8)
     up_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
     down_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
@@ -137,6 +154,7 @@ class MelodicSequencerComponent(Component):
         self._held_loop_pads = []
         self._last_loop_tap = None    # (page, time, follow state before the tap)
         self._clock = time.time
+        self._random = random.Random()
         self._pad_colors = {}
         self.__on_selected_track_changed.subject = self.song.view
         self.__on_detail_clip_changed.subject = self.song.view
@@ -488,7 +506,7 @@ class MelodicSequencerComponent(Component):
             elif row == SCALE_ROW:
                 self._on_scale_pressed(self._scale_index(col))
         elif row == LOOP_ROW:
-            self._on_loop_pad_pressed(col)
+            self._on_loop_pad_pressed(col, button.velocity)
         else:
             # Remember which cell this pad pressed: the page or rows may change before release.
             cell = (self._cell_step(col), self._pitch_for_row(row))
@@ -576,7 +594,7 @@ class MelodicSequencerComponent(Component):
         before = self._pages_before_loop()
         return (before + self._page) // WIDTH * WIDTH + col
 
-    def _on_loop_pad_pressed(self, col):
+    def _on_loop_pad_pressed(self, col, velocity=127):
         row_page = self._row_page(col)
         page = row_page - self._pages_before_loop()     # view page (from the loop start)
         in_loop = 0 <= page < self._num_pages()
@@ -590,6 +608,11 @@ class MelodicSequencerComponent(Component):
                     self._show_message('Paunchpad: copy page %d - now tap the page(s) to paste to' % (page + 1))
                 elif page != self._duplicate_page_source:
                     self._copy_page(self._duplicate_page_source, page)
+            return
+        if self.shift_button.is_pressed:
+            # Shift + loop pad: random notes on that page (any page of the clip).
+            if row_page < self._clip_pages() or not liveobj_valid(self._clip):
+                self._randomize_page(page, velocity)
             return
         now = self._clock()
         last_tap, self._last_loop_tap = self._last_loop_tap, None
@@ -680,6 +703,29 @@ class MelodicSequencerComponent(Component):
     def _page_time_range(self, page):
         length = STEPS_PER_PAGE * self.step_length
         return self._loop_start() + page * length, length
+
+    def _randomize_page(self, page, velocity):
+        """Replace the page's notes with random ones from the pitches shown on the
+        grid (Live's scale), one per step at most; velocity sets how many steps."""
+        pitches = [p for p in self._row_pitches() if 0 <= p < 128]
+        if not pitches or not self._ensure_clip():
+            return
+        density = RANDOM_MIN_DENSITY + (1.0 - RANDOM_MIN_DENSITY) * (clamp(velocity, 1, 127) - 1) / 126.0
+        clip = self._clip
+        start, length = self._page_time_range(page)
+        clip.remove_notes_extended(0, 128, start, length)
+        notes = []
+        for step in range(STEPS_PER_PAGE):
+            if self._random.random() < density:
+                notes.append(Live.Clip.MidiNoteSpecification(
+                    pitch=self._random.choice(pitches), start_time=start + step * self.step_length,
+                    duration=self.step_length, velocity=DEFAULT_VELOCITY, mute=False))
+        if notes:
+            clip.add_new_notes(tuple(notes))
+        if clip.end_marker < start + length:
+            clip.end_marker = start + length
+        self._show_message('Paunchpad: page %d randomised (%d of %d steps)' % (page + 1, len(notes), STEPS_PER_PAGE))
+        self._refresh_notes()
 
     def _clear_page(self, page):
         start, length = self._page_time_range(page)

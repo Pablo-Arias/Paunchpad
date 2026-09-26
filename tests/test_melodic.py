@@ -134,6 +134,32 @@ press(cs, 'note', pad(7, 3)); tap(cs, 'note', pad(7, 6)); release(cs, 'note', pa
 check('hold page 4 + press page 7 (both outside): loop pages 4-7', (clip.loop_start, clip.loop_end) == (6.0, 14.0), (clip.loop_start, clip.loop_end))
 clip.loop_start = 0.0; clip.loop_end = 16.0
 tap(cs, 'note', pad(7, 0)); tap(cs, 'note', pad(7, 0), dt=1.0)
+# Shift + loop pad: random notes on that page, density from velocity
+import random
+mel._random = random.Random(7)
+def page_notes(first, last):
+    return sorted((n.start_time, n.pitch) for n in clip._notes if first <= n.start_time < last)
+saved_clip_notes = list(clip._notes)
+outside_before = page_notes(2.0, 16.0)
+press(cs, 'cc', 90); press(cs, 'note', pad(7, 0), 127); release(cs, 'note', pad(7, 0)); release(cs, 'cc', 90)
+hard = page_notes(0.0, 2.0)
+check('Shift + loop pad (hard): every step of page 1 gets a note', [t for t, _ in hard] == [i * 0.25 for i in range(8)], hard)
+check('...from the pitches shown (Live\'s scale)', all(p_ in mel._row_pitches() for _, p_ in hard), hard)
+check('...the loop and other pages are untouched', (clip.loop_start, clip.loop_end) == (0.0, 16.0) and page_notes(2.0, 16.0) == outside_before)
+counts = []
+for _ in range(20):
+    press(cs, 'cc', 90); press(cs, 'note', pad(7, 1), 1); release(cs, 'note', pad(7, 1)); release(cs, 'cc', 90)
+    counts.append(len(page_notes(2.0, 4.0)))
+check('soft hits leave most steps empty (about 15%)', sum(counts) / 20.0 < 3 and max(counts) < 8, counts)
+counts = []
+for _ in range(20):
+    press(cs, 'cc', 90); press(cs, 'note', pad(7, 1), 64); release(cs, 'note', pad(7, 1)); release(cs, 'cc', 90)
+    counts.append(len(page_notes(2.0, 4.0)))
+check('medium hits fill about half the steps', 2.5 < sum(counts) / 20.0 < 6, counts)
+check('randomising replaces the page (never two notes on a step)', all(len(set(t for t, _ in page_notes(2.0, 4.0))) == len(page_notes(2.0, 4.0)) for _ in [0]))
+check('Shift + loop pad does not change the view or pin', mel._follow)
+object.__setattr__(clip, '_notes', saved_clip_notes); clip.notify('notes')   # back to the notes before
+
 check('two slow taps: pin then follow, loop unchanged', mel._follow and (clip.loop_start, clip.loop_end) == (0.0, 16.0), (clip.loop_start, clip.loop_end))
 
 # Duplicate / Clear + loop pad: whole pages
