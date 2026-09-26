@@ -13,6 +13,7 @@ from novation.colors import CLIP_COLOR_TABLE, RGB_COLOR_TABLE, Pulse, Rgb
 from novation.util import find_nearest_color, get_midi_color_value_for_track
 
 from .ParameterControl import ParameterRamp
+from .TrackLocks import save_lock, saved_lock
 
 logger = logging.getLogger(__name__)
 
@@ -196,8 +197,9 @@ class DrumSequencerComponent(Component):
 
     @depends(device_provider=None, show_message=None)
     def __init__(self, target_track_index=0, device_provider=None, note_repeat=None, clock=time.time,
-                 show_message=None, *a, **k):
+                 show_message=None, lock_key=None, *a, **k):
         super(DrumSequencerComponent, self).__init__(*a, **k)
+        self._lock_key = lock_key     # name its track lock is saved under in the Live Set
         self._device_provider = device_provider
         self._show_message = show_message or (lambda *a: None)
         # The track the sequencer is locked to: chosen by selecting a track while
@@ -338,6 +340,7 @@ class DrumSequencerComponent(Component):
                                % (track.name, self._track.name if liveobj_valid(self._track) else '-'))
             return
         self._locked_track = track
+        save_lock(self.song, self._lock_key, track)
         self._update_target_track()
         self._select_initial_pattern()
         self._show_message('Paunchpad drum sequencer: track "%s"' % track.name)
@@ -352,10 +355,12 @@ class DrumSequencerComponent(Component):
 
     def _update_target_track(self):
         tracks = list(self.song.tracks)
-        if liveobj_valid(self._locked_track) and self._locked_track in tracks:
+        if not (liveobj_valid(self._locked_track) and self._locked_track in tracks):
+            saved = saved_lock(self.song, self._lock_key)
+            self._locked_track = saved if saved is not None and saved.has_midi_input else None
+        if self._locked_track is not None:
             track = self._locked_track
         else:
-            self._locked_track = None
             track = tracks[self._target_track_index] if len(tracks) > self._target_track_index else None
         if track != self._track:
             if self._armed_track is not None:

@@ -18,9 +18,10 @@ APP = M.Application()
 Live.Application.get_application = lambda: APP
 
 
-def make(num_tracks=10, num_scenes=10, num_returns=2):
+def make(num_tracks=10, num_scenes=10, num_returns=2, song=None):
+    """A new Paunchpad instance, on a new mock Set or on `song` (like reopening a Set)."""
     import Paunchpad
-    song = M.Song(num_tracks, num_scenes, num_returns)
+    song = song or M.Song(num_tracks, num_scenes, num_returns)
     c = M.CInstance(song)
     cs = Paunchpad.create_instance(c)
     c.surface = cs

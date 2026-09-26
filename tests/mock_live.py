@@ -298,6 +298,13 @@ class Track(LiveObj):
     def stop_all_clips(self, *a):
         self.stopped = True
 
+    # Script data saved in the Live Set (Track.get_data / set_data).
+    def get_data(self, key, default):
+        return self.__dict__.setdefault('_data', {}).get(key, default)
+
+    def set_data(self, key, value):
+        self.__dict__.setdefault('_data', {})[key] = value
+
     def __repr__(self): return '<Track %s>' % self.name
 
 

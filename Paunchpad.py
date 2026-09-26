@@ -334,6 +334,7 @@ class Paunchpad(ControlSurface):
             name='Drum_Sequencer_%s' % mode.title(),
             is_enabled=False,
             target_track_index=track_index,
+            lock_key=mode,
             note_repeat=self._c_instance.note_repeat,
             layer=Layer(
                 matrix='clip_launch_matrix',
@@ -355,6 +356,7 @@ class Paunchpad(ControlSurface):
             name='Melodic_Sequencer_%s' % mode.title(),
             is_enabled=False,
             default_track_index=track_index,
+            lock_key=mode,
             layer=Layer(
                 matrix='clip_launch_matrix',
                 view_buttons='scene_launch_buttons',

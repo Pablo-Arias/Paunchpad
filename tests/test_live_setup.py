@@ -118,6 +118,25 @@ check('melodic: back in it, that clip is highlighted in Live', song.view.highlig
 T[2].playing_slot_index = -1; T[3].playing_slot_index = -1
 tap(cs, 'cc', 93)
 
+# Track locks are saved in the Set
+tap(cs, 'cc', 94); song.view.selected_track = T[6]
+tap(cs, 'cc', 97); song.view.selected_track = T[7]
+tap(cs, 'cc', 93)
+check('locks saved as tags on the tracks', T[6].get_data('paunchpad_sequencers', '') == 'note' and T[7].get_data('paunchpad_sequencers', '') == 'sequencer',
+      (T[6].get_data('paunchpad_sequencers', ''), T[7].get_data('paunchpad_sequencers', '')))
+tap(cs, 'cc', 94); song.view.selected_track = T[8]; tap(cs, 'cc', 93)
+check('relocking moves the tag', T[6].get_data('paunchpad_sequencers', '') == '' and T[8].get_data('paunchpad_sequencers', '') == 'note')
+song.tracks = (T[8],) + tuple(t for t in T if t is not T[8])   # move the track to the front
+cs.disconnect()
+cs, _, c = H.make(song=song)
+tap(cs, 'cc', 94)
+check('reopening the Set: drum sequencer back on its saved track (moved to the front)', cs._drum_sequencers['note']._track is T[8], cs._drum_sequencers['note']._track)
+tap(cs, 'cc', 97)
+check('reopening the Set: melodic sequencer back on its saved track', cs._melodic_sequencers['sequencer']._track is T[7], cs._melodic_sequencers['sequencer']._track)
+tap(cs, 'cc', 95)
+check('sequencers without a saved lock use their default track', cs._drum_sequencers['chord']._track is song.tracks[1])
+tap(cs, 'cc', 93)
+
 print('\npassed %d/%d' % (sum(results), len(results)))
 print('log warnings/errors:', len(Collect.records))
 for r in Collect.records[:3]: print(r[:3000])

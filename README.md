@@ -114,7 +114,6 @@ This list is updated as the project moves forward.
 | Pattern start point (Shift in Pattern Settings) | 📋 |
 | Playback direction (row 2 of Pattern Settings) | 📋 |
 | Melodic sequencer: note velocity/length editing, duplicate page, playable keyboard layout | 📋 |
-| Remember each sequencer's track lock in the Live Set (today locks reset to the default tracks when Live restarts) | 📋 |
 | Tempo and swing (Shift + Device / Stop Clip on the LPP) | 📋 |
 | Show the current page when Shift is held | 📋 |
 | Sound controls rows 3–4: parameters 5–8 (or other functions) | 📋 |
@@ -137,7 +136,7 @@ The top-row buttons open five independent sequencers, each on its own track:
 | **Sequencer** | Melodic sequencer B | Track 4 |
 | **Projects** | Melodic sequencer C | Track 5 |
 
-So for a live set, put the two drum tracks (MIDI tracks with a Drum Rack) first and the three melodic MIDI tracks next. Each sequencer can be moved to another MIDI track by selecting it while that sequencer is shown (see [Track lock](#track-lock)). These locks aren't saved yet: when Live restarts, each sequencer starts on its default track again. If a default track isn't a MIDI track, a melodic sequencer takes the selected track instead.
+So for a live set, put the two drum tracks (MIDI tracks with a Drum Rack) first and the three melodic MIDI tracks next. Each sequencer can be moved to another MIDI track by selecting it while that sequencer is shown (see [Track lock](#track-lock)). Each lock is saved in the Live Set: save the Set and the sequencers come back on the same tracks when you reopen it, even if you've moved those tracks. If a default track isn't a MIDI track, a melodic sequencer takes the selected track instead.
 
 ### Connecting the Launchpad
 
@@ -349,6 +348,7 @@ Each sequencer is locked to its own track, so you can keep a drum track and a me
 - **Coming back** to a sequencer re-selects its track in Live (and, for the melodic one, its clip slot), so Live shows what the Launchpad edits.
 - **It follows the playing clip:** the track stays the same, but when a clip starts on the locked track (after launch quantization), the sequencer switches to that clip: for the drum sequencer it becomes the selected pattern, and the melodic sequencer edits it and highlights it in Live while shown. This also happens while the sequencer isn't shown, so opening it shows what's playing. When the track stops, the last clip stays. A clip you pick by hand (pattern pads, or a slot in Live) stays until the next clip starts on that track. Clips starting on other tracks are ignored.
 - **Audio tracks** can't be sequenced: selecting one while in a sequencer keeps the current lock and shows a message.
+- **Saved in the Set:** each lock is stored on the locked track itself (`Track.set_data`, as Ableton's Push and Move scripts do), so it's saved with the Live Set and follows the track if you move it. Reopening the Set puts each sequencer back on its track; a sequencer never relocked uses its default track. Changing a lock marks the Set as modified.
 - If the locked track is deleted, the drum sequencer goes back to Track 1, and the melodic sequencer locks to the selected track.
 
 ### Loop length, rate, pages and scales
@@ -493,6 +493,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 |---|---|
 | `__init__.py` | Entry point Live calls (`create_instance`) |
 | `Paunchpad.py` | The control surface: programmer-mode handshake, creates and wires all components and modes |
+| `TrackLocks.py` | Saves each sequencer's track lock in the Live Set (a tag on the locked track) |
 | `Elements.py` | Programmer-mode button map, Shift combinations, grid fader columns |
 | `Faders.py` | `ButtonFaderElement`: a column of pads used as a fader |
 | `Mixer.py` | Mixer with send selection on the scene buttons |

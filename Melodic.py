@@ -9,6 +9,7 @@ from novation.colors import Rgb
 from novation.util import get_midi_color_value_for_track
 
 from .Faders import brightened, dimmed
+from .TrackLocks import save_lock, saved_lock
 from .Sequencer import (
     DEFAULT_SYNC_RATE, NUM_PATTERNS, OUT_OF_RANGE_NOTES, PATTERNS, PATTERN_SETTINGS, PEACH, RATE_COLOR, STEPS,
     SYNC_RATE_NAMES, SYNC_RATES, TIME_EPSILON, color_for_live_color, pulse, set_clip_loop_end)
@@ -105,8 +106,9 @@ class MelodicSequencerComponent(Component):
     play_button = ButtonControl()
 
     @depends(show_message=None)
-    def __init__(self, default_track_index=None, show_message=None, *a, **k):
+    def __init__(self, default_track_index=None, show_message=None, lock_key=None, *a, **k):
         super(MelodicSequencerComponent, self).__init__(*a, **k)
+        self._lock_key = lock_key     # name its track lock is saved under in the Live Set
         self._default_track_index = default_track_index
         self._show_message = show_message or nop
         self._scale_names = live_scale_names()
@@ -186,6 +188,7 @@ class MelodicSequencerComponent(Component):
         self._rejected_track = None
         if track != self._track:
             self._show_message('Paunchpad melodic sequencer: track "%s"' % track.name)
+            save_lock(self.song, self._lock_key, track)
         self._track = track
         if liveobj_valid(highlighted) and highlighted.canonical_parent == track:
             self._locked_slot = highlighted
@@ -199,9 +202,10 @@ class MelodicSequencerComponent(Component):
         selected one)."""
         if not liveobj_valid(self._track) or self._track not in list(self.song.tracks):
             self._track = None
-            default = self._default_track()
+            saved = saved_lock(self.song, self._lock_key)
+            default = saved if saved is not None and saved.has_midi_input else self._default_track()
             if default is not None:
-                # First time: its default track, shown in Live.
+                # First time: the track saved in the Set, or its default track, shown in Live.
                 self._track = default
                 self._locked_slot = None
             else:
