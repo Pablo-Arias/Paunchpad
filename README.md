@@ -651,3 +651,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `c3ad7c6` | Melodic: a new loop takes over at the end of the playing page |
 | `b414219` | Custom mode (Shift + Custom): 8 pages, page 1 = 64 slider pads, Quantise + pad links a pad to a Live control |
 | `55b3603` | Custom mode: linked pads in their track's colour (sends: return track); scene buttons tap = jump, hold = slow |
+| `ab6600b` | Custom mode: linked pads in the colour of the track the control is on (sends too) |
