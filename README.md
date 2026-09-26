@@ -654,3 +654,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `55b3603` | Custom mode: linked pads in their track's colour (sends: return track); scene buttons tap = jump, hold = slow |
 | `ab6600b` | Custom mode: linked pads in the colour of the track the control is on (sends too) |
 | `5fd39d0` | Custom mode: scene button tap no longer jumps the row to max |
+| `5dd0856` | Custom mode: buttons below the pads control columns; the bottom row works straight from Custom mode |
