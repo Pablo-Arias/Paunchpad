@@ -23,8 +23,8 @@ SLIDER_PAGES = (0,)           # page 1: 64 slider pads; pages 2-8 aren't set up 
 # "press velocity" (a medium speed, about 7 s for the full range).
 BUTTON_VELOCITY = 64
 RAMP_TIMER_MS = 15
-# Scene buttons: released within this many seconds = a tap (jump the row to max,
-# or to 0 if it's already all at max; Shift: to 0). Held longer = move slowly.
+# Scene buttons: released within this many seconds = a tap (Shift: row to 0;
+# without Shift, to 0 only if the whole row was at max). Held = move slowly.
 TAP_TIME = 0.3
 # Pad values and links are saved in the Live Set this long after they last change.
 SAVE_DELAY = 1.0
@@ -233,9 +233,9 @@ class CustomModeComponent(Component):
         if press is None:
             return
         pressed_at, direction, at_max, _ = press
-        if self._clock() - pressed_at <= TAP_TIME:
-            # Tap: up = all to max (all to 0 if they were all at max); Shift = all to 0.
-            self._set_row(button.index, 0.0 if direction < 0 or at_max else 1.0)
+        if self._clock() - pressed_at <= TAP_TIME and (direction < 0 or at_max):
+            # Tap: Shift = row to 0; without Shift, a row that was all at max goes to 0.
+            self._set_row(button.index, 0.0)
 
     def _set_row(self, row, amount):
         for index in self._row_pads(row):

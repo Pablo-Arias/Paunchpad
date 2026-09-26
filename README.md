@@ -111,7 +111,7 @@ This list is updated as the project moves forward.
 |---|---|
 | 8 custom pages on the track select buttons (like the LPP MK3's custom modes); page 1 = 64 slider pads, pages 2–8 not set up yet | 🧪 |
 | Hold a pad to raise its value, faster the harder you hit (same feel as the drum sequencer's sound controls); brightness shows the value | 🧪 |
-| Scene button: tap = row to max (to 0 if it's all at max), hold = raise slowly · Shift + scene: tap = row to 0, hold = lower slowly · Up/Down held = raise/lower all 64 · Shift + Up/Down = all 64 to max/0 | 🧪 |
+| Scene button: hold = raise the row slowly, tap on a row that's all at max = back to 0 · Shift + scene: tap = row to 0, hold = lower slowly · Up/Down held = raise/lower all 64 · Shift + Up/Down = all 64 to max/0 | 🧪 |
 | Shift or Clear + pad = 0 · Duplicate + pad, then pads = copy the value | 🧪 |
 | Quantise + pad = link the pad to the control clicked last in Live (two-way; pads without a link keep their own 0–127 value). Linked pads light in the colour of the track the control is on | 🧪 |
 | Values and links saved in the Live Set (links follow moved tracks) | 🧪 |
@@ -364,8 +364,8 @@ Each pad holds a value, and its brightness shows it. On its own it's a 0–127 v
 | Action | Result |
 |---|---|
 | Hold a pad | Raise its value while held. The harder you hit, the faster (soft ≈ 25 s for the full range, hard ≈ 1.7 s), as with the drum sequencer's sound controls. White while held |
-| Tap a scene button (right column) | That row to the maximum at once; if the whole row is already at the maximum, back to 0 |
-| Hold a scene button | Raise that row slowly while held (medium speed: the side buttons send no velocity). Released within 0.3 s counts as a tap |
+| Hold a scene button (right column) | Raise that row slowly while held (medium speed: the side buttons send no velocity) |
+| Tap a scene button when the whole row is at the maximum | Back to 0 at once (released within 0.3 s counts as a tap) |
 | Hold **Up** / **Down** | Raise / lower all 64 (medium speed) |
 | **Shift + Up** / **Shift + Down** | All 64 to the maximum / to 0, at once |
 | **Shift** + pad, or **Clear** + pad | That pad to 0 (a linked control to its minimum) |

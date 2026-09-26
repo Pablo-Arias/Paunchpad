@@ -71,7 +71,8 @@ check('Shift + holding a scene button lowers that row slowly', all(0 < val(1, co
 press(cs, 'cc', SHIFT); tap(cs, 'cc', 79); release(cs, 'cc', SHIFT)
 check('Shift + quick tap on a scene button: that row to 0 at once', all(val(1, col) == 0.0 for col in range(8)))
 press(cs, 'cc', 69); now[0] += 0.1; release(cs, 'cc', 69)
-check('quick tap on a scene button: that row to max at once', all(val(2, col) == 127.0 for col in range(8)), [val(2, c_) for c_ in range(8)])
+check('quick tap on a scene button: just a small nudge up (no jump to max)', all(0 < val(2, col) < 5 for col in range(8)), [val(2, c_) for c_ in range(8)])
+for col in range(8): cus._target(2 * 8 + col).value = 127.0
 tap(cs, 'cc', 69)
 check('...tap again when the whole row is at max: back to 0', all(val(2, col) == 0.0 for col in range(8)))
 press(cs, 'cc', 69); run(0.5); release(cs, 'cc', 69)
