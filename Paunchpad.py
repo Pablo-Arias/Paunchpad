@@ -452,7 +452,8 @@ class Paunchpad(ControlSurface):
                 clear_button='clear_button',
                 duplicate_button='duplicate_button',
                 quantize_button='quantize_button',
-                shift_button='shift_button'))
+                shift_button='shift_button',
+                shape_buttons='mixer_mode_buttons'))
 
     def _create_note_mode(self):
         self._note_mode = NoteModeComponent(

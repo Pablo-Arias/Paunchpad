@@ -80,6 +80,11 @@ class Elements(object):
         self.sends_button = button(SENDS_ID, 'Sends_Button')
         self.device_button = button(DEVICE_ID, 'Device_Button')
         self.stop_clip_button = button(STOP_CLIP_ID, 'Stop_Clip_Button')
+        # The whole bottom row, as one row of buttons (LFO mode's shapes).
+        self.mixer_mode_buttons = ButtonMatrixElement(rows=[[
+            self.record_arm_button, self.mute_button, self.solo_button, self.volume_button,
+            self.pan_button, self.sends_button, self.device_button, self.stop_clip_button]],
+            name='Mixer_Mode_Buttons')
 
         self._create_shifted_buttons()
         self._create_faders()

@@ -54,6 +54,25 @@ class Colors(object):
             On = Rgb.GREEN
             Off = Rgb.WHITE
 
+    # LFO mode: the shape buttons (bottom row), bright for the selected shape.
+    class Lfo(object):
+        SineOn = Rgb.LIGHT_BLUE
+        SineOff = Rgb.LIGHT_BLUE_HALF
+        TriangleOn = Rgb.BLUE
+        TriangleOff = Rgb.BLUE_HALF
+        RampUpOn = Rgb.GREEN
+        RampUpOff = Rgb.GREEN_HALF
+        RampDownOn = Rgb.MINT
+        RampDownOff = Rgb.MINT_HALF
+        SquareOn = Rgb.YELLOW
+        SquareOff = Rgb.YELLOW_HALF
+        SampleHoldOn = Rgb.ORANGE
+        SampleHoldOff = Rgb.ORANGE_HALF
+        DriftOn = Rgb.PURPLE
+        DriftOff = Rgb.PURPLE_HALF
+        RandomOn = Rgb.RED
+        RandomOff = Rgb.RED_HALF
+
 
 def camel_case(mode_name):
     """The skin name the mode buttons use for a mode: 'melodic_d' -> 'MelodicD'."""
@@ -69,7 +88,7 @@ def make_skin(mode_names=()):
         key = camel_case(name)
         if key not in modes:
             modes[key] = type(str(key), (object,), {'On': Rgb.WHITE, 'Off': Rgb.WHITE_HALF})
-    colors = type(str('Colors'), (object,), {'Mode': type(str('Mode'), (object,), modes)})
+    colors = type(str('Colors'), (object,), {'Mode': type(str('Mode'), (object,), modes), 'Lfo': Colors.Lfo})
     return merge_skins(launchpad_pro_skin, Skin(colors))
 
 

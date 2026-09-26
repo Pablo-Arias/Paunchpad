@@ -466,12 +466,19 @@ The Custom mode's pads, but each one is a slow **LFO** (a sine) moving the Live 
 | View | The pads set | Colour |
 |---|---|---|
 | **Depth** (default) | How far the LFO swings its control. 0 = off: **Shift + pad** (or Clear + pad) turns an LFO off, and the control goes back to its place | the linked track's colour (blue if unlinked) |
-| **Rate** (tap **Quantise**; tap again to go back) | How fast: from **25 s** a cycle (0) to **4 s** (127), evenly on a log scale; Live's status bar shows the period when you let go of a pad | amber |
+| **Rate** (tap **Quantise**, which lights up; tap again to go back) | How fast: from **25 s** a cycle (0) to **4 s** (127), evenly on a log scale; Live's status bar shows the period when you let go of a pad | the same colours |
 
-- Pads **breathe** with their LFO (brightness = depth or rate, pulsing at the LFO's speed).
+- **The pads show the LFOs:** coloured as in Custom mode, as bright as their depth (or rate), and each running LFO's light follows its wave, down to 15 % and back: a sine breathes, a square blinks, sample & hold steps.
+- **Shapes: the bottom row** (Record Arm ... Stop Clip) picks the shape of all the LFOs; the selected one is bright:
+
+  | Record Arm | Mute | Solo | Volume | Pan | Sends | Device | Stop Clip |
+  |---|---|---|---|---|---|---|---|
+  | sine (default) | triangle | ramp up | ramp down | square | sample & hold | drift | random |
+
+  Sample & hold jumps to a new random value 4 times a cycle; drift glides between them. **Random** gives each LFO its own shape (one of the 7 others); press it again for new ones. In LFO mode the bottom row doesn't open the mixer modes (Shift + those buttons still do Undo, Redo, Metronome...); leave with Session or a top-row button.
 - Moving a modulated control by hand (or by automation) makes the LFO swing around its new place.
 - The LFOs **keep running in every mode**. Closing the Set (or reloading the script) puts every control back where it was set.
-- Depths, rates and links are saved in the Live Set (`paunchpad_lfo`), separately from Custom mode.
+- Depths, rates, shapes and links are saved in the Live Set (`paunchpad_lfo`), separately from Custom mode.
 - The LFOs set the controls' values from a 30 ms timer. On some setups that may add many steps to Live's undo history, or fight automation recorded on the same control: check on your setup.
 - Code: `Lfo.py` (a subclass of the Custom mode component). Periods: `SLOWEST_PERIOD`, `FASTEST_PERIOD`.
 
@@ -642,7 +649,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 | `NoteMode.py` | Note mode (Shift + Note): chromatic / scale / drum layouts for the selected track, settings page |
 | `Custom.py` | Custom mode (Shift + Custom): 8 pages, page 1 = 64 slider pads, links to Live controls, saved in the Set |
 | `Automation.py` | Recording sound controls and throws into the pattern clip as automation; the rainbow LFO for automated pads |
-| `Lfo.py` | LFO mode (Shift + Chord): 64 slow LFOs on Live controls, depth and rate views |
+| `Lfo.py` | LFO mode (Shift + Chord): 64 slow LFOs on Live controls, depth and rate views, shapes on the bottom row |
 | `Config.py` | **Settings:** which mode each top-row button opens (press / Shift + press), and each sequencer's start track |
 | `TopRow.py` | Reads `Config.py`: checks it, explains mistakes in Log.txt, and lists the modes to build |
 | `TrackLocks.py` | Saves each sequencer's track lock in the Live Set (a tag on the locked track) |
@@ -664,7 +671,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 
 ## Testing
 
-`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **755 checks** in eight files:
+`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **769 checks** in eight files:
 
 | File | Covers | Checks |
 |---|---|---|
@@ -673,7 +680,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 | `test_melodic.py` | Melodic sequencer: notes and lengths, pages (follow / pin, double-tap, loop any page, switching at the end of the playing page), Duplicate / Clear / Shift (randomise) + page, Pattern Settings (loop, rate, root, scale), octaves, Shift not left stuck | 158 |
 | `test_live_setup.py` | The five sequencers together: one track each, track locks (saved in the Set, moving tracks), selecting a track to relock, following the playing clip, a key change moving the playing clips' notes | 71 |
 | `test_config.py` | `Config.py`: both formats (one line per button, and (press, Shift) pairs), modes moved between buttons and Shift slots, a new sequencer, start tracks, a button left empty, mistakes skipped and logged, a broken config, the shipped defaults | 17 |
-| `test_lfo.py` | LFO mode: linking (hold Quantise), depth and rate views (tap Quantise), the swing around the control, hand moves, Shift = off, rows / columns / arrows / Duplicate in both views, pads breathing, running in other modes, saving | 29 |
+| `test_lfo.py` | LFO mode: linking (hold Quantise), depth and rate views (tap Quantise), the swing around the control, hand moves, Shift = off, rows / columns / arrows / Duplicate in both views, Custom mode's colours, pads following the wave, the 8 shapes on the bottom row (random per LFO), Shift + bottom row, running in other modes, saving | 43 |
 | `test_custom.py` | Custom mode: slider pads, rows and columns, Up / Down, Shift / Clear / Duplicate, links to Live controls (volume, device, Drum Rack chain sends), track colours, RGB lighting, saving in the Set, the bottom row, entering from fader modes, Shift + Note from Custom mode, Up/Down on the selected row | 71 |
 | `test_note_mode.py` | Note mode: chromatic / scale layouts, overlap and sequential, colours, arrows, settings page, Drum layout, the selected track and its arm | 34 |
 

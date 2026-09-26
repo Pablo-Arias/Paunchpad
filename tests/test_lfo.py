@@ -26,6 +26,7 @@ def run(seconds, step=0.03):
         now[0] += step; lfo._tick_ramps(); lfo._tick_lfos()
 SHIFT, CLEAR, DUP, QUANT, UP, DOWN = 90, 60, 50, 40, 80, 70
 from Paunchpad.Lfo import period_for_rate
+from Paunchpad.Custom import FREE_RGB
 from novation.colors import Rgb
 
 press(cs, 'cc', SHIFT); tap(cs, 'cc', 95); release(cs, 'cc', SHIFT); H.tick(cs, 2)
@@ -80,7 +81,9 @@ press(cs, 'cc', UP); run(1.0); release(cs, 'cc', UP)
 check('rate view: Up raises the selected row\'s rates (row 3)', rate(2, 0) > r3[0] and rate(2, 0) == max(rate(2, 0), rate(5, 0)))
 press(cs, 'cc', SHIFT); tap(cs, 'cc', DOWN); release(cs, 'cc', SHIFT)
 check('rate view: Shift + Down, all rates to the slowest', all(rate(r, c_) == 0 for r in range(8) for c_ in range(8)))
-check('rate view: pads are amber', lfo._pad_base_rgb(5) == 0xFFA000)
+rate_rgb = lfo._pad_base_rgb(0); lfo._rate_view = False; depth_rgb = lfo._pad_base_rgb(0); lfo._rate_view = True
+check('rate view: pads keep Custom mode\'s colours (the linked track\'s)', rate_rgb == depth_rgb != FREE_RGB and lfo._pad_base_rgb(5) == FREE_RGB,
+      (hex(rate_rgb), hex(depth_rgb)))
 tap(cs, 'cc', QUANT)
 check('tap Quantise again: back to depths', not lfo._rate_view and 'DEPTHS' in c.messages[-1])
 
@@ -102,7 +105,54 @@ press(cs, 'note', pad(0, 0), 127); run(0.3); release(cs, 'note', pad(0, 0))
 levels = []
 for _ in range(260):                               # a full cycle (the slowest rate: 25 s)
     run(0.1); levels.append(lfo._pad_level(0))
-check('a pad with depth pulses with its LFO (visibly, even at a small depth)', max(levels) - min(levels) > 0.1, (round(min(levels), 3), round(max(levels), 3)))
+check('a pad with depth pulses with its LFO (visibly, even at a small depth)', max(levels) - min(levels) > 0.3, (round(min(levels), 3), round(max(levels), 3)))
+
+# Shapes: the bottom row (Record Arm ... Stop Clip)
+from Paunchpad.Lfo import wave
+H.tick(cs, 2)
+check('bottom row: shape buttons, sine selected (bright), the others dim',
+      led.get('cc', 1).get(0) == Rgb.LIGHT_BLUE.midi_value and led.get('cc', 2).get(0) == Rgb.BLUE_HALF.midi_value
+      and led.get('cc', 8).get(0) == Rgb.RED_HALF.midi_value, [led.get('cc', i).get(0) for i in range(1, 9)])
+check('shapes: triangle, ramps and square go through the expected points',
+      [round(wave(1, p), 3) for p in (0, .25, .5, .75)] == [0, 1, 0, -1] and wave(2, 0) == -1 and wave(3, 0) == 1
+      and wave(4, .2) == 1 and wave(4, .7) == -1)
+def trace(seconds=26.0):
+    out = []
+    for _ in range(int(seconds / 0.1)):
+        run(0.1); out.append(vol.value)
+    return out
+def follows(shape):
+    st = lfo._modulated[0]; d = lfo._depth(0)
+    want = st['base'] + 0.5 * d * wave(shape, lfo._phases[0], lfo._held[0])
+    return abs(vol.value - max(0.0, min(1.0, want))) < 1e-6
+tap(cs, 'cc', 2); run(0.1)
+check('Mute button: triangle (Live says so; the button lights)', lfo._shape == 1 and 'triangle' in c.messages[-1]
+      and cs._main_modes.selected_mode == 'lfo_controls' and led.get('cc', 2).get(0) == Rgb.BLUE.midi_value, c.messages[-1:])
+check('...the control follows a triangle', follows(1))
+tap(cs, 'cc', 5); seen = []; lights = set()
+for _ in range(260):
+    run(0.1); seen.append(vol.value); lights.add(round(lfo._pad_level(0), 6))
+check('...and the pad\'s light follows the wave: a square blinks between two levels', len(lights) == 2 and max(lights) - min(lights) > 0.3, sorted(lights))
+check('Pan button: square: the control takes only two values', lfo._shape == 4 and len(set(round(v, 6) for v in seen)) == 2 and follows(4))
+tap(cs, 'cc', 6); seen = trace()
+steps = sum(1 for a, b in zip(seen, seen[1:]) if abs(a - b) > 1e-9)
+check('Sends button: sample & hold: steps to a new random value 4 times a cycle', lfo._shape == 5 and 3 <= steps <= 5 and follows(5), steps)
+tap(cs, 'cc', 7); seen = trace()
+jumps = max(abs(a - b) for a, b in zip(seen, seen[1:]))
+check('Device button: drift: glides smoothly between random values', lfo._shape == 6 and max(seen) - min(seen) > 0.02 and jumps < 0.02 and follows(6),
+      (round(max(seen) - min(seen), 3), round(jumps, 4)))
+tap(cs, 'cc', 8); run(0.1)
+first = list(lfo._pad_shapes)
+check('Stop Clip button: random: each LFO gets its own shape (of the 7 others)', lfo._shape == 7 and len(set(first)) >= 5
+      and max(first) < 7 and 'random' in c.messages[-1] and follows(lfo._pad_shapes[0]), sorted(set(first)))
+tap(cs, 'cc', 8)
+check('...pressing it again draws new shapes', lfo._pad_shapes != first)
+check('the bottom row doesn\'t open the mixer modes in LFO mode', cs._main_modes.selected_mode == 'lfo_controls'
+      and cs._mixer_modes.selected_mode == 'track_select', cs._mixer_modes.selected_mode)
+song.log[:] = []
+press(cs, 'cc', SHIFT); tap(cs, 'cc', 1); release(cs, 'cc', SHIFT)
+check('Shift + Record Arm is still Undo', 'undo' in song.log and lfo._shape == 7, song.log)
+saved_shapes = list(lfo._pad_shapes)
 
 # The LFOs keep running in other modes
 tap(cs, 'cc', 93)
@@ -120,9 +170,12 @@ cs, _, c = H.make(song=song)
 lfo2 = cs._lfo
 check('reopening: depths, rates and links restored', lfo2._links[0][0] is vol and lfo2._rates_for(0)[9].value == 100.0
       and lfo2._values[0][4 * 8 + 4].value > 0, (lfo2._links[0][0], lfo2._rates_for(0)[9].value))
+check('...and the shape (random, with each LFO\'s)', lfo2._shape == 7 and lfo2._pad_shapes == saved_shapes, lfo2._shape)
 check('...kept apart from Custom mode', cs._custom._links[0][0] is None and song.get_data('paunchpad_lfo', '') != song.get_data('paunchpad_custom', ''))
 press(cs, 'cc', SHIFT); tap(cs, 'cc', 96); release(cs, 'cc', SHIFT)
 check('Custom mode still opens on Shift + Custom', cs._main_modes.selected_mode == 'custom_controls')
+tap(cs, 'cc', 6)
+check('...where the bottom row still opens the mixer modes (Sends)', cs._mixer_modes.selected_mode == 'sends', cs._mixer_modes.selected_mode)
 tap(cs, 'cc', 93)
 cs.disconnect()
 

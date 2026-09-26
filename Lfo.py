@@ -1,7 +1,9 @@
 from __future__ import absolute_import, print_function, unicode_literals
 import math
+import random
 import Live
 from ableton.v2.base import clamp, liveobj_valid
+from ableton.v2.control_surface.control import ButtonControl, control_list
 
 from .Custom import (BRIGHTNESS_CURVE, BRIGHTNESS_STEPS, FREE_RGB, LINKED_RGB, MIN_BRIGHTNESS, NUM_PADS, NUM_PAGES,
                      WIDTH, CustomModeComponent, PadValue, brightness_color, normalized, pad_name)
@@ -13,15 +15,42 @@ from .Custom import (BRIGHTNESS_CURVE, BRIGHTNESS_STEPS, FREE_RGB, LINKED_RGB, M
 #   depth - how far the LFO swings the control (0 = off): the default view;
 #   rate  - its speed, from SLOWEST_PERIOD to FASTEST_PERIOD seconds a cycle:
 #           tap Quantise to switch between the two views.
+# The bottom row (Record Arm ... Stop Clip) picks the LFOs' shape: SHAPES, in
+# order; the last one gives each LFO a random shape of the others.
 # The LFOs keep running whatever mode is shown.
 SLOWEST_PERIOD = 25.0
 FASTEST_PERIOD = 4.0
 DEFAULT_RATE = 64.0                  # about 10 s a cycle
 LFO_TIMER_MS = 30
-DEPTH_RGB = FREE_RGB                 # an unlinked pad in the depth view
-RATE_RGB = 0xFFA000                  # every pad in the rate view (amber)
-PULSE = 0.45                         # how much a pad's light swings with its LFO
-MIN_PULSE_PEAK = 0.35                # a pad with any depth pulses at least this bright
+# Pads are coloured as in Custom mode (the linked control's track colour), as
+# bright as their depth (or rate, in the rate view), and their light follows
+# their LFO's wave: down to PULSE_FLOOR of that brightness and back.
+PULSE_FLOOR = 0.15
+MIN_PULSE_PEAK = 0.5                 # a pad with any depth pulses at least this bright
+SHAPES = ('sine', 'triangle', 'ramp up', 'ramp down', 'square', 'sample & hold', 'drift', 'random')
+SHAPE_SKINS = ('Sine', 'Triangle', 'RampUp', 'RampDown', 'Square', 'SampleHold', 'Drift', 'Random')
+SINE, SAMPLE_HOLD, DRIFT, RANDOM = 0, 5, 6, 7
+RANDOM_STEPS = 4                     # sample & hold / drift: new random values per cycle
+
+
+def wave(shape, phase, held=(0.0, 0.0)):
+    """An LFO's output (-1 to 1) at a phase (0 to 1). Sample & hold and drift use
+    the last two random values (held), drawn RANDOM_STEPS times a cycle."""
+    if shape == 1:                                         # triangle, rising from 0 like the sine
+        return 4 * phase if phase < 0.25 else 2 - 4 * phase if phase < 0.75 else 4 * phase - 4
+    if shape == 2:
+        return 2 * phase - 1
+    if shape == 3:
+        return 1 - 2 * phase
+    if shape == 4:
+        return 1.0 if phase < 0.5 else -1.0
+    if shape == SAMPLE_HOLD:
+        return held[1]
+    if shape == DRIFT:                                     # smooth glide between the random values
+        step = phase * RANDOM_STEPS
+        amount = 0.5 - 0.5 * math.cos(math.pi * (step - int(step)))
+        return held[0] + (held[1] - held[0]) * amount
+    return math.sin(2 * math.pi * phase)
 
 
 def period_for_rate(rate):
@@ -33,13 +62,21 @@ def period_for_rate(rate):
 class LfoModeComponent(CustomModeComponent):
     DATA_KEY = 'paunchpad_lfo'
     MESSAGE_PREFIX = 'Paunchpad LFO'
+    shape_buttons = control_list(ButtonControl, control_count=len(SHAPES))   # the bottom row
 
     def __init__(self, *a, **k):
+        # Before the Custom mode's __init__, which loads the saved shapes.
+        self._random = random.Random()
+        self._shape = SINE
+        self._pad_shapes = [SINE] * NUM_PADS       # each LFO's own shape, for 'random'
+        self._steps = [-1] * NUM_PADS              # sample & hold / drift: the current random step
+        self._held = [(0.0, 0.0)] * NUM_PADS
         super(LfoModeComponent, self).__init__(*a, **k)
         self._rate_view = False
         self._phases = [0.0] * NUM_PADS
         self._modulated = {}          # pad -> {'parameter', 'base', 'last'} while its LFO moves a control
         self._lfo_time = self._clock()
+        self._update_shape_leds()
         self._lfo_timer = Live.Base.Timer(callback=self._tick_lfos, interval=LFO_TIMER_MS, repeat=True)
         self._lfo_timer.start()
 
@@ -70,6 +107,36 @@ class LfoModeComponent(CustomModeComponent):
             'depths' if self._rate_view else 'rates'))
         self._update_leds()
 
+    # --- Shapes: the bottom row --------------------------------------------------
+
+    @shape_buttons.pressed
+    def shape_buttons(self, button):
+        self._set_shape(button.index)
+
+    def _set_shape(self, shape):
+        self._shape = shape
+        if shape == RANDOM:                        # again: a new draw
+            self._pad_shapes = [self._random.randrange(RANDOM) for _ in range(NUM_PADS)]
+            self._show_message('Paunchpad LFO: shape: random, a different one for each LFO (press again for others)')
+        else:
+            self._show_message('Paunchpad LFO: shape: %s' % SHAPES[shape])
+        self._update_shape_leds()
+        self._save_task.restart()
+
+    def _shape_of(self, index):
+        return self._pad_shapes[index] if self._shape == RANDOM else self._shape
+
+    def _wave(self, index):
+        return wave(self._shape_of(index), self._phases[index], self._held[index])
+
+    def _update_shape_leds(self):
+        for index, button in enumerate(self.shape_buttons):
+            button.color = 'Lfo.%s%s' % (SHAPE_SKINS[index], 'On' if index == self._shape else 'Off')
+
+    def update(self):
+        super(LfoModeComponent, self).update()
+        self._update_shape_leds()
+
     def _update_link_listeners(self):
         super(LfoModeComponent, self)._update_link_listeners()
         # The linked controls move all the time: the LEDs follow the LFO timer instead.
@@ -84,6 +151,10 @@ class LfoModeComponent(CustomModeComponent):
         links = self._links[0]
         for index in range(NUM_PADS):
             self._phases[index] = (self._phases[index] + elapsed / self._period(index)) % 1.0
+            step = int(self._phases[index] * RANDOM_STEPS)
+            if step != self._steps[index]:             # sample & hold / drift: the next random value
+                self._steps[index] = step
+                self._held[index] = (self._held[index][1], self._random.uniform(-1.0, 1.0))
             self._modulate(index, links[index])
         if self.is_enabled():
             self._update_leds()
@@ -100,7 +171,7 @@ class LfoModeComponent(CustomModeComponent):
             state = self._modulated[index] = {'parameter': parameter, 'base': parameter.value, 'last': parameter.value}
         elif abs(parameter.value - state['last']) > 1e-6:
             state['base'] = parameter.value    # moved by hand (or automation): the LFO swings around it now
-        swing = 0.5 * depth * (parameter.max - parameter.min) * math.sin(2 * math.pi * self._phases[index])
+        swing = 0.5 * depth * (parameter.max - parameter.min) * self._wave(index)
         value = clamp(state['base'] + swing, parameter.min, parameter.max)
         if parameter.is_quantized:
             value = round(value)
@@ -125,21 +196,19 @@ class LfoModeComponent(CustomModeComponent):
     def _pad_level(self, index):
         value = normalized(self._target(index))
         level = MIN_BRIGHTNESS + (1.0 - MIN_BRIGHTNESS) * value ** BRIGHTNESS_CURVE
-        if not value:
-            return level
-        # Any LFO with some depth (or rate, in the rate view) visibly breathes.
+        if not self._depth(index):
+            return level                   # LFO off: a still pad, as in Custom mode
+        # A running LFO: the pad's light follows its wave (a square blinks...).
         peak = max(level, MIN_PULSE_PEAK)
-        pulse = 1.0 - PULSE * 0.5 * (1.0 - math.sin(2 * math.pi * self._phases[index]))
+        pulse = PULSE_FLOOR + (1.0 - PULSE_FLOOR) * (0.5 + 0.5 * self._wave(index))
         return MIN_BRIGHTNESS + (peak - MIN_BRIGHTNESS) * pulse
 
     def _pad_base_rgb(self, index):
-        if self._rate_view:
-            return RATE_RGB
         link = self._links[0][index]
         if liveobj_valid(link):
             rgb = self._link_colors.get(link)
             return LINKED_RGB if rgb is None else rgb
-        return DEPTH_RGB
+        return FREE_RGB
 
     def _pad_rgb(self, index):
         if not self._is_slider_page():
@@ -169,7 +238,15 @@ class LfoModeComponent(CustomModeComponent):
 
     def _save_page_extra(self, page, saved):
         saved['rates'] = [int(round(v.value)) for v in self._rates_for(page)]
+        saved['shape'] = self._shape
+        saved['shapes'] = list(self._pad_shapes)
 
     def _load_page_extra(self, page, saved):
         for index, value in enumerate(saved.get('rates', [])[:NUM_PADS]):
             self._rates_for(page)[index]._value = clamp(float(value), 0.0, 127.0)
+        if page == 0:
+            shapes = [int(s) for s in saved.get('shapes', []) if 0 <= int(s) < RANDOM]
+            if len(shapes) == NUM_PADS:
+                self._pad_shapes = shapes
+            if 0 <= int(saved.get('shape', SINE)) < len(SHAPES):
+                self._shape = int(saved.get('shape', SINE))
