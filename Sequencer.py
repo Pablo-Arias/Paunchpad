@@ -269,17 +269,19 @@ class DrumSequencerComponent(Component):
             self._update_flash_timer()
 
     def _arm_track(self):
-        # Implicit arm (like Push) while in the sequencer, so notes from the pads
-        # that sound (repeat pads; drum pads in record mode) reach the track.
+        # Arm the track while in the sequencer, so notes from the pads that sound
+        # (repeat pads; drum pads in record mode) reach it. A real arm, not Push's
+        # implicit arm: Live didn't reliably pass the notes to an implicitly armed
+        # track. A track armed by hand is left armed when leaving.
         track = self._track
         if liveobj_valid(track) and track.can_be_armed and not track.arm:
-            track.implicit_arm = True
+            track.arm = True
             self._armed_track = track
         self._disarm_other_tracks()
 
     def _disarm_track(self):
-        if liveobj_valid(self._armed_track):
-            self._armed_track.implicit_arm = False
+        if liveobj_valid(self._armed_track) and self._armed_track.can_be_armed:
+            self._armed_track.arm = False
         self._armed_track = None
         self._rearm_other_tracks()
 
@@ -1066,7 +1068,7 @@ class DrumSequencerComponent(Component):
     def disconnect(self):
         self._ramp_timer.stop()
         self._flash_timer.stop()
-        self._rearm_other_tracks()
+        self._disarm_track()
         super(DrumSequencerComponent, self).disconnect()
 
     def _on_setting_pressed(self, row, col):

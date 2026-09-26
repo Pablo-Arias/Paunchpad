@@ -27,7 +27,7 @@ session_before = dict(led.state())
 tap(cs, 'cc', 94)
 check('Sequencer button -> sequencer mode', cs._main_modes.selected_mode == 'note', cs._main_modes.selected_mode)
 check('Sequencer LED on, Session LED dim', led.get('cc', 94).get(0) == 3 and led.get('cc', 93).get(0) == 1, (led.get('cc', 94), led.get('cc', 93)))
-check('Track 1 armed in the sequencer (repeat pads need it)', T0.implicit_arm is True)
+check('Track 1 armed in the sequencer (repeat pads need it)', T0.arm is True)
 e = pads[7][0]
 check('Record off: play pad silent (not translated to the track)', e._msg_identifier == 11 and e._msg_channel == 0, (e._msg_identifier, e._msg_channel))
 check('Record off: play pad consumed by the script', e.script_forwarding == ScriptForwarding.exclusive, e.script_forwarding)
@@ -314,7 +314,7 @@ before = notes()
 tap(cs, 'cc', 10)
 check('Record toggles record mode, LED red', seq._record_mode and led.get('cc', 10).get(0) == 5, led.get('cc', 10))
 check('Record in sequencer does not start session record', not song.session_record)
-check('Record on: Track 1 armed', T0.implicit_arm is True)
+check('Record on: Track 1 armed', T0.arm is True)
 check('Record on: play pad sounds (note 36, channel 9, non-consuming)',
       (pads[7][0]._msg_identifier, pads[7][0]._msg_channel, pads[7][0].script_forwarding) == (36, 8, ScriptForwarding.non_consuming),
       (pads[7][0]._msg_identifier, pads[7][0]._msg_channel, pads[7][0].script_forwarding))
@@ -332,7 +332,7 @@ check('record when not playing adds nothing', not [n for n in clip._notes if n.p
 tap(cs, 'cc', 10)
 tap(cs, 'note', pad(7, 3))
 check('Record off: pad selects sound again', seq._selected_note == 39 and not seq._record_mode)
-check('Record off: drum pads silent again (Track 1 stays armed)', pads[7][0]._msg_identifier == 11 and T0.implicit_arm is True)
+check('Record off: drum pads silent again (Track 1 stays armed)', pads[7][0]._msg_identifier == 11 and T0.arm is True)
 clip.loop_end = 4.0
 
 # Every step pad reaches the step grid (regression: drum-note collisions)
@@ -527,7 +527,7 @@ check('repeat pads play the selected sound on channels 10-13',
       [(e._msg_identifier, e._msg_channel) for e in rp] == [(38, 9), (38, 10), (38, 11), (38, 12)],
       [(e._msg_identifier, e._msg_channel) for e in rp])
 check('repeat pads sound on the track (non-consuming)', all(e.script_forwarding == ScriptForwarding.non_consuming for e in rp))
-check('with Record off, Track 1 is armed so the repeat pads are heard', not seq._record_mode and T0.implicit_arm is True)
+check('with Record off, Track 1 is armed so the repeat pads are heard', not seq._record_mode and T0.arm is True)
 for cc, rate, name in ((4, 0.5, '1/8'), (5, 1.0 / 3, '1/8T'), (6, 0.25, '1/16'), (7, 0.125, '1/32')):
     press(cs, 'note', pad(7, cc))
     check('hold %s pad -> Note Repeat on at %s' % (name, name), nr.enabled and abs(nr.repeat_rate - rate) < 1e-9, (nr.enabled, nr.repeat_rate))
@@ -560,7 +560,7 @@ T[6].input_routing_type = M.LiveObj(display_name='Keystation 49')
 tap(cs, 'cc', 94)
 check('drum sequencer disarms other armed tracks listening to the Launchpad', not T[4].arm and not T[5].arm, (T[4].arm, T[5].arm))
 check('...but not tracks listening to another input', T[6].arm is True)
-check('...and keeps its own track implicitly armed', T0.implicit_arm is True)
+check('...and keeps its own track armed', T0.arm is True)
 tap(cs, 'cc', 93)
 check('leaving the sequencer re-arms them', T[4].arm and T[5].arm and T[6].arm, (T[4].arm, T[5].arm, T[6].arm))
 song.record_mode = True
@@ -569,6 +569,10 @@ check('while recording, armed tracks are left alone', T[4].arm and T[5].arm)
 tap(cs, 'cc', 93)
 song.record_mode = False
 T[4].arm = T[5].arm = T[6].arm = False
+T0.arm = True                      # armed by hand before entering
+tap(cs, 'cc', 94); tap(cs, 'cc', 93)
+check('a drum track armed by hand stays armed after leaving', T0.arm is True)
+T0.arm = False
 tap(cs, 'cc', 94); tap(cs, 'note', pad(7, 2))
 
 # The lock survives other modes
@@ -639,7 +643,7 @@ release(cs, 'note', pad(6, 4)); tap(cs, 'cc', 94); tap(cs, 'note', pad(7, 2))
 # Leaving
 tap(cs, 'cc', 93)
 check('Session button -> session mode', cs._main_modes.selected_mode == 'session')
-check('Track 1 implicit arm released', T0.implicit_arm is False)
+check('Track 1 disarmed on leaving', T0.arm is False)
 check('pads restored to programmer notes', all(pads[r][cc]._msg_identifier == pad(r, cc) and pads[r][cc]._msg_channel == 0 for r in range(8) for cc in range(8)))
 check('pad forwarding restored', pads[7][0].script_forwarding == ScriptForwarding.exclusive, pads[7][0].script_forwarding)
 check('session pad LED back (T0 slot1 clip)', any(led.get('note', 81).values()), led.get('note', 81))
