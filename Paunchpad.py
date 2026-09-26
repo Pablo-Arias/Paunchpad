@@ -149,6 +149,7 @@ class Paunchpad(ControlSurface):
         self._create_lfo_mode()
         # A Custom mode pad on a control an LFO moves: it moves where the LFO swings around.
         self._custom._centre_for = self._lfo.centre_for
+        self._lfo._custom_links = lambda: self._custom._links[0]
         self._create_note_mode()
         self._create_main_modes()
 

@@ -209,7 +209,12 @@ class LfoModeComponent(CustomModeComponent):
     def _period(self, index):
         return period_for_rate(self._rates_for(0)[index].value)
 
+    _custom_links = None    # set by the script: Custom mode's links (page 1)
+
     def _on_quantize_tapped(self):
+        if self.duplicate_button.is_pressed:
+            self._copy_custom_links()
+            return
         self._rate_view = not self._rate_view
         self._stop_all_ramps()
         self._show_message('Paunchpad LFO: %s (tap Quantise for %s)' % (
@@ -246,6 +251,21 @@ class LfoModeComponent(CustomModeComponent):
     def update(self):
         super(LfoModeComponent, self).update()
         self._update_shape_leds()
+
+    def _copy_custom_links(self):
+        """Duplicate + Quantise: each pad linked in Custom mode gets the same control
+        here (its depth stays as it is: 0 = off until you raise it)."""
+        links = self._custom_links() if self._custom_links else []
+        copied = 0
+        for index, link in enumerate(links[:NUM_PADS]):
+            if liveobj_valid(link):
+                self._links[0][index] = link
+                copied += 1
+        self._show_message('Paunchpad LFO: %d pad(s) linked to the same controls as in Custom mode%s' % (
+            copied, '' if copied else ' (link pads there first)'))
+        self._update_link_listeners()
+        self._save_task.restart()
+        self._update_leds()
 
     def _update_link_listeners(self):
         super(LfoModeComponent, self)._update_link_listeners()

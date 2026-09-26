@@ -225,6 +225,18 @@ press(cs, 'cc', SHIFT); tap(cs, 'cc', 95); release(cs, 'cc', SHIFT); H.tick(cs, 
 lfo._values[0][0]._value = 30.0
 lfo._shape = 7                                           # back to random (the same draw), for the saving checks
 
+# Duplicate + Quantise: copy Custom mode's links
+send = T[4].mixer_device.sends[1]
+cust._links[0][10] = send; cust._links[0][20] = filt
+lfo._links[0][10] = None; lfo._links[0][21] = cutoff_keep = T[3].mixer_device.volume
+d10 = depth(1, 2)
+press(cs, 'cc', DUP); tap(cs, 'cc', QUANT); release(cs, 'cc', DUP)
+check('Duplicate + Quantise: LFO pads get Custom mode\'s links (others kept; depth untouched; view unchanged)',
+      lfo._links[0][10] is send and lfo._links[0][20] is filt and lfo._links[0][0] is vol and lfo._links[0][21] is cutoff_keep
+      and depth(1, 2) == d10 and not lfo._rate_view and 'linked to the same controls' in c.messages[-1], c.messages[-1:])
+lfo._links[0][10] = lfo._links[0][20] = lfo._links[0][21] = None; cust._links[0][10] = cust._links[0][20] = None
+lfo._update_link_listeners()
+
 # Saved in the Live Set, with the rates, separately from Custom mode
 lfo._rates_for(0)[9]._value = 100.0
 lfo._save()
