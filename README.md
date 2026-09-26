@@ -659,3 +659,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `2b53e23` | Melodic: fix Shift staying "held" after Shift + Custom (page taps kept randomising) |
 | `dc59006` | Custom mode: pads lit with exact RGB, same hue at every value |
 | `30f9050` | Custom mode: buttons below the pads no longer select tracks after coming from a fader mode |
+| `ee4e745` | Sequencers stay on their track when tracks are moved; locks saved when tracks change |
