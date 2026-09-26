@@ -566,11 +566,11 @@ cd tests
 /opt/local/bin/python3.11 test_session.py     # session mode: 95 checks
 /opt/local/bin/python3.11 test_sequencer.py   # drum sequencer: 257 checks
 /opt/local/bin/python3.11 test_melodic.py     # melodic sequencer: 158 checks
-/opt/local/bin/python3.11 test_live_setup.py  # the five sequencers together: 49 checks
+/opt/local/bin/python3.11 test_live_setup.py  # the five sequencers together: 51 checks
 /opt/local/bin/python3.11 test_custom.py      # Custom mode: 67 checks
 ```
 
-Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE_APP` if Live isn't in `/Applications/Ableton Live 12 Suite.app`. The tests don't replace trying it on the device: real timing and audio only happen in Live.
+Like Live, the mock refuses changes to the Set made from inside a notification ("Changes cannot be triggered by notifications": arm, mute, parameter values, loops…; view changes such as selection are allowed), and each test file ends by printing how many it caught. Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE_APP` if Live isn't in `/Applications/Ableton Live 12 Suite.app`. The tests don't replace trying it on the device: real timing and audio only happen in Live.
 
 ---
 

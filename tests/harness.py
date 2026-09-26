@@ -10,6 +10,15 @@ logging.basicConfig(level=logging.WARNING)
 ERRORS = []
 
 
+def _report_notification_violations():
+    # Changes Live would refuse ("Changes cannot be triggered by notifications").
+    print('notification violations:', len(M.VIOLATIONS), sorted(set(M.VIOLATIONS)))
+
+
+import atexit
+atexit.register(_report_notification_violations)
+
+
 def _capture_excepthook(*exc):
     ERRORS.append(''.join(traceback.format_exception(*exc)))
 

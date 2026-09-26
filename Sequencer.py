@@ -251,6 +251,8 @@ class DrumSequencerComponent(Component):
         # Live doesn't allow changes from inside a notification: re-arm from a task.
         self._implicit_arm_task = self._tasks.add(task.run(self._reapply_implicit_arm))
         self._implicit_arm_task.kill()
+        self._sync_arm_task = self._tasks.add(task.run(self._sync_arm))
+        self._sync_arm_task.kill()
         self.__on_tracks_changed.subject = self.song
         self.__on_selected_track_changed.subject = self.song.view
         self.__on_song_is_playing_changed.subject = self.song
@@ -366,7 +368,7 @@ class DrumSequencerComponent(Component):
                                % (track.name, self._track.name if liveobj_valid(self._track) else '-'))
             return
         self._locked_track = track
-        save_lock(self.song, self._lock_key, track)
+        save_lock(self.song, self._lock_key, track)   # track data may be set in a notification
         self._update_target_track()
         self._select_initial_pattern()
         self._show_message('Paunchpad drum sequencer: track "%s"' % track.name)
@@ -392,8 +394,6 @@ class DrumSequencerComponent(Component):
             track = tracks[self._target_track_index] if len(tracks) > self._target_track_index else None
             self._locked_track = track
         if track != self._track:
-            if self._armed_track is not None:
-                self._disarm_track()
             self._track = track
             self.__on_devices_changed.subject = track
             self.__on_track_color_changed.subject = track
@@ -401,8 +401,18 @@ class DrumSequencerComponent(Component):
             self.__on_playing_slot_index_changed.subject = track
             self._update_drum_rack()
             self._update_clip_slots()
-            if self.is_enabled():
-                self._arm_track()
+            # Moving the arm changes the Set, which Live refuses from inside a
+            # notification (selecting a track, moving tracks): it follows from a task.
+            self._sync_arm_task.restart()
+
+    def _sync_arm(self):
+        """While shown, the (implicit) arm goes with the sequencer's current track."""
+        if not self.is_enabled():
+            return
+        if self._armed_track is not None and self._armed_track != self._track:
+            self._disarm_track()
+        if self._armed_track is None:
+            self._arm_track()
 
     @listens('devices')
     def __on_devices_changed(self):

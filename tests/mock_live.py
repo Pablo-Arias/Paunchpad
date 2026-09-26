@@ -54,6 +54,17 @@ class Fallback(object):
     def __repr__(self): return '<Fallback %s>' % self._n
 
 
+# Live refuses changes to the Set made from inside a notification ("Changes
+# cannot be triggered by notifications"): the mock does too, and records each
+# one. View changes (selection, the blue hand) are allowed, as in Live.
+RESTRICTED_IN_NOTIFICATIONS = frozenset((
+    'arm', 'implicit_arm', 'mute', 'solo', 'value', 'loop_start', 'loop_end', 'start_marker', 'end_marker',
+    'color', 'name', 'tempo', 'root_note', 'scale_name', 'scale_mode', 'enabled', 'repeat_rate'))
+NOTIFYING = [0]
+STRICT_NOTIFICATIONS = [True]
+VIOLATIONS = []
+
+
 class LiveObj(object):
     # None = any property is listenable; otherwise only these (as in Live's API).
     LISTENABLE = None
@@ -87,13 +98,21 @@ class LiveObj(object):
         return Fallback(name=type(self).__name__ + '.' + name)
 
     def __setattr__(self, name, value):
+        if name in RESTRICTED_IN_NOTIFICATIONS and NOTIFYING[0] and STRICT_NOTIFICATIONS[0]:
+            VIOLATIONS.append('%s.%s' % (type(self).__name__, name))
+            raise RuntimeError('Changes cannot be triggered by notifications. You will need to defer your response.')
         object.__setattr__(self, name, value)
         if not name.startswith('_'):
             self.notify(name)
 
     def notify(self, prop):
-        for f in list(self._listeners[prop]):
-            f()
+        # Like Live: a script can't change the Live Set from inside a notification.
+        NOTIFYING[0] += 1
+        try:
+            for f in list(self._listeners[prop]):
+                f()
+        finally:
+            NOTIFYING[0] -= 1
 
 
 class Parameter(LiveObj):

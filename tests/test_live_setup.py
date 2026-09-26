@@ -120,6 +120,10 @@ tap(cs, 'cc', 93)
 
 # Track locks are saved in the Set
 tap(cs, 'cc', 94); song.view.selected_track = T[6]
+check('selecting a track in drum A: the sequencer moves to it at once', cs._drum_sequencers['note']._track is T[6])
+H.tick(cs, 2)
+check('...and the arm follows right after (not inside Live\'s notification)', T[6].implicit_arm and not any(t.implicit_arm for t in T[:6]),
+      [t.name for t in T if t.implicit_arm])
 tap(cs, 'cc', 97); song.view.selected_track = T[7]
 tap(cs, 'cc', 93)
 check('locks saved as tags on the tracks', T[6].get_data('paunchpad_sequencers', '') == 'note' and T[7].get_data('paunchpad_sequencers', '') == 'sequencer',
