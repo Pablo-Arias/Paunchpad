@@ -14,6 +14,7 @@ from novation.util import find_nearest_color, get_midi_color_value_for_track
 
 from .ParameterControl import ParameterRamp
 from .TrackLocks import save_lock, saved_lock
+from .Automation import RAINBOW_FRAME_MS, AutomationRecorder, chain_parameters, copy_range, rainbow_rgb
 
 logger = logging.getLogger(__name__)
 
@@ -195,13 +196,17 @@ class DrumSequencerComponent(Component):
     shift_button = ButtonControl(color='DefaultButton.Off', pressed_color='DefaultButton.Off')
     play_button = ButtonControl()
     record_button = ButtonControl()
+    automation_button = ButtonControl()      # Shift + Record: record automation on / off
     prev_page_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
     next_page_button = ButtonControl(color='Session.Navigation', pressed_color='Session.NavigationPressed')
 
     @depends(device_provider=None, show_message=None)
     def __init__(self, target_track_index=0, device_provider=None, note_repeat=None, clock=time.time,
-                 show_message=None, lock_key=None, *a, **k):
+                 show_message=None, lock_key=None, send_midi=None, *a, **k):
         super(DrumSequencerComponent, self).__init__(*a, **k)
+        self._send_midi = send_midi or (lambda *a: None)
+        self._rainbow_pads = {}           # pad (row, col) -> LFO phase, for automated parameters
+        self._rainbow_timer = Live.Base.Timer(callback=self._on_rainbow_frame, interval=RAINBOW_FRAME_MS, repeat=True)
         self._lock_key = lock_key     # name its track lock is saved under in the Live Set
         self._device_provider = device_provider
         self._show_message = show_message or (lambda *a: None)
@@ -253,6 +258,10 @@ class DrumSequencerComponent(Component):
         self._implicit_arm_task.kill()
         self._sync_arm_task = self._tasks.add(task.run(self._sync_arm))
         self._sync_arm_task.kill()
+        # Shift + Record: moves of the sound controls and throw pads are recorded
+        # into the pattern clip as automation (clip envelopes) while it plays.
+        self._automation_record = False
+        self._automation = AutomationRecorder()
         self.__on_tracks_changed.subject = self.song
         self.__on_selected_track_changed.subject = self.song.view
         self.__on_song_is_playing_changed.subject = self.song
@@ -652,8 +661,12 @@ class DrumSequencerComponent(Component):
             self._refresh_notes()
 
     def _remove_pitch_everywhere(self, pitch):
-        if liveobj_valid(self._clip):
-            self._clip.remove_notes_extended(pitch, 1, self._pattern_start(), NUM_STEPS * self.step_length)
+        # The whole clip, every page (it only covered the 32 steps shown).
+        clip = self._clip
+        if liveobj_valid(clip):
+            start = min(clip.start_marker, clip.loop_start, 0.0)
+            end = max(clip.end_marker, clip.loop_end)
+            clip.remove_notes_extended(pitch, 1, start, end - start + 1.0)
             self._refresh_notes()
 
     def _toggle_notes(self, step, pitches):
@@ -702,6 +715,8 @@ class DrumSequencerComponent(Component):
             for n in notes)
         self._remove_notes(target)
         self._clip.add_new_notes(specs)
+        # ...and the automation of every sound over that step.
+        copy_range(self._clip, self._all_sound_parameters(), self._step_time(source), self._step_time(target), self.step_length)
         self._refresh_notes()
 
     # --- Pad roles --------------------------------------------------------
@@ -800,10 +815,13 @@ class DrumSequencerComponent(Component):
             self._held_repeat_pads.remove(col)
             self._update_note_repeat()
         self._end_throw(row, col)
-        self._ramps.pop((row, col), None)
+        ramp = self._ramps.pop((row, col), None)
+        if ramp is not None:
+            self._automation.forget(ramp._parameter)
         if not self._ramps:
             self._ramp_task.kill()
-            self._ramp_timer.stop()
+            if not self._automation_timer_needed():
+                self._ramp_timer.stop()
         self._update_leds()
 
     def _on_step_pressed(self, step):
@@ -865,7 +883,9 @@ class DrumSequencerComponent(Component):
             self._edited_steps.add(step)
             return
         if self.clear_button.is_pressed:
+            # Clear + drum pad: all of that sound's notes, and all of its automation.
             self._remove_pitch_everywhere(note)
+            self._clear_sound_automation(note)
         self._held_notes.append(note)
         if self._record_mode:
             self._record_note(note, velocity)
@@ -911,6 +931,14 @@ class DrumSequencerComponent(Component):
 
     # --- Throw pads (send the selected sound to a Drum Rack return chain) ----
 
+    def _clear_sound_automation(self, note):
+        rack = self._drum_rack
+        pad = rack.drum_pads[note] if rack is not None else None
+        chain = pad.chains[0] if liveobj_valid(pad) and pad.chains else None
+        cleared = AutomationRecorder.clear(self._clip, chain_parameters(chain))
+        if cleared:
+            self._show_message('Paunchpad: %s: notes and %d automation(s) deleted' % (pad.name, cleared))
+
     def _selected_chain(self):
         rack = self._drum_rack
         pad = rack.drum_pads[self._selected_note] if rack is not None else None
@@ -936,8 +964,15 @@ class DrumSequencerComponent(Component):
         if not liveobj_valid(send):
             self._explain_throw_setup(col)
             return
+        if self._automation_record:
+            self._automation.prepare(self._clip, send)
+        else:
+            self._delete_automation_played_by_hand(send)
         self._throws[(row, col)] = (send, send.value)
         send.value = self._throw_level(send, velocity)
+        self._record_automation(send)
+        if self._automation_record:
+            self._ramp_timer.start()          # keeps writing the level while held
 
     def _end_throw(self, row, col):
         throw = self._throws.pop((row, col), None)
@@ -945,6 +980,8 @@ class DrumSequencerComponent(Component):
             send, value = throw
             if liveobj_valid(send):
                 send.value = value
+                self._record_automation(send)     # back down, from here on
+                self._automation.forget(send)
 
     def _end_all_throws(self):
         for pad in list(self._throws):
@@ -958,9 +995,18 @@ class DrumSequencerComponent(Component):
             return
         if send in self._latched_sends:
             send.value = self._latched_sends.pop(send)
+            self._record_automation(send)
+            self._automation.forget(send)
         else:
+            if self._automation_record:
+                self._automation.prepare(self._clip, send)
+            else:
+                self._delete_automation_played_by_hand(send)
             self._latched_sends[send] = send.value
             send.value = self._throw_level(send, velocity)
+            self._record_automation(send)
+            if self._automation_record:
+                self._ramp_timer.start()
 
     def _throw_color(self, row, col):
         if (row, col) in self._throws:
@@ -1108,10 +1154,21 @@ class DrumSequencerComponent(Component):
     def _on_control_pressed(self, button, row, col):
         index, direction = self._control_for_pad(row, col)
         parameter = self._controlled_parameter(index)
-        if parameter is not None:
-            self._ramps[(row, col)] = ParameterRamp(parameter, direction, button.velocity, self._clock())
-            self._ramp_task.restart()
-            self._ramp_timer.start()
+        if parameter is None:
+            return
+        if self.clear_button.is_pressed:
+            # Clear + control pad: delete this parameter's automation (the selected sound's).
+            cleared = AutomationRecorder.clear(self._clip, [parameter])
+            self._show_message('Paunchpad: %s automation %s' % (parameter.name, 'deleted' if cleared else 'not found in this pattern'))
+            return
+        if self._automation_record:
+            self._automation.prepare(self._clip, parameter)
+        else:
+            self._delete_automation_played_by_hand(parameter)
+        self._ramps[(row, col)] = ParameterRamp(parameter, direction, button.velocity, self._clock())
+        self._record_automation(parameter)
+        self._ramp_task.restart()
+        self._ramp_timer.start()
 
     def _tick_ramps(self):
         # Called by the fast timer and, as a fallback, by the component's tasks.
@@ -1119,6 +1176,43 @@ class DrumSequencerComponent(Component):
         now = self._clock()
         for ramp in list(self._ramps.values()):
             ramp.tick(now)
+            self._record_automation(ramp._parameter)
+        # Held and latched throws keep writing their level while recording.
+        for send, _ in list(self._throws.values()):
+            self._record_automation(send)
+        for send in list(self._latched_sends):
+            self._record_automation(send)
+
+    def _delete_automation_played_by_hand(self, parameter):
+        # Not recording: playing an automated parameter by hand takes it over, and
+        # its automation is deleted.
+        if AutomationRecorder.clear(self._clip, [parameter]):
+            self._show_message('Paunchpad: %s played by hand: its automation is deleted' % parameter.name)
+
+    def _all_sound_parameters(self):
+        rack = self._drum_rack
+        if rack is None:
+            return []
+        return [p for pad in rack.drum_pads if liveobj_valid(pad) and pad.chains for p in chain_parameters(pad.chains[0])]
+
+    def _record_automation(self, parameter):
+        if self._automation_record:
+            self._automation.write(self._clip, parameter)
+
+    def _automation_timer_needed(self):
+        return bool(self._ramps) or (self._automation_record and bool(self._throws or self._latched_sends))
+
+    @automation_button.pressed
+    def automation_button(self, _):
+        self._automation_record = not self._automation_record
+        self._show_message('Paunchpad: record automation %s%s' % (
+            'on' if self._automation_record else 'off',
+            ' - sound controls and throws are recorded into the playing pattern' if self._automation_record else ''))
+        if self._automation_timer_needed():
+            self._ramp_timer.start()
+        elif not self._ramps:
+            self._ramp_timer.stop()
+        self._update_leds()
 
     def _stop_ramps(self):
         self._ramps = {}
@@ -1126,6 +1220,7 @@ class DrumSequencerComponent(Component):
         self._ramp_timer.stop()
 
     def disconnect(self):
+        self._rainbow_timer.stop()
         self._ramp_timer.stop()
         self._flash_timer.stop()
         self._disarm_track()
@@ -1374,7 +1469,12 @@ class DrumSequencerComponent(Component):
         self.right_button.enabled = self._base_note < MAX_BASE_NOTE
         self.left_button.enabled = self._base_note > 0
         self.play_button.color = 'Transport.PlayOn' if self.song.is_playing else 'Transport.PlayOff'
-        self.record_button.color = 'Recording.On' if self._record_mode else 'Recording.Off'
+        self._update_rainbow_pads()
+        if self._automation_record:
+            # Recording automation: Record pulses (orange, or red if notes record too).
+            self.record_button.color = pulse(Rgb.RED.midi_value if self._record_mode else Rgb.ORANGE.midi_value)
+        else:
+            self.record_button.color = 'Recording.On' if self._record_mode else 'Recording.Off'
         self.prev_page_button.enabled = self._page > 0
         self.next_page_button.enabled = self._page < self._num_pages() - 1
 
@@ -1397,6 +1497,57 @@ class DrumSequencerComponent(Component):
         if role == 'throw':
             return self._throw_color(row, col)
         return BLACK
+
+    # --- Automated parameters glow (rainbow LFO) ------------------------------
+
+    def _automated_pads(self):
+        """Sound control and throw pads whose parameter has automation in the pattern."""
+        pads = {}
+        if not liveobj_valid(self._clip):
+            return pads
+        for row in range(8):
+            for col in CONTROL_COLUMNS:
+                if (row, col) in self._ramps or (row, col) in self._throws:
+                    continue                          # held: stays white
+                role = self._pad_role(row, col)
+                if role == 'control':
+                    parameter = self._controlled_parameter(self._control_for_pad(row, col)[0])
+                elif role == 'throw':
+                    parameter = self._throw_send(col)
+                else:
+                    continue
+                if parameter is not None and AutomationRecorder.envelope(self._clip, parameter) is not None:
+                    pads[(row, col)] = (row * 4 + col) / 16.0     # each pad a little out of phase
+        return pads
+
+    def _update_rainbow_pads(self):
+        pads = self._automated_pads() if self.is_enabled() else {}
+        for pad in set(self._rainbow_pads) - set(pads):
+            self._pad_colors.pop(pad, None)          # back to its normal colour
+        changed = set(pads) != set(self._rainbow_pads)
+        self._rainbow_pads = pads
+        if changed and self.is_enabled():
+            track_color = self._track_color()
+            for button in self.matrix:
+                if button.coordinate not in self._pad_colors:
+                    color = self._pad_color(button.coordinate[0], button.coordinate[1], track_color)
+                    self._pad_colors[button.coordinate] = color
+                    button.color = color
+        if pads:
+            self._rainbow_timer.start()
+            self._on_rainbow_frame()
+        else:
+            self._rainbow_timer.stop()
+
+    def _on_rainbow_frame(self):
+        if not self._rainbow_pads or not self.is_enabled():
+            self._rainbow_timer.stop()
+            return
+        now = time.time()
+        specs = []
+        for (row, col), phase in self._rainbow_pads.items():
+            specs.extend((3, pad_note(row, col)) + rainbow_rgb(now, phase))
+        self._send_midi((240, 0, 32, 41, 2, 14, 3) + tuple(specs) + (247,))
 
     def _control_color(self, row, col):
         index, direction = self._control_for_pad(row, col)

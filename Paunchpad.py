@@ -374,6 +374,7 @@ class Paunchpad(ControlSurface):
             is_enabled=False,
             target_track_index=track_index,
             lock_key=mode,
+            send_midi=self._send_midi,
             note_repeat=self._c_instance.note_repeat,
             layer=Layer(
                 matrix='clip_launch_matrix',
@@ -387,6 +388,7 @@ class Paunchpad(ControlSurface):
                 shift_button='shift_button',
                 play_button='play_button',
                 record_button='record_button',
+                automation_button='record_button_with_shift',
                 prev_page_button='left_button_with_shift',
                 next_page_button='right_button_with_shift'))
 

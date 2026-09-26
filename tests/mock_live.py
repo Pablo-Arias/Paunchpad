@@ -195,6 +195,41 @@ class Clip(LiveObj):
         self._notes_changed()
     def duplicate_loop(self): self.doubled = True
 
+    # --- Clip automation (envelopes), as in Live's API
+    def _envelopes(self):
+        return self.__dict__.setdefault('_envelope_map', {})
+
+    def automation_envelope(self, parameter):
+        return self._envelopes().get(id(parameter))
+
+    def create_automation_envelope(self, parameter):
+        envelope = self._envelopes().get(id(parameter))
+        if envelope is None:
+            envelope = self._envelopes()[id(parameter)] = Envelope(parameter.value)
+        return envelope
+
+    def clear_envelope(self, parameter):
+        self._envelopes().pop(id(parameter), None)
+
+    def clear_all_envelopes(self):
+        self._envelopes().clear()
+
+
+class Envelope(object):
+    """A clip envelope: a starting value (the parameter's when it was created) and steps."""
+    def __init__(self, initial):
+        self.initial = initial
+        self.steps = {}                  # start time -> (duration, value)
+
+    def insert_step(self, time, duration, value):
+        self.steps[round(time, 6)] = (duration, value)
+
+    def value_at_time(self, time):
+        for start, (duration, value) in self.steps.items():
+            if start <= time < start + duration:
+                return value
+        return self.initial
+
 
 class ClipSlot(LiveObj):
     def __init__(self, track, has_clip=False, color=0xFF0000):

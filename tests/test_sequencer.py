@@ -657,6 +657,107 @@ press(cs, 'note', pad(6, 4)); tap(cs, 'cc', 93)
 check('leaving the sequencer mid-throw restores the send', send1.value == 0.1, send1.value)
 release(cs, 'note', pad(6, 4)); tap(cs, 'cc', 94); tap(cs, 'note', pad(7, 2))
 
+# Recording automation (Shift + Record): sound controls and throws into the pattern clip
+seq._clock = lambda: now[0]
+pclip = seq._clip
+pclip.is_playing = True; pclip.playing_position = 0.0
+def tick_at(position):
+    pclip.playing_position = position; now[0] += 0.03; timer.callback()
+press(cs, 'cc', 90); tap(cs, 'cc', 10); release(cs, 'cc', 90)
+check('Shift + Record: record automation on (Record pulses orange)', seq._automation_record and led.get('cc', 10).get(2) is not None,
+      led.get('cc', 10))
+freq = param(38, 'Filter Freq'); freq.value = 0.5
+press(cs, 'note', pad(4, 5), 127)
+env = pclip.automation_envelope(freq)
+check('holding a sound control while the pattern plays creates its envelope, from the untouched value',
+      env is not None and env.initial == 0.5, env and env.initial)
+for i in range(1, 9): tick_at(i * 0.0625)
+release(cs, 'note', pad(4, 5))
+values = [env.value_at_time(i * 0.0625 + 0.01) for i in range(9)]
+check('...and writes its value at the playhead as it moves (rising)', all(b >= a_ for a_, b in zip(values, values[1:])) and values[-1] > 0.5,
+      [round(v_, 3) for v_ in values])
+check('...only while touched: later in the pattern it keeps the untouched value', env.value_at_time(3.0) == 0.5)
+res = param(38, 'Filter Res'); res.value = 0.2
+pclip.is_playing = False
+press(cs, 'note', pad(4, 7), 127); tick_at(1.0); release(cs, 'note', pad(4, 7))
+check('pattern not playing: nothing is recorded', not (pclip.automation_envelope(res) and pclip.automation_envelope(res).steps))
+pclip.is_playing = True
+press(cs, 'note', pad(4, 7), 127); tick_at(1.0); tick_at(1.0625); release(cs, 'note', pad(4, 7))
+check('Filter Res recorded too', pclip.automation_envelope(res) is not None and pclip.automation_envelope(res).steps)
+send1.value = 0.1
+pclip.playing_position = 2.0
+press(cs, 'note', pad(6, 4), 127)
+for i in range(1, 4): tick_at(2.0 + i * 0.0625)
+tick_at(2.25); release(cs, 'note', pad(6, 4))
+senv = pclip.automation_envelope(send1)
+check('a throw records the send up while held...', senv is not None and senv.value_at_time(2.01) == 1.0 and senv.value_at_time(2.13) == 1.0,
+      senv and sorted(senv.steps.items()))
+check('...and back down where it was released', senv.value_at_time(2.26) == 0.1 and senv.value_at_time(0.5) == 0.1)
+other = pclip.create_automation_envelope(param(36, 'Filter Freq'))
+press(cs, 'cc', 60); tap(cs, 'note', pad(4, 5)); release(cs, 'cc', 60)
+check('Clear + a sound control: that parameter\'s automation deleted, the others kept',
+      pclip.automation_envelope(freq) is None and pclip.automation_envelope(res) is not None and pclip.automation_envelope(send1) is not None,
+      c.messages[-1:])
+tap(cs, 'note', step_pad(3))                                   # a note of sound 38
+press(cs, 'cc', 60); tap(cs, 'note', pad(7, 2)); release(cs, 'cc', 60)
+check('Clear + drum pad: all its notes and all its automation deleted',
+      38 not in [n.pitch for n in pclip._notes] and pclip.automation_envelope(res) is None and pclip.automation_envelope(send1) is None,
+      c.messages[-1:])
+check('...other sounds\' automation kept', pclip.automation_envelope(param(36, 'Filter Freq')) is other)
+press(cs, 'cc', 90); tap(cs, 'cc', 10); release(cs, 'cc', 90)
+freq.value = 0.5
+press(cs, 'note', pad(4, 5), 127); tick_at(3.0); release(cs, 'note', pad(4, 5))
+check('Shift + Record again: off, moves are no longer recorded', not seq._automation_record and pclip.automation_envelope(freq) is None)
+check('...Record back to its normal colour', led.get('cc', 10).get(2) is None or led.get('cc', 10).get(0) is not None)
+# Automated parameters glow (rainbow LFO); playing one by hand deletes its automation;
+# Duplicate + step copies automation
+def rgb_of(note):
+    last = None
+    for msg in c.sent:
+        if len(msg) > 8 and tuple(msg[:7]) == (240, 0, 32, 41, 2, 14, 3):
+            specs = msg[7:-1]
+            for i in range(0, len(specs), 5):
+                if specs[i] == 3 and specs[i + 1] == note:
+                    last = tuple(specs[i + 2:i + 5])
+    return last
+press(cs, 'cc', 90); tap(cs, 'cc', 10); release(cs, 'cc', 90)          # record automation on
+freq.value = 0.5
+press(cs, 'note', pad(4, 5), 127)
+for i in range(1, 5): tick_at(i * 0.0625)
+release(cs, 'note', pad(4, 5))
+seq._update_leds()
+check('an automated parameter\'s pads (- and +) light with the rainbow LFO (RGB)',
+      set(seq._rainbow_pads) == {(4, 4), (4, 5)} and rgb_of(pad(4, 4)) is not None and rgb_of(pad(4, 5)) is not None, sorted(seq._rainbow_pads))
+check('...the rainbow runs on its own timer', seq._rainbow_timer.running)
+first = rgb_of(pad(4, 5))
+import time as _t
+_t.sleep(0.12); seq._on_rainbow_frame()
+check('...its colour keeps changing (a sine LFO per colour)', rgb_of(pad(4, 5)) != first and all(0 <= v_ <= 127 for v_ in rgb_of(pad(4, 5))),
+      (first, rgb_of(pad(4, 5))))
+check('...pads without automation are not in the rainbow', (4, 6) not in seq._rainbow_pads)
+from Paunchpad.Automation import rainbow_rgb
+check('the LFO: three sines a third of a cycle apart (red peak -> green peak -> blue peak)',
+      rainbow_rgb(0.25 / 1.5)[0] == 127 and rainbow_rgb((0.25 - 1 / 3.0) / 1.5 + 2)[1] == 127, (rainbow_rgb(0.25 / 1.5), rainbow_rgb((0.25 - 1 / 3.0) / 1.5 + 2)))
+env_before = pclip.automation_envelope(freq)
+src_values = [env_before.value_at_time(0.0625 * k + 0.03) for k in range(4)]
+tap(cs, 'note', step_pad(0))                                            # a note of 38 on step 1
+press(cs, 'cc', 50); tap(cs, 'note', step_pad(0)); tap(cs, 'note', step_pad(8)); release(cs, 'cc', 50)
+check('Duplicate + step, then another step: the automation over the step is copied too',
+      [env_before.value_at_time(2.0 + 0.0625 * k + 0.03) for k in range(4)] == src_values, ([round(v_, 3) for v_ in src_values],
+      [round(env_before.value_at_time(2.0 + 0.0625 * k + 0.03), 3) for k in range(4)]))
+press(cs, 'cc', 90); tap(cs, 'cc', 10); release(cs, 'cc', 90)          # record automation off
+press(cs, 'note', pad(4, 4), 127); release(cs, 'note', pad(4, 4))
+check('recording off: playing an automated parameter by hand deletes its automation',
+      pclip.automation_envelope(freq) is None and 'played by hand' in c.messages[-1], c.messages[-1:])
+seq._update_leds()
+check('...and its pads stop glowing, back to blue / red', (4, 4) not in seq._rainbow_pads and not seq._rainbow_timer.running
+      and led.get('note', pad(4, 4)).get(0) == 41, led.get('note', pad(4, 4)))
+senv = pclip.create_automation_envelope(send1); senv.insert_step(0.0, 1.0, 0.8)
+press(cs, 'note', pad(6, 4), 127); release(cs, 'note', pad(6, 4))
+check('...the same for a throw pad on an automated send', pclip.automation_envelope(send1) is None)
+pclip.is_playing = False
+tap(cs, 'note', pad(7, 2))
+
 # Leaving
 tap(cs, 'cc', 93)
 check('Session button -> session mode', cs._main_modes.selected_mode == 'session')
