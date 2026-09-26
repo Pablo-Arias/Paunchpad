@@ -393,7 +393,11 @@ class Paunchpad(ControlSurface):
                 shift_button='shift_button',
                 clear_button='clear_button',
                 duplicate_button='duplicate_button',
-                quantize_button='quantize_button'))
+                quantize_button='quantize_button',
+                # Above the mixer's layers: entering from a fader mode switches the
+                # mixer back to track select after this layer is added, and it would
+                # otherwise take the buttons below the pads back (selecting tracks).
+                priority=1))
 
     def _create_main_modes(self):
         # Top row mode buttons: Session, then one sequencer per button (see

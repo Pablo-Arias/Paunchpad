@@ -221,6 +221,16 @@ for cc, mode in ((2, 'mute'), (3, 'solo'), (1, 'arm')):
     check('%s from Custom mode -> session, track buttons %s tracks' % (mode.title(), mode), cs._main_modes.selected_mode == 'session' and cs._mixer_modes.selected_mode != 'track_select',
           (cs._main_modes.selected_mode, cs._mixer_modes.selected_mode))
     tap(cs, 'cc', cc)
+# Entering Custom mode from any mixer mode keeps the column buttons (they
+# used to select tracks after coming from a fader mode)
+for cc, mode in ((4, 'volume'), (5, 'pan'), (6, 'sends'), (7, 'device'), (2, 'mute'), (None, 'track select')):
+    tap(cs, 'cc', 93)
+    if cc: tap(cs, 'cc', cc)
+    press(cs, 'cc', SHIFT); tap(cs, 'cc', 96); release(cs, 'cc', SHIFT)
+    song.view.selected_track = T[0]
+    press(cs, 'cc', 103); moving = ('col', 2) in cs._custom._ramps; release(cs, 'cc', 103)
+    check('from %s -> Custom: the buttons below the pads move columns, not select tracks' % mode,
+          moving and song.view.selected_track is T[0], (moving, song.view.selected_track))
 press(cs, 'cc', SHIFT); tap(cs, 'cc', 96); release(cs, 'cc', SHIFT)
 tap(cs, 'cc', 96)
 check('Custom (no Shift) -> melodic sequencer A', cs._main_modes.selected_mode == 'custom')
