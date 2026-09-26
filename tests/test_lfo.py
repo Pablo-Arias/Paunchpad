@@ -1,0 +1,131 @@
+# LFO mode (Shift + Chord): 64 slow LFOs, depth and rate (Quantise tap), same gestures as Custom mode.
+import logging, math
+import harness as H, mock_live as M
+from harness import tap, press, release
+
+class Collect(logging.Handler):
+    records = []
+    def emit(self, r): self.records.append(self.format(r))
+h = Collect(); h.setLevel(logging.WARNING); logging.getLogger().addHandler(h)
+results = []
+def check(name, cond, detail=''):
+    results.append(bool(cond)); print('%s %-74s %s' % ('PASS' if cond else 'FAIL', name, detail))
+
+cs, song, c = H.make()
+led = H.Led(c)
+T = song.tracks
+lfo = cs._lfo
+now = [1000.0]
+lfo._clock = lambda: now[0]
+lfo._lfo_time = now[0]
+def pad(row, col): return (8 - row) * 10 + col + 1
+def depth(r, c_): return lfo._values[0][r * 8 + c_].value
+def rate(r, c_): return lfo._rates_for(0)[r * 8 + c_].value
+def run(seconds, step=0.03):
+    for _ in range(int(round(seconds / step))):
+        now[0] += step; lfo._tick_ramps(); lfo._tick_lfos()
+SHIFT, CLEAR, DUP, QUANT, UP, DOWN = 90, 60, 50, 40, 80, 70
+from Paunchpad.Lfo import period_for_rate
+from novation.colors import Rgb
+
+press(cs, 'cc', SHIFT); tap(cs, 'cc', 95); release(cs, 'cc', SHIFT); H.tick(cs, 2)
+check('Shift + Chord -> LFO mode (Chord button amber)', cs._main_modes.selected_mode == 'lfo_controls' and led.get('cc', 95).get(0) == Rgb.AMBER.midi_value,
+      (cs._main_modes.selected_mode, led.get('cc', 95)))
+check('rates span 25 s (0) to 4 s (127); default ~10 s', abs(period_for_rate(0) - 25) < 1e-9 and abs(period_for_rate(127) - 4) < 1e-9
+      and 9 < period_for_rate(64) < 11, period_for_rate(64))
+
+# Link a pad (hold Quantise + pad), which must not toggle the rate view
+vol = T[2].mixer_device.volume; vol.value = 0.5
+song.view.selected_parameter = vol
+press(cs, 'cc', QUANT); tap(cs, 'note', pad(0, 0)); release(cs, 'cc', QUANT)
+check('hold Quantise + pad links the LFO to the control clicked in Live', lfo._links[0][0] is vol and not lfo._rate_view, c.messages[-1:])
+run(1.0)
+check('depth 0: the LFO leaves the control alone', vol.value == 0.5)
+
+# Depth: hold the pad
+press(cs, 'note', pad(0, 0), 127); run(0.6); release(cs, 'note', pad(0, 0))
+d = lfo._depth(0)
+check('holding a pad raises its depth (as a slider)', d > 0.3, d)
+seen = []
+for _ in range(400):
+    run(0.03); seen.append(vol.value)
+lo, hi = min(seen), max(seen)
+check('the control now swings around where it was (0.5), as far as the depth', lo < 0.5 < hi and abs((hi - lo) - d) < 0.05, (round(lo, 3), round(hi, 3), round(d, 3)))
+vol.value = 0.3                                    # moved by hand
+run(0.03)
+seen = []
+for _ in range(400):
+    run(0.03); seen.append(vol.value)
+check('moving the knob by hand: the LFO swings around the new place', abs((min(seen) + max(seen)) / 2 - 0.3) < 0.05, (round(min(seen), 3), round(max(seen), 3)))
+press(cs, 'cc', SHIFT); tap(cs, 'note', pad(0, 0)); release(cs, 'cc', SHIFT)
+run(0.1)
+check('Shift + pad: depth 0, the LFO is off and the control goes back to its place', lfo._depth(0) == 0 and abs(vol.value - 0.3) < 1e-9, vol.value)
+
+# Rate view: a tap on Quantise
+tap(cs, 'cc', QUANT)
+check('tap Quantise: rate view (Live says so, Quantise lit)', lfo._rate_view and 'RATES' in c.messages[-1], c.messages[-1:])
+before = rate(0, 1)
+press(cs, 'note', pad(0, 1), 127); run(0.6); release(cs, 'note', pad(0, 1))
+check('in the rate view, holding a pad raises its rate (faster LFO)', rate(0, 1) > before and lfo._period(1) < period_for_rate(before),
+      (before, rate(0, 1)))
+check('...and Live says its period in seconds', 'one cycle every' in c.messages[-1], c.messages[-1:])
+check('...its depth is untouched', depth(0, 1) == 0.0)
+r3 = [rate(2, c_) for c_ in range(8)]
+press(cs, 'cc', 69); run(1.0); release(cs, 'cc', 69)            # scene button 3 = row 3
+check('rate view: holding a scene button raises that row\'s rates', all(rate(2, c_) > r3[c_] for c_ in range(8)), [rate(2, c_) for c_ in range(3)])
+c4 = [rate(r, 3) for r in range(8)]
+press(cs, 'cc', 104); run(1.0); release(cs, 'cc', 104)          # button below column 4
+check('rate view: holding a button below the pads raises that column\'s rates', all(rate(r, 3) > c4[r] for r in range(8)), [rate(r, 3) for r in range(3)])
+press(cs, 'cc', UP); run(1.0); release(cs, 'cc', UP)
+check('rate view: Up raises the selected row\'s rates (row 3)', rate(2, 0) > r3[0] and rate(2, 0) == max(rate(2, 0), rate(5, 0)))
+press(cs, 'cc', SHIFT); tap(cs, 'cc', DOWN); release(cs, 'cc', SHIFT)
+check('rate view: Shift + Down, all rates to the slowest', all(rate(r, c_) == 0 for r in range(8) for c_ in range(8)))
+check('rate view: pads are amber', lfo._pad_base_rgb(5) == 0xFFA000)
+tap(cs, 'cc', QUANT)
+check('tap Quantise again: back to depths', not lfo._rate_view and 'DEPTHS' in c.messages[-1])
+
+# Depth view: scene buttons, bottom buttons and arrows edit depths
+press(cs, 'cc', 79); run(1.0); release(cs, 'cc', 79)            # row 2
+check('depth view: holding a scene button raises that row\'s depths', all(depth(1, c_) > 0 for c_ in range(8)) and depth(2, 0) == 0)
+press(cs, 'cc', 108); run(1.0); release(cs, 'cc', 108)          # column 8
+check('depth view: holding a button below the pads raises that column\'s depths', all(depth(r, 7) > 0 for r in range(8)))
+before = depth(1, 3)
+press(cs, 'cc', UP); run(0.5); release(cs, 'cc', UP)
+check('depth view: Up raises the selected row\'s depths (row 2)', depth(1, 3) > before)
+press(cs, 'cc', SHIFT); tap(cs, 'cc', 79); release(cs, 'cc', SHIFT)
+check('depth view: Shift + scene button, that row\'s LFOs off', all(depth(1, c_) == 0 for c_ in range(8)))
+press(cs, 'cc', DUP); tap(cs, 'note', pad(0, 7)); tap(cs, 'note', pad(4, 4)); release(cs, 'cc', DUP)
+check('Duplicate + pad, then pad: copies the depth', depth(4, 4) == depth(0, 7) > 0)
+
+# Pads breathe with their LFO
+press(cs, 'note', pad(0, 0), 127); run(0.3); release(cs, 'note', pad(0, 0))
+levels = []
+for _ in range(260):                               # a full cycle (the slowest rate: 25 s)
+    run(0.1); levels.append(lfo._pad_level(0))
+check('a pad with depth pulses with its LFO (visibly, even at a small depth)', max(levels) - min(levels) > 0.1, (round(min(levels), 3), round(max(levels), 3)))
+
+# The LFOs keep running in other modes
+tap(cs, 'cc', 93)
+seen = []
+for _ in range(300):
+    run(0.03); seen.append(vol.value)
+check('in Session mode the LFOs keep moving their controls', max(seen) - min(seen) > 0.05, (round(min(seen), 3), round(max(seen), 3)))
+
+# Saved in the Live Set, with the rates, separately from Custom mode
+lfo._rates_for(0)[9]._value = 100.0
+lfo._save()
+cs.disconnect()
+check('closing: the controls go back where they were set', abs(vol.value - 0.3) < 1e-9, vol.value)
+cs, _, c = H.make(song=song)
+lfo2 = cs._lfo
+check('reopening: depths, rates and links restored', lfo2._links[0][0] is vol and lfo2._rates_for(0)[9].value == 100.0
+      and lfo2._values[0][4 * 8 + 4].value > 0, (lfo2._links[0][0], lfo2._rates_for(0)[9].value))
+check('...kept apart from Custom mode', cs._custom._links[0][0] is None and song.get_data('paunchpad_lfo', '') != song.get_data('paunchpad_custom', ''))
+press(cs, 'cc', SHIFT); tap(cs, 'cc', 96); release(cs, 'cc', SHIFT)
+check('Custom mode still opens on Shift + Custom', cs._main_modes.selected_mode == 'custom_controls')
+tap(cs, 'cc', 93)
+cs.disconnect()
+
+print('\npassed %d/%d' % (sum(results), len(results)))
+print('log warnings/errors:', len(Collect.records))
+for r in Collect.records[:3]: print(r[:3000])

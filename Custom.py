@@ -130,6 +130,9 @@ class CustomModeComponent(Component):
     duplicate_button = ButtonControl(color='Action.Duplicate', pressed_color='Action.DuplicatePressed')
     quantize_button = ButtonControl(color='DefaultButton.Off', pressed_color='DefaultButton.On')
 
+    DATA_KEY = DATA_KEY                  # where values and links are saved in the Set
+    MESSAGE_PREFIX = 'Paunchpad Custom'
+
     @depends(show_message=None)
     def __init__(self, show_message=None, send_midi=None, clock=time.time, *a, **k):
         super(CustomModeComponent, self).__init__(*a, **k)
@@ -147,6 +150,7 @@ class CustomModeComponent(Component):
         self._selected_row = None       # the last scene button pressed: Up / Down move its row
         self._link_colors = {}          # linked parameter -> RGB of its track
         self._duplicate_source = None
+        self._quantize_used = False     # a pad was linked while Quantise was held
         self._pad_colors = {}
         self._ramp_timer = Live.Base.Timer(callback=self._tick_ramps, interval=RAMP_TIMER_MS, repeat=True)
         self._save_task = self._tasks.add(task.sequence(task.wait(SAVE_DELAY), task.run(self._save)))
@@ -186,7 +190,7 @@ class CustomModeComponent(Component):
     @matrix.pressed
     def matrix(self, button):
         if not self._is_slider_page():
-            self._show_message('Paunchpad Custom: page %d is not set up yet' % (self._page + 1))
+            self._show_message(self.MESSAGE_PREFIX + ': page %d is not set up yet' % (self._page + 1))
             return
         row, col = button.coordinate
         index = row * WIDTH + col
@@ -207,14 +211,32 @@ class CustomModeComponent(Component):
         index = row * WIDTH + col
         self._held_pads.discard(index)
         self._stop_ramp(('pad', index))
+        self._on_pad_released(index)
         self._update_leds()
+
+    def _on_pad_released(self, index):
+        pass
 
     def _on_duplicate_pad(self, index):
         if self._duplicate_source is None:
             self._duplicate_source = index
-            self._show_message('Paunchpad Custom: copy pad %s - now tap the pad(s) to paste to' % pad_name(index))
+            self._show_message(self.MESSAGE_PREFIX + ': copy pad %s - now tap the pad(s) to paste to' % pad_name(index))
         elif index != self._duplicate_source:
             set_normalized(self._target(index), normalized(self._target(self._duplicate_source)))
+
+    # Quantise: held + pad = link (below). A tap on its own is left to subclasses
+    # (the LFO page switches between depths and rates with it).
+    @quantize_button.pressed
+    def quantize_button(self, _):
+        self._quantize_used = False
+
+    @quantize_button.released
+    def quantize_button(self, _):
+        if not self._quantize_used:
+            self._on_quantize_tapped()
+
+    def _on_quantize_tapped(self):
+        pass
 
     @duplicate_button.released
     def duplicate_button(self, _):
@@ -334,7 +356,7 @@ class CustomModeComponent(Component):
         if not self._is_slider_page():
             return
         if self._selected_row is None:
-            self._show_message('Paunchpad Custom: tap a scene button first, then Up / Down move its row')
+            self._show_message(self.MESSAGE_PREFIX + ': tap a scene button first, then Up / Down move its row')
             return
         self._start_ramp(('arrow', direction), self._line_pads(('row', self._selected_row)), direction, BUTTON_VELOCITY)
 
@@ -344,7 +366,7 @@ class CustomModeComponent(Component):
         self._page = button.index
         self._update_link_listeners()
         if not self._is_slider_page():
-            self._show_message('Paunchpad Custom: page %d is not set up yet' % (self._page + 1))
+            self._show_message(self.MESSAGE_PREFIX + ': page %d is not set up yet' % (self._page + 1))
         self._update_leds()
 
     def _set_to(self, target, amount):
@@ -353,18 +375,19 @@ class CustomModeComponent(Component):
     # --- Links to Live controls ----------------------------------------------
 
     def _toggle_link(self, index):
+        self._quantize_used = True
         parameter = self.song.view.selected_parameter
         links = self._links[self._page]
         if liveobj_valid(links[index]) and (not liveobj_valid(parameter) or links[index] == parameter):
             name = parameter_name(links[index])
             links[index] = None
-            self._show_message('Paunchpad Custom: pad %s unlinked from %s' % (pad_name(index), name))
+            self._show_message(self.MESSAGE_PREFIX + ': pad %s unlinked from %s' % (pad_name(index), name))
         elif not liveobj_valid(parameter):
-            self._show_message('Paunchpad Custom: click a control in Live first, then Quantise + pad to link it')
+            self._show_message(self.MESSAGE_PREFIX + ': click a control in Live first, then Quantise + pad to link it')
             return
         else:
             links[index] = parameter
-            self._show_message('Paunchpad Custom: pad %s -> %s' % (pad_name(index), parameter_name(parameter)))
+            self._show_message(self.MESSAGE_PREFIX + ': pad %s -> %s' % (pad_name(index), parameter_name(parameter)))
         self._update_link_listeners()
         self._save_task.restart()
 
@@ -478,7 +501,7 @@ class CustomModeComponent(Component):
         self._pad_rgbs = {}
         if self.is_enabled():
             self._update_link_listeners()
-            self._show_message('Paunchpad Custom: page %d' % (self._page + 1))
+            self._show_message(self.MESSAGE_PREFIX + ': page %d' % (self._page + 1))
         elif not self._save_task.is_killed:
             # Leaving with a save still pending: save now.
             self._save_task.kill()
@@ -494,18 +517,20 @@ class CustomModeComponent(Component):
     def _save(self):
         data = {'pages': []}
         for page in range(NUM_PAGES):
-            data['pages'].append({
+            saved = {
                 'values': [int(round(v.value)) for v in self._values[page]],
                 'links': [parameter_path(self.song, link) if liveobj_valid(link) else None
-                          for link in self._links[page]]})
+                          for link in self._links[page]]}
+            self._save_page_extra(page, saved)
+            data['pages'].append(saved)
         try:
-            self.song.set_data(DATA_KEY, json.dumps(data))
+            self.song.set_data(self.DATA_KEY, json.dumps(data))
         except (AttributeError, RuntimeError) as e:
             logger.info('Paunchpad Custom: could not save (%s)', e)
 
     def _load(self):
         try:
-            data = json.loads(self.song.get_data(DATA_KEY, '') or '{}')
+            data = json.loads(self.song.get_data(self.DATA_KEY, '') or '{}')
         except (AttributeError, RuntimeError, ValueError, TypeError):
             return
         for page, saved in enumerate(data.get('pages', [])[:NUM_PAGES]):
@@ -514,6 +539,13 @@ class CustomModeComponent(Component):
             for index, path in enumerate(saved.get('links', [])[:NUM_PADS]):
                 if path:
                     self._links[page][index] = resolve_parameter_path(self.song, path)
+            self._load_page_extra(page, saved)
+
+    def _save_page_extra(self, page, saved):
+        pass
+
+    def _load_page_extra(self, page, saved):
+        pass
 
 
 def pad_name(index):

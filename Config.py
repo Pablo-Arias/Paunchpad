@@ -14,6 +14,8 @@
 #   'note mode'                            play the selected track (like the LPP's Note mode);
 #                                          its button again opens its settings
 #   'custom mode'                          64 slider pads linked to Live controls
+#   'lfo mode'                             64 slow LFOs moving Live controls (depth, and rate
+#                                          after a tap on Quantise)
 #   None                                   nothing
 #
 # You can add more sequencers by giving them a new name: 'drum C',
@@ -28,7 +30,7 @@ BUTTONS = {
     'Shift + Note':      'note mode',     # Shift + Note: Note mode
 
     'Chord':             'drum B',        # Chord: drum sequencer B
-    'Shift + Chord':     None,            # Shift + Chord: nothing
+    'Shift + Chord':     'lfo mode',      # Shift + Chord: LFO mode
 
     'Custom':            'melodic A',     # Custom: melodic sequencer A
     'Shift + Custom':    'custom mode',   # Shift + Custom: Custom mode

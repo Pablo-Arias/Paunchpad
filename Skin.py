@@ -39,6 +39,11 @@ class Colors(object):
             On = Rgb.PURPLE
             Off = Rgb.WHITE_HALF
 
+        # LFO mode (Shift + Chord): shares the Chord button's LED, amber when active.
+        class LfoControls(object):
+            On = Rgb.AMBER
+            Off = Rgb.WHITE_HALF
+
         # Custom mode (Shift + Custom): shares the Custom button's LED, blue when active.
         class CustomControls(object):
             On = Rgb.BLUE

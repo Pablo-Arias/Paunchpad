@@ -172,7 +172,7 @@ BUTTONS = {
     'Note':              'drum A',
     'Shift + Note':      'note mode',
     'Chord':             'drum B',
-    'Shift + Chord':     None,
+    'Shift + Chord':     'lfo mode',
     'Custom':            'melodic A',
     'Shift + Custom':    'custom mode',
     'Sequencer':         'melodic B',
@@ -183,7 +183,7 @@ BUTTONS = {
 START_TRACKS = {'drum A': 1, 'drum B': 2, 'melodic A': 3, 'melodic B': 4, 'melodic C': 5}
 ```
 
-- **Modes:** `'drum A'`, `'drum B'` (drum sequencers), `'melodic A'`, `'melodic B'`, `'melodic C'` (melodic sequencers), `'note mode'`, `'custom mode'`, or `None`. Any other name after `drum` or `melodic` (`'drum C'`, `'melodic bass'`) creates an extra sequencer, with its own track, pattern and view.
+- **Modes:** `'drum A'`, `'drum B'` (drum sequencers), `'melodic A'`, `'melodic B'`, `'melodic C'` (melodic sequencers), `'note mode'`, `'custom mode'`, `'lfo mode'`, or `None`. Any other name after `drum` or `melodic` (`'drum C'`, `'melodic bass'`) creates an extra sequencer, with its own track, pattern and view.
 - **START_TRACKS:** the track each sequencer starts on (1 = first). Selecting a track while a sequencer is shown still moves it, and that's saved in the Set. A drum sequencer not listed starts on Track 1; a melodic one on the selected track.
 - Each mode goes on one button only; Session always shows the clips. A sequencer's saved track goes with its **name** (the first five keep the lock names used before `Config.py`, so existing Sets keep working).
 - Mistakes are skipped, not fatal: Live's `Log.txt` explains them (search for `Paunchpad config`). If `Config.py` can't be read at all, the default layout above applies (`TopRow.DEFAULT_TOP_ROW`). The earlier format, `TOP_ROW = {'Note': ('drum A', 'note mode'), …}` with (press, Shift + press) per button, still works.
@@ -459,6 +459,22 @@ Each pad holds a value, and its brightness shows it. On its own it's a 0–127 v
 
 **Saving:** pad values and links are saved in the Live Set (about a second after they change, and when you leave Custom mode). Linked tracks are tagged, so links survive moving tracks. Deleting a linked device or track drops the link.
 
+### LFO mode (Shift + Chord)
+
+The Custom mode's pads, but each one is a slow **LFO** (a sine) moving the Live control it's linked to, around where you left that control. Link a pad as in Custom mode: click a control in Live, then **hold Quantise + pad**. Every pad has two values, set with exactly the same gestures as the sliders (hold a pad, scene buttons for rows, the buttons below the pads for columns, ▲▼ for the selected row, Shift / Clear, Duplicate):
+
+| View | The pads set | Colour |
+|---|---|---|
+| **Depth** (default) | How far the LFO swings its control. 0 = off: **Shift + pad** (or Clear + pad) turns an LFO off, and the control goes back to its place | the linked track's colour (blue if unlinked) |
+| **Rate** (tap **Quantise**; tap again to go back) | How fast: from **25 s** a cycle (0) to **4 s** (127), evenly on a log scale; Live's status bar shows the period when you let go of a pad | amber |
+
+- Pads **breathe** with their LFO (brightness = depth or rate, pulsing at the LFO's speed).
+- Moving a modulated control by hand (or by automation) makes the LFO swing around its new place.
+- The LFOs **keep running in every mode**. Closing the Set (or reloading the script) puts every control back where it was set.
+- Depths, rates and links are saved in the Live Set (`paunchpad_lfo`), separately from Custom mode.
+- The LFOs set the controls' values from a 30 ms timer. On some setups that may add many steps to Live's undo history, or fight automation recorded on the same control: check on your setup.
+- Code: `Lfo.py` (a subclass of the Custom mode component). Periods: `SLOWEST_PERIOD`, `FASTEST_PERIOD`.
+
 ### Track lock
 
 Each sequencer is locked to its own track, so you can keep a drum track and a melodic track and switch between them.
@@ -626,6 +642,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 | `NoteMode.py` | Note mode (Shift + Note): chromatic / scale / drum layouts for the selected track, settings page |
 | `Custom.py` | Custom mode (Shift + Custom): 8 pages, page 1 = 64 slider pads, links to Live controls, saved in the Set |
 | `Automation.py` | Recording sound controls and throws into the pattern clip as automation; the rainbow LFO for automated pads |
+| `Lfo.py` | LFO mode (Shift + Chord): 64 slow LFOs on Live controls, depth and rate views |
 | `Config.py` | **Settings:** which mode each top-row button opens (press / Shift + press), and each sequencer's start track |
 | `TopRow.py` | Reads `Config.py`: checks it, explains mistakes in Log.txt, and lists the modes to build |
 | `TrackLocks.py` | Saves each sequencer's track lock in the Live Set (a tag on the locked track) |
@@ -647,7 +664,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 
 ## Testing
 
-`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **726 checks** in seven files:
+`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **755 checks** in eight files:
 
 | File | Covers | Checks |
 |---|---|---|
@@ -656,6 +673,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 | `test_melodic.py` | Melodic sequencer: notes and lengths, pages (follow / pin, double-tap, loop any page, switching at the end of the playing page), Duplicate / Clear / Shift (randomise) + page, Pattern Settings (loop, rate, root, scale), octaves, Shift not left stuck | 158 |
 | `test_live_setup.py` | The five sequencers together: one track each, track locks (saved in the Set, moving tracks), selecting a track to relock, following the playing clip, a key change moving the playing clips' notes | 71 |
 | `test_config.py` | `Config.py`: both formats (one line per button, and (press, Shift) pairs), modes moved between buttons and Shift slots, a new sequencer, start tracks, a button left empty, mistakes skipped and logged, a broken config, the shipped defaults | 17 |
+| `test_lfo.py` | LFO mode: linking (hold Quantise), depth and rate views (tap Quantise), the swing around the control, hand moves, Shift = off, rows / columns / arrows / Duplicate in both views, pads breathing, running in other modes, saving | 29 |
 | `test_custom.py` | Custom mode: slider pads, rows and columns, Up / Down, Shift / Clear / Duplicate, links to Live controls (volume, device, Drum Rack chain sends), track colours, RGB lighting, saving in the Set, the bottom row, entering from fader modes, Shift + Note from Custom mode, Up/Down on the selected row | 71 |
 | `test_note_mode.py` | Note mode: chromatic / scale layouts, overlap and sequential, colours, arrows, settings page, Drum layout, the selected track and its arm | 34 |
 

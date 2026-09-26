@@ -25,6 +25,7 @@ from .Mixer import MixerComponent
 from .Sequencer import DrumSequencerComponent
 from .Melodic import MelodicSequencerComponent, transpose_clip_key
 from .Custom import CustomModeComponent
+from .Lfo import LfoModeComponent
 from .NoteMode import NoteModeComponent
 from .Skin import make_skin
 from .TopRow import KINDS, read_top_row
@@ -46,7 +47,8 @@ GRID_MIXER_MODES = ('volume', 'pan', 'sends', 'device')
 # Which mode each top-row button opens is set in Config.py (see TopRow.py).
 # Colours of modes opened with Shift + a button: they share the button (and its
 # LED) with the button's own mode, so it's lit in their colour while they're on.
-SHIFT_MODE_COLORS = {'note_mode': Rgb.PURPLE.midi_value, 'custom_controls': Rgb.BLUE.midi_value}
+SHIFT_MODE_COLORS = {'note_mode': Rgb.PURPLE.midi_value, 'custom_controls': Rgb.BLUE.midi_value,
+                     'lfo_controls': Rgb.AMBER.midi_value}
 
 
 class Paunchpad(ControlSurface):
@@ -96,7 +98,7 @@ class Paunchpad(ControlSurface):
             logger.warning('Paunchpad config: %s (skipped)', problem)
         self._sequencer_modes = tuple(a.mode for a in self._assignments if a.kind in KINDS)
         # Main modes that use the whole grid, so they exclude the grid faders.
-        self._grid_main_modes = self._sequencer_modes + ('custom_controls', 'note_mode')
+        self._grid_main_modes = self._sequencer_modes + ('custom_controls', 'lfo_controls', 'note_mode')
         self._shift_mode_buttons = dict(
             (a.mode, (a.element, SHIFT_MODE_COLORS.get(a.mode, Rgb.WHITE.midi_value)))
             for a in self._assignments if a.shifted)
@@ -144,6 +146,7 @@ class Paunchpad(ControlSurface):
         self._create_mixer_modes()
         self._create_sequencers()
         self._create_custom_mode()
+        self._create_lfo_mode()
         self._create_note_mode()
         self._create_main_modes()
 
@@ -432,6 +435,25 @@ class Paunchpad(ControlSurface):
                 quantize_button='quantize_button',
                 shift_button='shift_button'))
 
+    def _create_lfo_mode(self):
+        self._lfo = LfoModeComponent(
+            name='Lfo_Mode',
+            is_enabled=False,
+            send_midi=self._send_midi,
+            layer=Layer(
+                matrix='clip_launch_matrix',
+                row_buttons='scene_launch_buttons',
+                column_buttons='track_select_buttons',
+                shift_column_buttons='track_select_buttons_with_shift',
+                up_button='up_button',
+                down_button='down_button',
+                shift_up_button='up_button_with_shift',
+                shift_down_button='down_button_with_shift',
+                clear_button='clear_button',
+                duplicate_button='duplicate_button',
+                quantize_button='quantize_button',
+                shift_button='shift_button'))
+
     def _create_note_mode(self):
         self._note_mode = NoteModeComponent(
             name='Note_Mode',
@@ -480,6 +502,8 @@ class Paunchpad(ControlSurface):
             # before Custom mode's, which takes the buttons below the pads (as
             # columns). Switching the mixer afterwards gave them back to track select.
             self._main_modes.add_mode('custom_controls', (self._leave_grid_faders, self._custom))
+        if 'lfo_controls' in assigned:
+            self._main_modes.add_mode('lfo_controls', (self._leave_grid_faders, self._lfo))
         if 'note_mode' in assigned:
             # Its button again while in Note mode opens its settings (the LPP's Shift + Note).
             self._main_modes.add_mode('note_mode', self._note_mode,
@@ -533,7 +557,7 @@ class Paunchpad(ControlSurface):
     def __on_mixer_mode_changed(self, mode):
         if mode in GRID_MIXER_MODES and self._main_modes.selected_mode in self._grid_main_modes:
             self._main_modes.selected_mode = 'session'
-        elif mode != 'track_select' and self._main_modes.selected_mode == 'custom_controls':
+        elif mode != 'track_select' and self._main_modes.selected_mode in ('custom_controls', 'lfo_controls'):
             # Record Arm / Mute / Solo / Stop Clip act on the track buttons, which are
             # the column buttons in Custom mode: go to Session for them.
             self._main_modes.selected_mode = 'session'

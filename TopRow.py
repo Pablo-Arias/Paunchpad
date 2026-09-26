@@ -18,13 +18,14 @@ BUTTON_ELEMENTS = {
 KNOWN_MODES = {
     'drum a': 'note', 'drum b': 'chord',
     'melodic a': 'custom', 'melodic b': 'sequencer', 'melodic c': 'projects',
-    'note mode': 'note_mode', 'custom mode': 'custom_controls',
+    'note mode': 'note_mode', 'custom mode': 'custom_controls', 'lfo mode': 'lfo_controls',
 }
 KINDS = ('drum', 'melodic')
+SPECIAL_MODES = ('note mode', 'custom mode', 'lfo mode')
 # Used if Config.py can't be read (the same as the Config.py that ships).
 DEFAULT_TOP_ROW = {
     'Note': ('drum A', 'note mode'),
-    'Chord': ('drum B', None),
+    'Chord': ('drum B', 'lfo mode'),
     'Custom': ('melodic A', 'custom mode'),
     'Sequencer': ('melodic B', None),
     'Projects': ('melodic C', None),
@@ -97,9 +98,10 @@ def read_top_row(top_row, start_tracks):
             if label is None:
                 continue
             key = ' '.join(str(label).lower().split())
-            kind = key if key in ('note mode', 'custom mode') else key.split(' ')[0]
-            if kind not in KINDS + ('note mode', 'custom mode') or (kind in KINDS and key == kind):
-                problems.append('%s: unknown mode %r (use drum <name>, melodic <name>, note mode, custom mode or None)'
+            kind = key if key in SPECIAL_MODES else key.split(' ')[0]
+            if kind not in KINDS + SPECIAL_MODES or (kind in KINDS and key == kind):
+                problems.append('%s: unknown mode %r (use drum <name>, melodic <name>, note mode, custom mode, '
+                                'lfo mode or None)'
                                 % (button, label))
                 continue
             mode = _mode_name(key)
