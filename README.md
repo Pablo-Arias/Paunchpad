@@ -660,3 +660,4 @@ Like Live, the mock refuses changes to the Set made from inside a notification (
 | `dc59006` | Custom mode: pads lit with exact RGB, same hue at every value |
 | `30f9050` | Custom mode: buttons below the pads no longer select tracks after coming from a fader mode |
 | `ee4e745` | Sequencers stay on their track when tracks are moved; locks saved when tracks change |
+| `a2716df` | Drum: selecting a track relocks reliably (the arm no longer changes inside Live's notification) |
