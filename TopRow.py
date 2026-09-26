@@ -1,7 +1,9 @@
 from __future__ import absolute_import, print_function, unicode_literals
 import re
 
-# Reads Config.TOP_ROW / START_TRACKS: which mode each top-row button opens.
+# Reads Config.BUTTONS / START_TRACKS: which mode each top-row button opens.
+# (Config.TOP_ROW, the earlier format with (press, Shift + press) per button,
+# still works.)
 
 # Top-row button names (as printed on the Launchpad) -> element names.
 BUTTON_ELEMENTS = {
@@ -49,6 +51,26 @@ def _mode_name(label):
     if key in KNOWN_MODES:
         return KNOWN_MODES[key]
     return re.sub(r'[^a-z0-9]+', '_', key).strip('_')
+
+
+def buttons_to_top_row(buttons):
+    """BUTTONS ({'Note': mode, 'Shift + Note': mode, ...}) -> TOP_ROW
+    ({'Note': (press, Shift + press)}), plus problems with the button names."""
+    if not isinstance(buttons, dict):
+        return None, ['BUTTONS must be a list in { }, like the one Paunchpad ships with']
+    top_row, problems = {}, []
+    for key, mode in buttons.items():
+        name = ' '.join(str(key).lower().split())
+        shifted = name.startswith('shift')
+        if shifted:
+            name = name[len('shift'):].strip().lstrip('+').strip()
+        if name not in BUTTON_ELEMENTS:
+            problems.append('unknown button %r (use Note, Chord, Custom, Sequencer, Projects, or Shift + one of them)'
+                            % key)
+            continue
+        press, shift = top_row.get(name, (None, None))
+        top_row[name] = (press, mode) if shifted else (mode, shift)
+    return top_row, problems
 
 
 def read_top_row(top_row, start_tracks):

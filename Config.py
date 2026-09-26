@@ -5,13 +5,14 @@
 # break anything: it's skipped and explained in Live's Log.txt (search for
 # "Paunchpad config").
 #
-# TOP_ROW lists the top-row buttons (Session always shows the clips), each with
-# two modes: what it opens when you press it, and when you press it while
-# holding Shift. The modes are:
+# BUTTONS has one line per top-row button (Note, Chord, Custom, Sequencer,
+# Projects) and one per button pressed while holding Shift ('Shift + Note'...).
+# Session always shows the clips. Put one of these modes on each line:
 #
 #   'drum A', 'drum B'                     drum step sequencers
 #   'melodic A', 'melodic B', 'melodic C'  melodic step sequencers
-#   'note mode'                            play the selected track (like the LPP's Note mode)
+#   'note mode'                            play the selected track (like the LPP's Note mode);
+#                                          its button again opens its settings
 #   'custom mode'                          64 slider pads linked to Live controls
 #   None                                   nothing
 #
@@ -19,13 +20,21 @@
 # 'melodic D', 'melodic bass'... Each mode can be on one button only, and each
 # sequencer keeps its own track, pattern and view.
 
-TOP_ROW = {
-    # button        press          Shift + press
-    'Note':      ('drum A',     'note mode'),
-    'Chord':     ('drum B',     None),
-    'Custom':    ('melodic A',  'custom mode'),
-    'Sequencer': ('melodic B',  None),
-    'Projects':  ('melodic C',  None),
+BUTTONS = {
+    'Note':              'drum A',
+    'Shift + Note':      'note mode',
+
+    'Chord':             'drum B',
+    'Shift + Chord':     None,
+
+    'Custom':            'melodic A',
+    'Shift + Custom':    'custom mode',
+
+    'Sequencer':         'melodic B',
+    'Shift + Sequencer': None,
+
+    'Projects':          'melodic C',
+    'Shift + Projects':  None,
 }
 
 # The track each sequencer starts on: 1 = the first track in your Set.

@@ -66,6 +66,22 @@ tap(cs, 'cc', NOTE)
 check('a broken config: nothing assigned, the script still runs (Session works)', mode() == 'session' and cs._main_modes is not None)
 cs.disconnect()
 
+# The one-line-per-button format (BUTTONS), as Config.py ships
+package.CONFIG_FOR_TESTS = ({
+    'Note': 'custom mode', 'Shift + Note': 'drum A',
+    'Chord': None, 'shift+chord': 'note mode',
+    'Custom': 'melodic A', 'Shift + Custom': None,
+    'Shift + Bogus': 'drum B',
+}, {'melodic A': 3, 'drum A': 1})
+Collect.records[:] = []
+cs, song, c = H.make()
+tap(cs, 'cc', NOTE); m1 = mode(); shift_tap(cs, NOTE); m2 = mode(); shift_tap(cs, CHORD); m3 = mode(); tap(cs, 'cc', CUSTOM); m4 = mode()
+check('one line per button: Note = Custom mode, Shift + Note = drum A, Shift + Chord = Note mode, Custom = melodic A',
+      (m1, m2, m3, m4) == ('custom_controls', 'note', 'note_mode', 'custom'), (m1, m2, m3, m4))
+check('...a wrong button name is skipped and logged', any('Bogus' in r for r in Collect.records), Collect.records)
+tap(cs, 'cc', 93)
+cs.disconnect()
+
 del package.CONFIG_FOR_TESTS
 cs, song, c = H.make()
 tap(cs, 'cc', NOTE); m1 = mode(); shift_tap(cs, NOTE); m2 = mode(); tap(cs, 'cc', PROJECTS); m3 = mode()

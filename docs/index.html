@@ -438,14 +438,22 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
   <h3>How to change the buttons</h3>
   <ol class="steps">
     <li><b>Open <code>Config.py</code></b> in the Paunchpad folder (<code>~/Music/Ableton/User Library/Remote Scripts/Paunchpad/</code>) with any text editor, such as TextEdit or VS Code. In TextEdit, choose <i>Format → Make Plain Text</i> first.</li>
-    <li><b>Edit <code>TOP_ROW</code>.</b> Each button has two modes: what it opens when you press it, and when you press it while holding Shift. This is the default:
-<pre class="config"><span class="k">TOP_ROW</span> = {
-    <span class="c"># button        press          Shift + press</span>
-    <span class="s">'Note'</span>:      (<span class="s">'drum A'</span>,     <span class="s">'note mode'</span>),
-    <span class="s">'Chord'</span>:     (<span class="s">'drum B'</span>,     <span class="n">None</span>),
-    <span class="s">'Custom'</span>:    (<span class="s">'melodic A'</span>,  <span class="s">'custom mode'</span>),
-    <span class="s">'Sequencer'</span>: (<span class="s">'melodic B'</span>,  <span class="n">None</span>),
-    <span class="s">'Projects'</span>:  (<span class="s">'melodic C'</span>,  <span class="n">None</span>),
+    <li><b>Edit <code>BUTTONS</code>.</b> There's one line per button, and one per button pressed while holding <kbd>Shift</kbd>. Put a mode on each line. This is the default:
+<pre class="config"><span class="k">BUTTONS</span> = {
+    <span class="s">'Note'</span>:              <span class="s">'drum A'</span>,
+    <span class="s">'Shift + Note'</span>:      <span class="s">'note mode'</span>,
+
+    <span class="s">'Chord'</span>:             <span class="s">'drum B'</span>,
+    <span class="s">'Shift + Chord'</span>:     <span class="n">None</span>,
+
+    <span class="s">'Custom'</span>:            <span class="s">'melodic A'</span>,
+    <span class="s">'Shift + Custom'</span>:    <span class="s">'custom mode'</span>,
+
+    <span class="s">'Sequencer'</span>:         <span class="s">'melodic B'</span>,
+    <span class="s">'Shift + Sequencer'</span>: <span class="n">None</span>,
+
+    <span class="s">'Projects'</span>:          <span class="s">'melodic C'</span>,
+    <span class="s">'Shift + Projects'</span>:  <span class="n">None</span>,
 }</pre>
     </li>
     <li><b>Choose the start tracks</b> in <code>START_TRACKS</code> (1 = the first track in your Set). Selecting another track while a sequencer is shown still moves it, and the choice is saved in your Live Set.
@@ -467,13 +475,14 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
   <div class="two">
     <div>
       <h4>Three drum sequencers</h4>
-<pre class="config"><span class="s">'Chord'</span>: (<span class="s">'drum B'</span>, <span class="s">'drum C'</span>),</pre>
+<pre class="config"><span class="s">'Shift + Chord'</span>: <span class="s">'drum C'</span>,</pre>
       <p style="font-size:15px;color:var(--muted)">Shift + Chord now opens a third drum sequencer. Add <code>'drum C': 6</code> to <code>START_TRACKS</code> to start it on Track 6.</p>
     </div>
     <div>
       <h4>Note mode on its own button</h4>
-<pre class="config"><span class="s">'Note'</span>:     (<span class="s">'drum A'</span>,    <span class="n">None</span>),
-<span class="s">'Projects'</span>: (<span class="s">'note mode'</span>, <span class="s">'melodic C'</span>),</pre>
+<pre class="config"><span class="s">'Shift + Note'</span>:     <span class="n">None</span>,
+<span class="s">'Projects'</span>:         <span class="s">'note mode'</span>,
+<span class="s">'Shift + Projects'</span>: <span class="s">'melodic C'</span>,</pre>
       <p style="font-size:15px;color:var(--muted)">Projects plays Note mode straight away, and melodic C moves to Shift + Projects.</p>
     </div>
   </div>

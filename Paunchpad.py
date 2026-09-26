@@ -81,11 +81,17 @@ class Paunchpad(ControlSurface):
                 top_row, start_tracks = override
             else:
                 from . import Config
-                top_row, start_tracks = Config.TOP_ROW, getattr(Config, 'START_TRACKS', {})
+                top_row, start_tracks = getattr(Config, 'BUTTONS', None), getattr(Config, 'START_TRACKS', {})
+                if top_row is None:
+                    top_row = Config.TOP_ROW      # the earlier (press, Shift + press) format
         except Exception as e:
             logger.warning('Paunchpad config: could not read Config.py (%s), using the default buttons', e)
             top_row, start_tracks = TopRow.DEFAULT_TOP_ROW, TopRow.DEFAULT_START_TRACKS
-        self._assignments, problems = read_top_row(top_row, start_tracks)
+        problems = []
+        if isinstance(top_row, dict) and not any(isinstance(v, (tuple, list)) for v in top_row.values()):
+            top_row, problems = TopRow.buttons_to_top_row(top_row)     # BUTTONS: one line per button
+        self._assignments, more = read_top_row(top_row, start_tracks)
+        problems += more
         for problem in problems:
             logger.warning('Paunchpad config: %s (skipped)', problem)
         self._sequencer_modes = tuple(a.mode for a in self._assignments if a.kind in KINDS)
