@@ -311,6 +311,15 @@ class MelodicSequencerComponent(Component):
         self._show_message('Paunchpad melodic sequencer: track "%s"' % self._track.name)
         self._update_target()
 
+    def locked_track(self):
+        """The sequencer's track, even before it has been opened (after loading,
+        a sequencer only looks its track up when first shown): the saved lock, or
+        its default track."""
+        if liveobj_valid(self._track) and self._track in list(self.song.tracks):
+            return self._track
+        saved = saved_lock(self.song, self._lock_key)
+        return saved if saved is not None and saved.has_midi_input else self._default_track()
+
     def _default_track(self):
         tracks = list(self.song.tracks)
         index = self._default_track_index

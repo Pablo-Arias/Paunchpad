@@ -423,7 +423,7 @@ class Paunchpad(ControlSurface):
         playing on each melodic sequencer's track to the new key."""
         clips = []
         for sequencer in self._melodic_sequencers.values():
-            track = sequencer._track
+            track = sequencer.locked_track()   # also for sequencers not opened yet
             index = track.playing_slot_index if liveobj_valid(track) else -1
             slots = list(track.clip_slots) if liveobj_valid(track) else []
             if 0 <= index < len(slots) and slots[index].has_clip and slots[index].clip.is_midi_clip:

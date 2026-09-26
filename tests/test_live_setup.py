@@ -201,6 +201,18 @@ S.root_note = 0; S.scale_name = 'Major'; S.scale_intervals = MAJOR; S.scale_mode
 ta.playing_slot_index = -1; tb.playing_slot_index = -1
 tap(cs, 'cc', 69); tap(cs, 'cc', 93)
 
+# ...including sequencers not opened since the script loaded
+cs.disconnect()
+song3 = M.Song()
+cs, _, c = H.make(song=song3)
+W = song3.tracks
+fresh = [clip_on(W[i], 0, [60, 64]) for i in (2, 3, 4)]
+for i in (2, 3, 4): W[i].playing_slot_index = 0
+tap(cs, 'cc', 96); tap(cs, 'cc', 69); tap(cs, 'note', pad(6, 1))    # only melodic A opened; root D
+check('key change right after loading: all three melodic sequencers\' playing clips move (not only the one open)',
+      [pitches(cl) for cl in fresh] == [[62, 66]] * 3, [pitches(cl) for cl in fresh])
+tap(cs, 'cc', 69); tap(cs, 'cc', 93)
+
 print('\npassed %d/%d' % (sum(results), len(results)))
 print('log warnings/errors:', len(Collect.records))
 for r in Collect.records[:3]: print(r[:3000])
