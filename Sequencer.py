@@ -51,12 +51,14 @@ REPEAT_ROW = 7
 THROW_ROW = 6
 REPEAT_RATES = (0.5, 1.0 / 3, 0.25, 0.125)
 REPEAT_FIRST_CHANNEL = 9
-# While repeating, Live's Note Repeat takes the velocity of repeated notes from
-# the pad's pressure (polyphonic aftertouch): after AFTERTOUCH_RAMP_START ms the
-# pressure takes over from the strike velocity, fading in over AFTERTOUCH_RAMP_LENGTH
-# ms (Ableton's Move script uses 300 / 250; shorter here so it reacts sooner).
-AFTERTOUCH_RAMP_START = 150
-AFTERTOUCH_RAMP_LENGTH = 150
+# Repeats keep the strike velocity. Live's Note Repeat can hand the velocity
+# over to the pad's pressure after AFTERTOUCH_RAMP_START ms (Move uses 300 ms),
+# but the repeat pads' notes are translated to the drum note and Live can't
+# translate the pad's pressure with them: Live saw no pressure and repeated at
+# velocity 0 (only the first hit was heard). Live keeps these settings for the
+# whole session, so the handover is pushed past any real hold (10 minutes).
+AFTERTOUCH_RAMP_START = 600000
+AFTERTOUCH_RAMP_LENGTH = 0
 TIME_EPSILON = 1e-4
 
 # Pattern sync rates in beats, in LPP MK3 order: 1/4, 1/4T, 1/8, 1/8T, 1/16, 1/16T, 1/32, 1/32T
@@ -298,21 +300,6 @@ class DrumSequencerComponent(Component):
         if self.is_enabled() and liveobj_valid(track) and not track.implicit_arm and not track.arm:
             logger.info('Paunchpad: implicit arm of "%s" was cleared, setting it again', track.name)
             track.implicit_arm = True
-
-    def _log_arm_state(self):
-        # Diagnostics for the repeat pads: which tracks can hear the Launchpad.
-        def describe(track):
-            routing = getattr(track, 'input_routing_type', None)
-            return '%s%s: arm=%s implicit=%s input=%s monitor=%s' % (
-                '*' if track == self._track else '', track.name, track.arm, track.implicit_arm,
-                getattr(routing, 'display_name', None), track.current_monitoring_state)
-        try:
-            logger.info('Paunchpad repeat: note %s, note repeat %s, exclusive arm %s, selected "%s" | %s',
-                        self._selected_note, self._note_repeat is not None and self._note_repeat.enabled,
-                        self.song.exclusive_arm, self.song.view.selected_track.name,
-                        ' | '.join(describe(t) for t in self.song.tracks if t.can_be_armed))
-        except (AttributeError, RuntimeError) as e:
-            logger.info('Paunchpad repeat: could not log arm state (%s)', e)
 
     def _disarm_other_tracks(self):
         # Live sends the Launchpad's notes to every armed track listening to it,
@@ -771,7 +758,6 @@ class DrumSequencerComponent(Component):
         elif role == 'repeat':
             self._held_repeat_pads.append(col)
             self._update_note_repeat()
-            self._log_arm_state()
         elif role == 'throw':
             if self.shift_button.is_pressed:
                 self._toggle_latched_throw(col, button.velocity)
@@ -865,6 +851,18 @@ class DrumSequencerComponent(Component):
         else:
             self._select_note(note)
 
+    def _log_note_repeat_once(self, note_repeat):
+        # What Live's Note Repeat offers, to find a proper switch for the pressure handover.
+        if getattr(self, '_note_repeat_logged', False):
+            return
+        self._note_repeat_logged = True
+        try:
+            attrs = [a for a in dir(note_repeat) if not a.startswith('_')]
+            values = dict((a, getattr(note_repeat, a)) for a in attrs if 'aftertouch' in a or 'ramp' in a)
+            logger.info('Paunchpad Note Repeat: attributes %s, before: %s', attrs, values)
+        except Exception as e:
+            logger.info('Paunchpad Note Repeat: could not list attributes (%s)', e)
+
     def _update_note_repeat(self):
         """Live's Note Repeat is on while a repeat pad is held, at the last pressed pad's rate."""
         note_repeat = self._note_repeat
@@ -873,11 +871,12 @@ class DrumSequencerComponent(Component):
         if self._held_repeat_pads:
             note_repeat.repeat_rate = REPEAT_RATES[self._held_repeat_pads[-1] - CONTROL_COLUMNS[0]]
             if not note_repeat.enabled:
+                self._log_note_repeat_once(note_repeat)
                 try:
                     note_repeat.aftertouch_ramp_start = AFTERTOUCH_RAMP_START
                     note_repeat.aftertouch_ramp_length = AFTERTOUCH_RAMP_LENGTH
-                except (AttributeError, RuntimeError):
-                    pass  # older Live: repeats keep the strike velocity
+                except (AttributeError, RuntimeError, TypeError, ValueError) as e:
+                    logger.info('Paunchpad: could not set the Note Repeat aftertouch ramp (%s)', e)
             note_repeat.enabled = True
         else:
             note_repeat.enabled = False

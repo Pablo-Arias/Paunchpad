@@ -540,8 +540,8 @@ for cc, rate, name in ((4, 0.5, '1/8'), (5, 1.0 / 3, '1/8T'), (6, 0.25, '1/16'),
     check('release -> Note Repeat off', not nr.enabled)
 press(cs, 'note', pad(7, 4)); press(cs, 'note', pad(7, 7))
 check('two held: last pressed rate wins (1/32)', nr.enabled and nr.repeat_rate == 0.125)
-check('pressure drives repeat velocity (Live aftertouch ramp set, like Move)',
-      (getattr(nr, 'aftertouch_ramp_start', None), getattr(nr, 'aftertouch_ramp_length', None)) == (150, 150),
+check('repeats keep the strike velocity (pressure handover pushed past any real hold)',
+      (getattr(nr, 'aftertouch_ramp_start', None), getattr(nr, 'aftertouch_ramp_length', None)) == (600000, 0),
       (getattr(nr, 'aftertouch_ramp_start', None), getattr(nr, 'aftertouch_ramp_length', None)))
 release(cs, 'note', pad(7, 7))
 check('release it: back to the other held rate (1/8)', nr.enabled and nr.repeat_rate == 0.5)
