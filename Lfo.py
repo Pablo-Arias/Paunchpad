@@ -36,6 +36,12 @@ SHAPES = ('sine', 'triangle', 'ramp up', 'ramp down', 'square', 'sample & hold',
 SHAPE_SKINS = ('Sine', 'Triangle', 'RampUp', 'RampDown', 'Square', 'SampleHold', 'Drift', 'Random')
 SINE, SAMPLE_HOLD, DRIFT, RANDOM = 0, 5, 6, 7
 RANDOM_STEPS = 4                     # sample & hold / drift: new random values per cycle
+# A control whose value differs from the one its LFO set by more than this
+# (fraction of its range) was moved by hand or automation: the LFO re-centres.
+# Smaller differences (Live rounding what the script set) are ignored, so the
+# centre can't creep.
+MOVED_TOLERANCE = 1e-4
+STATUS_LOG_TICKS = 2000              # a status line in Log.txt about once a minute
 
 
 def wave(shape, phase, held=(0.0, 0.0)):
@@ -334,6 +340,21 @@ class LfoModeComponent(CustomModeComponent):
             self._modulate(index, links[index])
         if self.is_enabled():
             self._update_leds()
+        if self._ticks % STATUS_LOG_TICKS == 0:
+            self._log_status()
+
+    def _shown(self, parameter, value):
+        try:
+            return parameter.str_for_value(value)
+        except (AttributeError, RuntimeError):
+            return '%.3f' % value
+
+    def _log_status(self):
+        running = sorted(self._modulated.items())
+        sample = ', '.join('%s %s (centre %s)' % (pad_name(index), self._shown(state['parameter'], state['parameter'].value),
+                                                   self._shown(state['parameter'], state['base']))
+                           for index, state in running[:4] if liveobj_valid(state['parameter']))
+        logger.info('Paunchpad LFO status: %d LFO(s) moving controls, %d ticks. %s', len(running), self._ticks, sample)
 
     def _modulate(self, index, parameter):
         state = self._modulated.get(index)
@@ -348,8 +369,15 @@ class LfoModeComponent(CustomModeComponent):
             logger.info('Paunchpad LFO: pad %s starts moving %s (depth %d%%, one cycle every %.1f s, %s)', pad_name(index),
                         parameter_name(parameter), round(depth * 100), self._period(index),
                         'in dB' if self._db_curve(parameter) is not None else 'in %')
-        elif abs(parameter.value - state['last']) > 1e-6:
-            state['base'] = parameter.value    # moved by hand (or automation): the LFO swings around it now
+        elif abs(parameter.value - state['last']) > MOVED_TOLERANCE * (parameter.max - parameter.min):
+            # Moved by hand (or automation): the LFO swings around it now.
+            now = self._clock()
+            if now - state.get('logged', -60.0) >= 10.0:
+                state['logged'] = now
+                logger.info('Paunchpad LFO: pad %s: %s moved outside the LFO (%s -> %s): swinging around it now',
+                            pad_name(index), parameter_name(parameter), self._shown(parameter, state['base']),
+                            self._shown(parameter, parameter.value))
+            state['base'] = parameter.value
         curve = self._db_curve(parameter)
         if curve is not None:
             db = db_swing(curve.db(state['base']), depth, self._wave(index), self._db_swing, self._db_ceiling)
