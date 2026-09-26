@@ -704,3 +704,4 @@ Like Live, the mock refuses changes to the Set made from inside a notification (
 | `ee4e745` | Sequencers stay on their track when tracks are moved; locks saved when tracks change |
 | `a2716df` | Drum: selecting a track relocks reliably (the arm no longer changes inside Live's notification) |
 | `7f3caea` | Note mode (Shift + Note): chromatic / scale / drum layouts for the selected track, settings with Shift + Note |
+| `b21d424` | Melodic: changing key or scale moves the playing clips' notes to it |
