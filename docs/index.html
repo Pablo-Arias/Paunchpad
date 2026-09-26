@@ -252,7 +252,7 @@ footer { padding: 40px 0; color: var(--muted); font-size: 14px; }
 .vs-row p { margin: 0; font-size: 14.5px; color: var(--muted); }
 .vs-before { background: var(--surface-2); }
 .vs-before .tag, .vs-after .tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 6px; }
-.vs-before .tag { color: #c0392b; } .vs-after .tag { color: #1f9d55; }
+.vs-before .tag { color: var(--muted); } .vs-after .tag { color: var(--accent); }
 @media (max-width: 980px) { .vs-row { grid-template-columns: 1fr; } }
 pre.config {
   background: #16161b; color: #e8e8ee; border-radius: 14px; padding: 18px 20px; overflow-x: auto;
@@ -377,10 +377,10 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
 <section class="chapter" id="why">
   <div class="chapter-num">Chapter 2</div>
   <h2>Why Paunchpad</h2>
-  <p class="intro">Paunchpad started from a disappointment. It's the Launchpad I expected the Pro MK3 to be when I bought it.</p>
+  <p class="intro">Paunchpad comes from a long love of Launchpads, and from wanting the Launchpad Pro MK3 to fit the way I play live.</p>
   <div class="story">
-    <p>"After 16 years with the original Launchpad, released in 2009, which I was using with the amazing Launchpad95 scripts, I bought a brand new Launchpad Pro MK3, thinking I'd have a better experience. After testing it for a few days, I was so disappointed that a love for Launchpads that had lasted more than a decade dissolved in a matter of days."</p>
-    <p class="who">— Pablo Arias Sarah, from a post on r/Novation</p>
+    <p>"I've played with Launchpads for 16 years, starting with the original Launchpad, released in 2009, and the amazing Launchpad95 scripts. When I got the Launchpad Pro MK3, I fell for the hardware, and wanted it to work the way I'd played live for years: sequencing straight into Ableton, fast and silent to program on stage. So I built Paunchpad."</p>
+    <p class="who">— Pablo Arias Sarah</p>
   </div>
   <div class="music">
     <a class="video" href="https://www.youtube.com/watch?v=-5rtAvNFcrg" target="_blank" rel="noopener" aria-label="Watch the Electroacoustic Live Set on YouTube">
@@ -394,38 +394,38 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
       <a class="yt-button" href="https://www.youtube.com/@artrprod9620" target="_blank" rel="noopener">▶ ARTR on YouTube</a> &nbsp;<a href="#about">More about me</a>
     </div>
   </div>
-  <p>The Launchpad Pro MK3 is beautiful hardware, sold as an Ableton Live controller. Out of the box, though, these were the limitations that made it hard to use with Ableton, especially live. <b>Paunchpad takes over the Launchpad in programmer mode to create an in-depth Ableton controller, specially designed for live performance.</b> Here's how it answers each of them:</p>
+  <p>The Launchpad Pro MK3 is a wonderful instrument, designed to be many things at once: a standalone sequencer, a controller for any DAW, and a great Session controller for Ableton Live. Paunchpad makes a different trade-off: it gives up standalone use for depth in one place. <b>Paunchpad takes over the Launchpad in programmer mode to create an in-depth Ableton controller, specially designed for live performance.</b> Here's where that changes how you play:</p>
   <div class="vs">
     <div class="vs-row">
-      <div class="vs-before"><span class="tag">Launchpad Pro MK3 on its own</span><h4>Two sequencers that don't talk</h4><p>The Launchpad's built-in sequencer runs next to Ableton's clips instead of inside them. Sequencing your Ableton tracks means juggling two sequencers in parallel.</p></div>
-      <div class="vs-after"><span class="tag">With Paunchpad</span><h4>Sequencing straight into Ableton</h4><p>Every step you place is a note in a Live clip on the sequencer's track. The sequencers follow the clip that's playing, and Session mode, clips and sequencers share one timeline. See <a href="#drum">Drum</a> and <a href="#melodic">Melodic sequencer</a>.</p></div>
+      <div class="vs-before"><span class="tag">Launchpad Pro MK3</span><h4>Its own sequencer</h4><p>The built-in sequencer is a full standalone step sequencer: it runs even without a computer, alongside Ableton's clips.</p></div>
+      <div class="vs-after"><span class="tag">With Paunchpad</span><h4>Sequencing inside Ableton</h4><p>Every step you place is a note in a Live clip on the sequencer's track. The sequencers follow the clip that's playing, and Session mode, clips and sequencers share one timeline. See <a href="#drum">Drum</a> and <a href="#melodic">Melodic sequencer</a>.</p></div>
     </div>
     <div class="vs-row">
-      <div class="vs-before"><span class="tag">Launchpad Pro MK3 on its own</span><h4>Picking a drum sound plays it</h4><p>There's no way to select a drum sound without triggering it, so programming a beat on stage fills the mix with stray hits. Selecting the step first and then the sound works, but a four-on-the-floor kick then takes 16 presses per bar instead of 8.</p></div>
-      <div class="vs-after"><span class="tag">With Paunchpad</span><h4>Silent selection</h4><p>With Record off, the drum pads select sounds silently. Pick the kick, tap four steps, done. Turn Record on when you want the pads to play.</p></div>
+      <div class="vs-before"><span class="tag">Launchpad Pro MK3</span><h4>Pads that play as you pick</h4><p>Picking a drum sound plays it, which is great for finding sounds by ear. The alternative, selecting the step first and then the sound, takes more presses: 16 per bar for a four-on-the-floor kick instead of 8.</p></div>
+      <div class="vs-after"><span class="tag">With Paunchpad</span><h4>Silent selection for the stage</h4><p>With Record off, the drum pads select sounds silently. Pick the kick, tap four steps, done. Turn Record on when you want the pads to play.</p></div>
     </div>
     <div class="vs-row">
-      <div class="vs-before"><span class="tag">Launchpad Pro MK3 on its own</span><h4>Velocity, probability and mutation for the whole step</h4><p>They're set per step, not per drum sound, so the kick and the hi-hat on the same step can't have different values.</p></div>
-      <div class="vs-after"><span class="tag">With Paunchpad</span><h4>Per sound, per step</h4><p>Velocity, probability, mutation and micro-timing are set for the selected sound on the selected step. The other sounds on that step keep their own values.</p></div>
+      <div class="vs-before"><span class="tag">Launchpad Pro MK3</span><h4>Settings per step</h4><p>Velocity, probability and mutation apply to the whole step, so everything on a step shares them.</p></div>
+      <div class="vs-after"><span class="tag">With Paunchpad</span><h4>Settings per sound, per step</h4><p>Velocity, probability, mutation and micro-timing are set for the selected sound on the selected step. The other sounds on that step keep their own values.</p></div>
     </div>
     <div class="vs-row">
-      <div class="vs-before"><span class="tag">Launchpad Pro MK3 on its own</span><h4>No mute for drum sounds</h4><p>You can't mute an individual drum sound: something I could do with my Launchpad95 scripts, but not with the Launchpad Pro MK3.</p></div>
-      <div class="vs-after"><span class="tag">With Paunchpad</span><h4>Mute any sound</h4><p>The Mute button (the LPP's Print to Clip) mutes and unmutes the selected sound, or hold it and tap pads. Muted sounds keep their steps and show dim red.</p></div>
+      <div class="vs-before"><span class="tag">Launchpad Pro MK3</span><h4>Mutes in the mixer</h4><p>Individual drum sounds are muted in Live, on the Drum Rack. This was something I was used to doing from the pads with my Launchpad95 scripts.</p></div>
+      <div class="vs-after"><span class="tag">With Paunchpad</span><h4>Mute any sound from the pads</h4><p>The Mute button (the LPP's Print to Clip) mutes and unmutes the selected sound, or hold it and tap pads. Muted sounds keep their steps and show dim red.</p></div>
     </div>
     <div class="vs-row">
-      <div class="vs-before"><span class="tag">Launchpad Pro MK3 on its own</span><h4>Custom modes lose the scene buttons, and there's no blue hand</h4><p>In Custom mode the scene buttons aren't available, which limits what you can build, and nothing follows Live's blue hand. The author had to rebuild that in Max for Live.</p></div>
-      <div class="vs-after"><span class="tag">With Paunchpad</span><h4>Custom mode with every button</h4><p>Paunchpad's <a href="#custom-mode">Custom mode</a> uses the scene buttons for rows and the buttons below the pads for columns, and links pads to any Live control. In the drum sequencer, the sound controls follow the selected sound's device.</p></div>
+      <div class="vs-before"><span class="tag">Launchpad Pro MK3</span><h4>Custom modes made in Components</h4><p>Custom modes are designed in Novation Components and live on the grid; the scene buttons and Live's blue hand aren't part of them. Their controls send fixed messages, so what they control can't be changed from within the mode. I had rebuilt the blue hand in Max for Live.</p></div>
+      <div class="vs-after"><span class="tag">With Paunchpad</span><h4>A Custom mode that uses every button</h4><p>Paunchpad's <a href="#custom-mode">Custom mode</a> uses the scene buttons for rows and the buttons below the pads for columns. Link any pad to any Live control right from the Launchpad (Quantise + pad), and relink it whenever you like. In the drum sequencer, the sound controls follow the selected sound's device.</p></div>
     </div>
     <div class="vs-row">
-      <div class="vs-before"><span class="tag">Launchpad Pro MK3 on its own</span><h4>Faders with only 8 values</h4><p>A fader has 8 positions, one per pad. That's not enough to set a drum's decay time properly when a knob has 127 values.</p></div>
+      <div class="vs-before"><span class="tag">Launchpad Pro MK3</span><h4>Faders, one value per pad</h4><p>Each fader is 8 pads, one value each: quick and clear, but coarse for fine-tuning something like a drum's decay time.</p></div>
       <div class="vs-after"><span class="tag">With Paunchpad</span><h4>Fine, velocity-aware control</h4><p><a href="#faders">Faders</a> glide at a speed set by how hard you hit and have 4 micro values per pad. Custom mode pads and the sound controls move continuously while held, faster the harder you hit, across all 127 values.</p></div>
     </div>
     <div class="vs-row">
-      <div class="vs-before"><span class="tag">Launchpad Pro MK3 on its own</span><h4>Closed and hard to extend</h4><p>The firmware and Ableton's scripts for the Launchpad are closed source, so adding features means working around them.</p></div>
-      <div class="vs-after"><span class="tag">With Paunchpad</span><h4>Open and customisable</h4><p>Paunchpad is a plain Python remote script. Choose what each button opens in <a href="#customise">Config.py</a>, and change any speed, colour or behaviour in the code.</p></div>
+      <div class="vs-before"><span class="tag">Launchpad Pro MK3</span><h4>A firmware you play</h4><p>The modes live in the Launchpad's firmware, polished and ready to play, but not meant to be changed.</p></div>
+      <div class="vs-after"><span class="tag">With Paunchpad</span><h4>Open and customisable</h4><p>Paunchpad is a plain Python remote script, built on the Pro MK3's programmer mode. Choose what each button opens in <a href="#customise">Config.py</a>, and change any speed, colour or behaviour in the code.</p></div>
     </div>
   </div>
-  <div class="note warn"><strong>What software can't fix</strong>In bright daylight the pads are hard to see even at full brightness. That's the LEDs themselves, and no script can change it.</div>
+  <div class="note"><strong>Thank you, Novation</strong>Paunchpad only exists because the Launchpad Pro MK3 is such good hardware, and because Novation gives it a documented programmer mode that lets anyone build on it.</div>
 </section>
 
 <!-- ================================================================== -->
