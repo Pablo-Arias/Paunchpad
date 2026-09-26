@@ -113,6 +113,19 @@ def color_for_live_color(live_color):
     return color if color is not None else find_nearest_color(RGB_COLOR_TABLE, live_color)
 
 
+def hears_launchpad(track):
+    """A MIDI track whose input takes the Launchpad's notes (All Ins or its port)."""
+    if not track.has_midi_input:
+        return False
+    routing = getattr(track, 'input_routing_type', None)
+    name = getattr(routing, 'display_name', None)
+    return name is None or name == 'All Ins' or 'launchpad' in name.lower()
+
+
+def is_recording(track):
+    return any(slot.has_clip and slot.clip.is_recording for slot in track.clip_slots)
+
+
 # Cached, so the same animated colour is the same object and isn't resent:
 # resending a flashing/pulsing colour restarts (and effectively freezes) it.
 @lru_cache(maxsize=None)
@@ -229,6 +242,7 @@ class DrumSequencerComponent(Component):
         self._playhead_step = None
         self._sounding_notes = frozenset()
         self._armed_track = None
+        self._disarmed_tracks = []    # other armed tracks silenced while the sequencer is shown
         self.__on_tracks_changed.subject = self.song
         self.__on_selected_track_changed.subject = self.song.view
         self.__on_song_is_playing_changed.subject = self.song
@@ -259,11 +273,31 @@ class DrumSequencerComponent(Component):
         if liveobj_valid(track) and track.can_be_armed and not track.arm:
             track.implicit_arm = True
             self._armed_track = track
+        self._disarm_other_tracks()
 
     def _disarm_track(self):
         if liveobj_valid(self._armed_track):
             self._armed_track.implicit_arm = False
         self._armed_track = None
+        self._rearm_other_tracks()
+
+    def _disarm_other_tracks(self):
+        # Live sends the Launchpad's notes to every armed track listening to it,
+        # so repeats and recorded hits would also play on other armed tracks.
+        # Disarm those while the sequencer is shown (not while recording).
+        if self.song.record_mode:
+            return
+        for track in self.song.tracks:
+            if (track != self._track and track.can_be_armed and track.arm
+                    and hears_launchpad(track) and not is_recording(track)):
+                track.arm = False
+                self._disarmed_tracks.append(track)
+
+    def _rearm_other_tracks(self):
+        for track in self._disarmed_tracks:
+            if liveobj_valid(track) and track.can_be_armed:
+                track.arm = True
+        self._disarmed_tracks = []
 
     def _reset_interaction(self):
         self._held_steps = []
@@ -1012,6 +1046,7 @@ class DrumSequencerComponent(Component):
     def disconnect(self):
         self._ramp_timer.stop()
         self._flash_timer.stop()
+        self._rearm_other_tracks()
         super(DrumSequencerComponent, self).disconnect()
 
     def _on_setting_pressed(self, row, col):

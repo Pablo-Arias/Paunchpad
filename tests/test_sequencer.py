@@ -552,6 +552,25 @@ press(cs, 'note', pad(7, 6)); tap(cs, 'cc', 93)
 check('leaving the sequencer turns Note Repeat off', not nr.enabled)
 release(cs, 'note', pad(7, 6)); tap(cs, 'cc', 94); tap(cs, 'note', pad(7, 2))
 
+# Other armed tracks listening to the Launchpad would also get the repeats
+T = song.tracks
+tap(cs, 'cc', 93)
+T[4].arm = True; T[5].arm = True; T[6].arm = True
+T[6].input_routing_type = M.LiveObj(display_name='Keystation 49')
+tap(cs, 'cc', 94)
+check('drum sequencer disarms other armed tracks listening to the Launchpad', not T[4].arm and not T[5].arm, (T[4].arm, T[5].arm))
+check('...but not tracks listening to another input', T[6].arm is True)
+check('...and keeps its own track implicitly armed', T0.implicit_arm is True)
+tap(cs, 'cc', 93)
+check('leaving the sequencer re-arms them', T[4].arm and T[5].arm and T[6].arm, (T[4].arm, T[5].arm, T[6].arm))
+song.record_mode = True
+tap(cs, 'cc', 94)
+check('while recording, armed tracks are left alone', T[4].arm and T[5].arm)
+tap(cs, 'cc', 93)
+song.record_mode = False
+T[4].arm = T[5].arm = T[6].arm = False
+tap(cs, 'cc', 94); tap(cs, 'note', pad(7, 2))
+
 # The lock survives other modes
 song.view.selected_track = song.tracks[3]            # lock the drum sequencer to Track 4
 tap(cs, 'cc', 93)
