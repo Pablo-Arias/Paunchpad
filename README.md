@@ -854,3 +854,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `9211e84` | Custom / LFO: status bar shows what each gesture changes; Quantise always lit in LFO mode |
 | `959b0f3` | Custom mode: LED redraws batched (64 running LFOs overloaded Live while Custom mode was shown) |
 | `4cc0c51` | Drum: recording automation opens the envelope in Live's clip view; status bar says what's recorded or why not |
+| `e89ac93` | Drum: recorded automation plays back right after you let go (re-enabled, not left overridden) |
