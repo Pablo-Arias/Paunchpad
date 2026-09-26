@@ -214,12 +214,14 @@ class LfoModeComponent(CustomModeComponent):
     def _on_quantize_pressed(self):
         # Duplicate + Quantise: copy on the press, so letting go of Duplicate
         # first doesn't turn it into a plain Quantise tap (depths / rates).
+        logger.info('Paunchpad LFO: Quantise pressed (Duplicate %s)', 'held' if self.duplicate_button.is_pressed else 'not held')
         if self.duplicate_button.is_pressed:
             self._quantize_used = True
             self._copy_custom_links()
 
     def _on_quantize_tapped(self):
         self._rate_view = not self._rate_view
+        logger.info('Paunchpad LFO: %s view', 'rate' if self._rate_view else 'depth')
         self._stop_all_ramps()
         self._show_message('Paunchpad LFO: %s (tap Quantise for %s)' % (
             'RATES: the pads set how fast each LFO moves (25 s to 4 s)' if self._rate_view else 'DEPTHS: the pads set how far each LFO moves',
@@ -425,6 +427,10 @@ class LfoModeComponent(CustomModeComponent):
             self.quantize_button.color = 'DefaultButton.On' if self._rate_view else 'DefaultButton.Off'
 
     def _on_pad_released(self, index):
+        link = self._links[0][index]
+        logger.info('Paunchpad LFO: pad %s released: depth %d%%, rate %d (one cycle every %.1f s), %s', pad_name(index),
+                    round(self._depth(index) * 100), round(self._rates_for(0)[index].value), self._period(index),
+                    'linked to ' + parameter_name(link) if liveobj_valid(link) else 'not linked')
         if self._rate_view:
             self._show_message('Paunchpad LFO: pad %s: one cycle every %.1f s' % (pad_name(index), self._period(index)))
 
