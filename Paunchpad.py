@@ -553,6 +553,7 @@ class Paunchpad(ControlSurface):
 
     @listens('selected_mode')
     def __on_main_mode_changed(self, mode):
+        logger.info('Paunchpad mode: %s (Shift %s)', mode, 'held' if self._elements.shift_button.is_pressed() else 'not held')
         # The grid can't be both sequencer and faders.
         if mode in self._grid_main_modes and self._mixer_modes.selected_mode in GRID_MIXER_MODES:
             self._mixer_modes.selected_mode = 'track_select'
