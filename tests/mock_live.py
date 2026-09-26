@@ -392,6 +392,17 @@ class Song(LiveObj):
         object.__setattr__(self.view, 'select_device', self._select_device)
         self.log = []
 
+    # Like Live: setting the scale name sets its intervals.
+    SCALE_INTERVALS = {
+        'Major': (0, 2, 4, 5, 7, 9, 11), 'Minor': (0, 2, 3, 5, 7, 8, 10), 'Dorian': (0, 2, 3, 5, 7, 9, 10),
+        'Mixolydian': (0, 2, 4, 5, 7, 9, 10), 'Lydian': (0, 2, 4, 6, 7, 9, 11), 'Phrygian': (0, 1, 3, 5, 7, 8, 10),
+        'Minor Pentatonic': (0, 3, 5, 7, 10), 'Major Pentatonic': (0, 2, 4, 7, 9)}
+
+    def __setattr__(self, name, value):
+        super(Song, self).__setattr__(name, value)
+        if name == 'scale_name' and value in Song.SCALE_INTERVALS:
+            super(Song, self).__setattr__('scale_intervals', Song.SCALE_INTERVALS[value])
+
     # Script data saved in the Live Set (Song.get_data / set_data).
     def get_data(self, key, default):
         return self.__dict__.setdefault('_data', {}).get(key, default)

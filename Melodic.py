@@ -94,6 +94,40 @@ def live_scale_names():
         return {}
 
 
+def remap_pitch(pitch, old_root, old_scale, new_root, new_scale):
+    """A pitch moved to a new key: by scale step when the scale changes (the 3rd
+    stays the 3rd), by the nearest interval when the root changes (at most 6
+    semitones). Notes outside the old scale keep their distance from the scale
+    note below them."""
+    octave, semitones = divmod(pitch - old_root, 12)
+    below = max(i for i, step in enumerate(old_scale) if step <= semitones)
+    extra = semitones - old_scale[below]
+    if len(new_scale) == len(old_scale):
+        degree = below
+    else:
+        degree = int(round(below * len(new_scale) / float(len(old_scale))))
+        if degree >= len(new_scale):
+            octave, degree = octave + 1, degree - len(new_scale)
+    root_shift = (new_root - old_root + 6) % 12 - 6
+    return old_root + root_shift + 12 * octave + new_scale[degree] + extra
+
+
+def transpose_clip_key(clip, old_root, old_scale, new_root, new_scale):
+    """Move every note of a MIDI clip to the new key; returns how many moved."""
+    start = min(clip.start_marker, clip.loop_start, 0.0)
+    end = max(clip.end_marker, clip.loop_end)
+    notes = clip.get_notes_extended(0, 128, start, end - start + 1.0)
+    moved = 0
+    for note in notes:
+        pitch = clamp(remap_pitch(note.pitch, old_root, old_scale, new_root, new_scale), 0, 127)
+        if pitch != note.pitch:
+            note.pitch = pitch
+            moved += 1
+    if moved:
+        clip.apply_note_modifications(notes)
+    return moved
+
+
 def release_modifiers(*buttons):
     """Release modifier buttons still marked as held. A component switched away
     from (or to) while a modifier is down never hears it go up: Shift + Custom from
@@ -146,8 +180,11 @@ class MelodicSequencerComponent(Component):
     play_button = ButtonControl()
 
     @depends(show_message=None)
-    def __init__(self, default_track_index=None, show_message=None, lock_key=None, *a, **k):
+    def __init__(self, default_track_index=None, show_message=None, lock_key=None, on_key_changed=None, *a, **k):
         super(MelodicSequencerComponent, self).__init__(*a, **k)
+        # Called with (old root, old scale, new root, new scale) when the key is
+        # changed here: the script transposes the melodic sequencers' playing clips.
+        self._on_key_changed = on_key_changed or nop
         self._lock_key = lock_key     # name its track lock is saved under in the Live Set
         self._default_track_index = default_track_index
         self._show_message = show_message or nop
@@ -917,8 +954,11 @@ class MelodicSequencerComponent(Component):
         root = self._root_for_key(row, col)
         if root is None:
             return
+        old_root, scale = self._root_note(), self._song_scale()
         self.song.root_note = root
         self._announce_scale()
+        if root != old_root:
+            self._on_key_changed(old_root, scale, root, scale)
 
     def _on_scale_pressed(self, index):
         if index >= len(SCALES):
@@ -929,12 +969,20 @@ class MelodicSequencerComponent(Component):
                 # Tapping the selected scale again toggles Live's Scale mode (off = chromatic).
                 song.scale_mode = not song.scale_mode
             else:
+                old_scale = self._song_scale()
                 song.scale_name = self._scale_name(index)
                 song.scale_mode = True
+                new_scale = SCALES[index][0]
+                if new_scale != old_scale:
+                    self._on_key_changed(self._root_note(), old_scale, self._root_note(), new_scale)
         except Exception:
             self._show_message('Paunchpad: could not set scale "%s" in Live' % self._scale_name(index))
             return
         self._announce_scale()
+
+    def _song_scale(self):
+        """Live's scale (its intervals), even while Scale mode is off."""
+        return tuple(getattr(self.song, 'scale_intervals', ()) or ()) or CHROMATIC
 
     def _announce_scale(self):
         # Shown in Live's status bar, so you can see what you've set.

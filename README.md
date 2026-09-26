@@ -104,6 +104,7 @@ This list is updated as the project moves forward.
 | Right column as in the drum sequencer (LPP MK3): 1 Patterns (the selected track's first 8 slots: select/launch, Shift = select only, Clear/Duplicate), 2 Steps, 3 Pattern Settings (32 steps = loop end, rate row 1/4 … 1/32T keeping the step count) | 🧪 |
 | Green playhead column (white over notes), view follows the playhead · Play launches/stops the clip | 🧪 |
 | Pattern Settings: choose the root note (piano keyboard, rows 6–7) and the scale (row 8, Shift = 8 more; tap the selected scale again = chromatic). Sets Live's key/scale and shows it in Live's status bar | 🧪 |
+| Changing the key or scale there moves the notes of the clips playing on every melodic sequencer's track to the new key (root: nearest interval; scale: by scale step) | 🧪 |
 | Up/Down/Shift+Up/Down show the note range in Live's status bar | 🧪 |
 
 ### Note mode (Shift + Note)
@@ -490,6 +491,11 @@ A page is 32 steps in the drum sequencer and 8 steps in the melodic sequencer.
 
 #### Scales, octaves and the blue row
 
+**Changing key moves the playing clips.** All three melodic sequencers follow Live's key and scale, so changing it in one (Pattern Settings) changes it for all of them. It also moves the notes of the clip **playing** on each melodic sequencer's track to the new key, so what you hear follows:
+- A new **root** (same scale) moves every note by the interval, up or down whichever is nearer (at most 6 semitones): C major → D major = up a tone, C → B = down a semitone.
+- A new **scale** moves notes by scale step: the 3rd stays the 3rd (C major → C minor: E → E♭, A → A♭; C, D, G stay). Notes outside the old scale keep their distance from the scale note below them. Between scales of different sizes (7 → 5 notes) steps are spread evenly.
+- Clips that aren't playing are left alone; tapping the selected scale again (Scale mode off) doesn't transpose. Live's status bar says how many clips and notes moved, and Live's Undo puts them back.
+
 Melodic sequencer only.
 
 - **Scale and key come from Live 12:** in Live's top bar, the purple **Scale** button turns Scale mode on or off, and the two menus next to it choose the root note and the scale (for example "C" and "Major").
@@ -601,7 +607,7 @@ cd tests
 /opt/local/bin/python3.11 test_session.py     # session mode: 95 checks
 /opt/local/bin/python3.11 test_sequencer.py   # drum sequencer: 257 checks
 /opt/local/bin/python3.11 test_melodic.py     # melodic sequencer: 158 checks
-/opt/local/bin/python3.11 test_live_setup.py  # the five sequencers together: 51 checks
+/opt/local/bin/python3.11 test_live_setup.py  # the five sequencers together: 62 checks
 /opt/local/bin/python3.11 test_custom.py      # Custom mode: 67 checks
 /opt/local/bin/python3.11 test_note_mode.py   # Note mode: 34 checks
 ```

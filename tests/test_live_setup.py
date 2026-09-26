@@ -162,6 +162,45 @@ tap(cs, 'cc', 97)
 check('reopening after the move: melodic B on its track', cs._melodic_sequencers['sequencer']._track is U[3])
 tap(cs, 'cc', 93)
 
+# Changing the key in a melodic sequencer moves the playing clips' notes to it
+from Paunchpad.Melodic import remap_pitch
+MAJOR, MINOR, PENTA = (0, 2, 4, 5, 7, 9, 11), (0, 2, 3, 5, 7, 8, 10), (0, 2, 4, 7, 9)
+check('remap: C major -> D major moves every note up a tone', [remap_pitch(p_, 0, MAJOR, 2, MAJOR) for p_ in (60, 64, 67, 61)] == [62, 66, 69, 63])
+check('remap: C major -> B major goes down a semitone (nearest)', remap_pitch(60, 0, MAJOR, 11, MAJOR) == 59)
+check('remap: C major -> C minor by scale step (E -> Eb, A -> Ab, C/D/G stay)',
+      [remap_pitch(p_, 0, MAJOR, 0, MINOR) for p_ in (60, 62, 64, 67, 69, 72)] == [60, 62, 63, 67, 68, 72])
+check('remap: a note outside the scale keeps its distance from the step below (C# -> C#)', remap_pitch(61, 0, MAJOR, 0, MINOR) == 61)
+check('remap: C major -> C pentatonic (5 notes): degrees spread, still in the scale',
+      all((remap_pitch(p_, 0, MAJOR, 0, PENTA) % 12) in PENTA for p_ in (60, 62, 64, 65, 67, 69, 71)))
+
+S = song2
+V = S.tracks
+def clip_on(track, slot, pitches):
+    cl = track.clip_slots[slot].clip
+    for n in list(cl._notes): cl.remove_notes_by_id([n.note_id])
+    cl.add_new_notes(tuple(M.MidiNoteSpecification(p_, i * 0.5, 0.25, 100) for i, p_ in enumerate(pitches)))
+    return cl
+S.root_note = 0; S.scale_name = 'Major'; S.scale_intervals = MAJOR; S.scale_mode = True
+a_track = cs._melodic_sequencers['custom']._track or V[2]
+tap(cs, 'cc', 96); tap(cs, 'cc', 97); tap(cs, 'cc', 93)          # open melodic A and B once
+ta, tb = cs._melodic_sequencers['custom']._track, cs._melodic_sequencers['sequencer']._track
+playing_a, playing_b, idle_a = clip_on(ta, 0, [60, 64, 67]), clip_on(tb, 1, [48, 55]), clip_on(ta, 1, [60, 62])
+ta.playing_slot_index = 0; tb.playing_slot_index = 1
+def pitches(cl): return [n.pitch for n in sorted(cl._notes, key=lambda n: n.start_time)]
+tap(cs, 'cc', 96); tap(cs, 'cc', 69)                                # melodic A, Pattern Settings
+tap(cs, 'note', pad(6, 1))                                           # root D (white key 2)
+check('root C -> D in melodic A: its playing clip moves up a tone', pitches(playing_a) == [62, 66, 69], pitches(playing_a))
+check('...melodic B\'s playing clip too (all melodic sequencers share the key)', pitches(playing_b) == [50, 57], pitches(playing_b))
+check('...a clip that isn\'t playing is left alone', pitches(idle_a) == [60, 62], pitches(idle_a))
+check('...Live says what moved', 'playing clip' in c.messages[-1] or any('playing clip' in m for m in c.messages[-3:]), c.messages[-3:])
+tap(cs, 'note', pad(7, 1))                                           # scale Minor
+check('scale Major -> Minor: notes move by scale step (F# -> F, A stays... D minor)', pitches(playing_a) == [62, 65, 69], pitches(playing_a))
+tap(cs, 'note', pad(7, 1))                                           # same scale again: Scale mode off
+check('tapping the selected scale again (Scale mode off) doesn\'t transpose', pitches(playing_a) == [62, 65, 69])
+S.root_note = 0; S.scale_name = 'Major'; S.scale_intervals = MAJOR; S.scale_mode = True
+ta.playing_slot_index = -1; tb.playing_slot_index = -1
+tap(cs, 'cc', 69); tap(cs, 'cc', 93)
+
 print('\npassed %d/%d' % (sum(results), len(results)))
 print('log warnings/errors:', len(Collect.records))
 for r in Collect.records[:3]: print(r[:3000])

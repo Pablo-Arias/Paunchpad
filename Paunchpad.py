@@ -2,7 +2,7 @@ from __future__ import absolute_import, print_function, unicode_literals
 import logging
 from contextlib import contextmanager
 from functools import partial
-from ableton.v2.base import const, inject, listens, task
+from ableton.v2.base import const, inject, listens, liveobj_valid, task
 from ableton.v2.control_surface import ControlSurface, Layer
 from ableton.v2.control_surface.components import (
     BackgroundComponent, SessionOverviewComponent, SessionRecordingComponent, SessionRingComponent,
@@ -23,7 +23,7 @@ from Launchpad_Pro_MK3.transport import TransportComponent
 from .Elements import Elements, SESSION_HEIGHT, SESSION_WIDTH
 from .Mixer import MixerComponent
 from .Sequencer import DrumSequencerComponent
-from .Melodic import MelodicSequencerComponent
+from .Melodic import MelodicSequencerComponent, transpose_clip_key
 from .Custom import CustomModeComponent
 from .NoteMode import NoteModeComponent
 from .Skin import skin
@@ -369,6 +369,7 @@ class Paunchpad(ControlSurface):
             is_enabled=False,
             default_track_index=track_index,
             lock_key=mode,
+            on_key_changed=self._transpose_melodic_clips,
             layer=Layer(
                 matrix='clip_launch_matrix',
                 view_buttons='scene_launch_buttons',
@@ -416,6 +417,21 @@ class Paunchpad(ControlSurface):
                 down_button='down_button',
                 left_button='left_button',
                 right_button='right_button'))
+
+    def _transpose_melodic_clips(self, old_root, old_scale, new_root, new_scale):
+        """The key was changed in a melodic sequencer: move the notes of the clip
+        playing on each melodic sequencer's track to the new key."""
+        clips = []
+        for sequencer in self._melodic_sequencers.values():
+            track = sequencer._track
+            index = track.playing_slot_index if liveobj_valid(track) else -1
+            slots = list(track.clip_slots) if liveobj_valid(track) else []
+            if 0 <= index < len(slots) and slots[index].has_clip and slots[index].clip.is_midi_clip:
+                if slots[index].clip not in clips:
+                    clips.append(slots[index].clip)
+        moved = sum(transpose_clip_key(clip, old_root, old_scale, new_root, new_scale) for clip in clips)
+        if clips:
+            self.show_message('Paunchpad: %d playing clip(s) moved to the new key (%d notes)' % (len(clips), moved))
 
     def _create_main_modes(self):
         # Top row mode buttons: Session, then one sequencer per button (see
