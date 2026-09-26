@@ -591,3 +591,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `f381c6d` | Melodic: double-tap a loop pad to loop 1 bar |
 | `85d229e` | Melodic: root-note rows in the track colour |
 | `6113c20` | Sequencers follow the clip playing on their locked track |
+| `a42fc18` | Each sequencer's track lock is saved in the Live Set |
