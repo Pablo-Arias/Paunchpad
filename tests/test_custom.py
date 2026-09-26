@@ -165,7 +165,7 @@ vol.value = 0.0
 press(cs, 'note', pad(4, 4), 127); run(0.5); release(cs, 'note', pad(4, 4))
 check('holding a linked pad raises the Live control', 0.2 < vol.value < 1.0, vol.value)
 color = led.get('note', pad(4, 4)).get(0)
-vol.value = 1.0
+vol.value = 1.0; H.tick(cs, 2)
 check('moving the control in Live updates the pad', led.get('note', pad(4, 4)).get(0) != color)
 r, g, b = rgb_sent(pad(4, 4)); tr = [int(round(((T[2].color >> sh) & 0xFF) * 127 / 255.0)) for sh in (16, 8, 0)]
 check('a linked pad at full value shows its track\'s exact colour', abs(r - tr[0]) <= 1 and abs(g - tr[1]) <= 1 and abs(b - tr[2]) <= 1, ((r, g, b), tr))
@@ -191,7 +191,7 @@ send_a = T[5].mixer_device.sends[0]
 song.return_tracks[0].color = 0xFFF034          # yellow return A
 song.view.selected_parameter = send_a
 press(cs, 'cc', QUANT); tap(cs, 'note', pad(5, 1)); release(cs, 'cc', QUANT)
-send_a.value = 1.0
+send_a.value = 1.0; H.tick(cs, 2)
 from novation.util import get_midi_color_value_for_track
 check('a pad linked to T5\'s Send A is lit in T5\'s colour (as its clips on the grid), not return A\'s',
       led.get('note', pad(5, 1)).get(0) == get_midi_color_value_for_track(T[5]) != get_midi_color_value_for_track(song.return_tracks[0]),
@@ -200,7 +200,7 @@ ret_param = M.Device(song.return_tracks[0], 'Reverb').parameters[3]
 object.__setattr__(song.return_tracks[0], 'devices', (ret_param.canonical_parent,))
 song.view.selected_parameter = ret_param
 press(cs, 'cc', QUANT); tap(cs, 'note', pad(5, 2)); release(cs, 'cc', QUANT)
-ret_param.value = 1.0
+ret_param.value = 1.0; H.tick(cs, 2)
 check('a knob on return A is lit in return A\'s colour', led.get('note', pad(5, 2)).get(0) == get_midi_color_value_for_track(song.return_tracks[0]),
       (led.get('note', pad(5, 2)), get_midi_color_value_for_track(song.return_tracks[0])))
 check('a device parameter pad takes its track\'s colour', led.get('note', pad(4, 5)).get(0) == lit(T[3].color, param.value),

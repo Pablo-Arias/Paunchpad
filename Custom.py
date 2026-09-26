@@ -30,6 +30,9 @@ TAP_TIME = 0.3
 REPORT_INTERVAL = 0.1
 # Pad values and links are saved in the Live Set this long after they last change.
 SAVE_DELAY = 1.0
+# Linked controls moved in Live (or by LFOs, dozens of times a second) are
+# redrawn together, at most this often, instead of once per change.
+LED_REFRESH_DELAY = 0.05
 DATA_KEY = 'paunchpad_custom'
 TRACK_ID_KEY = 'paunchpad_track_id'
 
@@ -156,6 +159,8 @@ class CustomModeComponent(Component):
         self._pad_colors = {}
         self._ramp_timer = Live.Base.Timer(callback=self._tick_ramps, interval=RAMP_TIMER_MS, repeat=True)
         self._save_task = self._tasks.add(task.sequence(task.wait(SAVE_DELAY), task.run(self._save)))
+        self._led_task = self._tasks.add(task.sequence(task.wait(LED_REFRESH_DELAY), task.run(self._update_leds)))
+        self._led_task.kill()
         self._save_task.kill()
         self._load()
 
@@ -180,7 +185,9 @@ class CustomModeComponent(Component):
 
     @listens_group('value')
     def __on_linked_value_changed(self, _):
-        self._update_leds_unless_ramping()
+        # While values ramp, the ramp timer redraws; otherwise one redraw soon for all changes.
+        if not self._ramps and self._led_task.is_killed:
+            self._led_task.restart()
 
     def _update_leds_unless_ramping(self):
         # While values ramp, the LEDs are redrawn once per timer tick instead.
