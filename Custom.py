@@ -7,7 +7,7 @@ import Live
 from ableton.v2.base import clamp, depends, listens_group, liveobj_valid, nop, task
 from ableton.v2.control_surface import Component
 from ableton.v2.control_surface.control import ButtonControl, control_list, control_matrix
-from novation.colors import RGB_COLOR_TABLE, Rgb
+from novation.colors import CLIP_COLOR_TABLE, RGB_COLOR_TABLE, Rgb
 from novation.util import find_nearest_color
 
 from .Melodic import VelocityButtonControl
@@ -23,6 +23,9 @@ SLIDER_PAGES = (0,)           # page 1: 64 slider pads; pages 2-8 aren't set up 
 # "press velocity" (a medium speed, about 7 s for the full range).
 BUTTON_VELOCITY = 64
 RAMP_TIMER_MS = 15
+# Scene buttons: released within this many seconds = a tap (jump the row to max,
+# or to 0 if it's already all at max; Shift: to 0). Held longer = move slowly.
+TAP_TIME = 0.3
 # Pad values and links are saved in the Live Set this long after they last change.
 SAVE_DELAY = 1.0
 DATA_KEY = 'paunchpad_custom'
@@ -30,10 +33,11 @@ TRACK_ID_KEY = 'paunchpad_track_id'
 
 BLACK = Rgb.BLACK.midi_value
 WHITE = Rgb.WHITE.midi_value
-# Pads light in a colour whose brightness follows the value: blue on their own,
-# orange when linked to a Live control. At 0 they stay faintly lit.
+# Pads light in a colour whose brightness follows the value: blue on their own;
+# linked to a Live control, the colour of its track (a send: its return track).
+# At 0 they stay faintly lit.
 FREE_RGB = 0x0090FF
-LINKED_RGB = 0xFF6A00
+LINKED_RGB = 0xFF6A00           # linked controls whose track colour can't be found
 MIN_BRIGHTNESS = 0.08
 BRIGHTNESS_STEPS = 16
 PAGE_SELECTED = WHITE
@@ -44,7 +48,10 @@ ROW_BUTTON = Rgb.BLUE_HALF.midi_value
 
 @lru_cache(maxsize=None)
 def brightness_color(rgb, step):
-    """Nearest palette colour to `rgb` at brightness `step` / BRIGHTNESS_STEPS."""
+    """Nearest palette colour to `rgb` at brightness `step` / BRIGHTNESS_STEPS. At
+    full brightness, a Live colour is shown as on the session grid."""
+    if step >= BRIGHTNESS_STEPS and rgb in CLIP_COLOR_TABLE:
+        return CLIP_COLOR_TABLE[rgb]
     level = MIN_BRIGHTNESS + (1.0 - MIN_BRIGHTNESS) * step / float(BRIGHTNESS_STEPS)
     channels = [int(((rgb >> shift) & 0xFF) * level) for shift in (16, 8, 0)]
     color = find_nearest_color(RGB_COLOR_TABLE, (channels[0] << 16) | (channels[1] << 8) | channels[2])
@@ -122,6 +129,8 @@ class CustomModeComponent(Component):
         self._links = [[None] * NUM_PADS for _ in range(NUM_PAGES)]
         self._ramps = {}                # key -> [ParameterRamp]
         self._held_pads = set()
+        self._row_presses = {}          # scene button -> (time, direction, row was all at max, values)
+        self._link_colors = {}          # linked parameter -> RGB of its track
         self._duplicate_source = None
         self._pad_colors = {}
         self._ramp_timer = Live.Base.Timer(callback=self._tick_ramps, interval=RAMP_TIMER_MS, repeat=True)
@@ -153,8 +162,9 @@ class CustomModeComponent(Component):
             self._update_leds()
 
     def _update_link_listeners(self):
-        self.__on_linked_value_changed.replace_subjects(
-            [link for link in self._links[self._page] if liveobj_valid(link)])
+        links = [link for link in self._links[self._page] if liveobj_valid(link)]
+        self.__on_linked_value_changed.replace_subjects(links)
+        self._link_colors = dict((link, parameter_rgb(self.song, link)) for link in links)
 
     # --- Pads -----------------------------------------------------------------
 
@@ -198,21 +208,39 @@ class CustomModeComponent(Component):
 
     # --- Rows, all pads, pages -----------------------------------------------
 
+    def _row_pads(self, row):
+        return [row * WIDTH + col for col in range(WIDTH)]
+
     @row_buttons.pressed
     def row_buttons(self, button):
         if not self._is_slider_page():
             return
-        pads = [button.index * WIDTH + col for col in range(WIDTH)]
-        if self.shift_button.is_pressed or self.clear_button.is_pressed:
-            for index in pads:
-                self._set_to(self._target(index), 0.0)
-            self._update_leds()
-        else:
-            self._start_ramp(('row', button.index), pads, 1, BUTTON_VELOCITY)
+        pads = self._row_pads(button.index)
+        if self.clear_button.is_pressed:
+            self._set_row(button.index, 0.0)
+            return
+        # Hold: raise the row slowly (Shift: lower it). A quick tap jumps, on release.
+        direction = -1 if self.shift_button.is_pressed else 1
+        at_max = all(normalized(self._target(index)) >= 1.0 - 1e-6 for index in pads)
+        self._row_presses[button.index] = (self._clock(), direction, at_max,
+                                           [self._target(index).value for index in pads])
+        self._start_ramp(('row', button.index), pads, direction, BUTTON_VELOCITY)
 
     @row_buttons.released
     def row_buttons(self, button):
         self._stop_ramp(('row', button.index))
+        press = self._row_presses.pop(button.index, None)
+        if press is None:
+            return
+        pressed_at, direction, at_max, _ = press
+        if self._clock() - pressed_at <= TAP_TIME:
+            # Tap: up = all to max (all to 0 if they were all at max); Shift = all to 0.
+            self._set_row(button.index, 0.0 if direction < 0 or at_max else 1.0)
+
+    def _set_row(self, row, amount):
+        for index in self._row_pads(row):
+            self._set_to(self._target(index), amount)
+        self._update_leds()
 
     @up_button.pressed
     def up_button(self, _):
@@ -297,6 +325,7 @@ class CustomModeComponent(Component):
     def _stop_all_ramps(self):
         self._ramps = {}
         self._held_pads = set()
+        self._row_presses = {}
         self._ramp_timer.stop()
 
     def _tick_ramps(self):
@@ -313,9 +342,12 @@ class CustomModeComponent(Component):
             return BLACK
         if index in self._held_pads or index == self._duplicate_source:
             return WHITE
-        linked = liveobj_valid(self._links[self._page][index])
+        link = self._links[self._page][index]
         step = int(round(normalized(self._target(index)) * BRIGHTNESS_STEPS))
-        return brightness_color(LINKED_RGB if linked else FREE_RGB, step)
+        if liveobj_valid(link):
+            rgb = self._link_colors.get(link)
+            return brightness_color(rgb if rgb is not None else LINKED_RGB, step)
+        return brightness_color(FREE_RGB, step)
 
     def _update_leds(self):
         if not self.is_enabled():
@@ -419,6 +451,34 @@ def _track_id(song, track):
 def _index_of(item, items):
     items = list(items)
     return items.index(item) if item in items else None
+
+
+def parameter_rgb(song, parameter):
+    """RGB colour for a linked control: its track's colour; a send takes the colour
+    of the return track (or Drum Rack return chain) it feeds. None if not found."""
+    try:
+        owner = parameter.canonical_parent
+        if _is_mixer(owner):
+            holder = owner.canonical_parent
+            send_index = _index_of(parameter, owner.sends)
+            if send_index is not None:
+                if _is_track(song, holder):
+                    returns = list(song.return_tracks)
+                    return returns[send_index].color if send_index < len(returns) else holder.color
+                rack = holder.canonical_parent            # a rack chain's send
+                if not hasattr(rack, 'parameters'):
+                    rack = rack.canonical_parent
+                return_chains = list(getattr(rack, 'return_chains', ()))
+                if send_index < len(return_chains):
+                    return return_chains[send_index].color
+            node = holder
+        else:
+            node = owner
+        while not _is_track(song, node):
+            node = node.canonical_parent
+        return node.color
+    except (AttributeError, RuntimeError, TypeError, IndexError):
+        return None
 
 
 def _is_mixer(obj):

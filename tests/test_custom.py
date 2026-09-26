@@ -66,8 +66,17 @@ row2 = [val(1, col) for col in range(8)]
 release(cs, 'cc', 79)
 check('holding a scene button raises its whole row (medium speed)', all(5 < v < 60 for v in row2) and len(set(row2)) == 1, row2)
 check('...other rows untouched', val(2, 0) == 0.0)
+press(cs, 'cc', SHIFT); press(cs, 'cc', 79); run(0.5); release(cs, 'cc', 79); release(cs, 'cc', SHIFT)
+check('Shift + holding a scene button lowers that row slowly', all(0 < val(1, col) < row2[0] for col in range(8)), [val(1, c_) for c_ in range(8)])
 press(cs, 'cc', SHIFT); tap(cs, 'cc', 79); release(cs, 'cc', SHIFT)
-check('Shift + scene button: that row back to 0', all(val(1, col) == 0.0 for col in range(8)))
+check('Shift + quick tap on a scene button: that row to 0 at once', all(val(1, col) == 0.0 for col in range(8)))
+press(cs, 'cc', 69); now[0] += 0.1; release(cs, 'cc', 69)
+check('quick tap on a scene button: that row to max at once', all(val(2, col) == 127.0 for col in range(8)), [val(2, c_) for c_ in range(8)])
+tap(cs, 'cc', 69)
+check('...tap again when the whole row is at max: back to 0', all(val(2, col) == 0.0 for col in range(8)))
+press(cs, 'cc', 69); run(0.5); release(cs, 'cc', 69)
+check('holding past the tap time: the row stays where the slow rise got to', all(0 < val(2, col) < 127 for col in range(8)))
+press(cs, 'cc', SHIFT); tap(cs, 'cc', 69); release(cs, 'cc', SHIFT)
 
 # Up / Down held: all 64; Shift + Up / Down: all to max / 0
 press(cs, 'cc', UP); run(1.0); release(cs, 'cc', UP)
@@ -88,8 +97,10 @@ check('Quantise + pad with nothing clicked in Live: explains', 'click a control 
 song.view.selected_parameter = vol
 press(cs, 'cc', QUANT); tap(cs, 'note', pad(4, 4)); release(cs, 'cc', QUANT)
 check('click a control, Quantise + pad: linked, Live says to what', cus._links[0][36] is vol and 'T2: Volume' in c.messages[-1], c.messages[-1:])
-check('a linked pad shows the control\'s value, in the linked colour', led.get('note', pad(4, 4)).get(0) != led.get('note', pad(4, 5)).get(0),
-      (led.get('note', pad(4, 4)), led.get('note', pad(4, 5))))
+from Paunchpad.Custom import brightness_color, BRIGHTNESS_STEPS
+def lit(rgb, value): return brightness_color(rgb, int(round(value * BRIGHTNESS_STEPS)))
+check('a linked pad shows the control\'s value in its track\'s colour', led.get('note', pad(4, 4)).get(0) == lit(T[2].color, 0.85),
+      (led.get('note', pad(4, 4)), lit(T[2].color, 0.85)))
 vol.value = 0.0
 press(cs, 'note', pad(4, 4), 127); run(0.5); release(cs, 'note', pad(4, 4))
 check('holding a linked pad raises the Live control', 0.2 < vol.value < 1.0, vol.value)
@@ -112,6 +123,19 @@ chain_send = rack.drum_pads[36].chains[0].mixer_device.sends[1]
 song.view.selected_parameter = chain_send
 press(cs, 'cc', QUANT); tap(cs, 'note', pad(5, 0)); release(cs, 'cc', QUANT)
 check('can link a Drum Rack chain send', cus._links[0][40] is chain_send)
+check('...lit in the colour of the rack return chain it feeds', led.get('note', pad(5, 0)).get(0) == lit(rack.return_chains[1].color, 0.0),
+      (led.get('note', pad(5, 0)), lit(rack.return_chains[1].color, 0.0)))
+send_a = T[5].mixer_device.sends[0]
+song.return_tracks[0].color = 0xFFF034          # yellow return A
+song.view.selected_parameter = send_a
+press(cs, 'cc', QUANT); tap(cs, 'note', pad(5, 1)); release(cs, 'cc', QUANT)
+send_a.value = 1.0
+from novation.util import get_midi_color_value_for_track
+check('a pad linked to Send A is lit in return A\'s colour (yellow, as its clips on the grid)',
+      led.get('note', pad(5, 1)).get(0) == get_midi_color_value_for_track(song.return_tracks[0]),
+      (led.get('note', pad(5, 1)), lit(0xFFF034, 1.0)))
+check('a device parameter pad takes its track\'s colour', led.get('note', pad(4, 5)).get(0) == lit(T[3].color, param.value),
+      (led.get('note', pad(4, 5)), lit(T[3].color, param.value)))
 
 # Pages
 tap(cs, 'cc', 102)
