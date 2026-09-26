@@ -2,7 +2,7 @@
 
 A Push-style Ableton Live 12 remote script for the **Novation Launchpad Pro MK3**.
 
-Paunchpad puts the Launchpad in **programmer mode**, so the script controls every pad and LED itself, instead of using the firmware's DAW mode. On top of that it rebuilds the stock **Session mode** and adds a **drum step sequencer**, laid out like the Launchpad Pro MK3's built-in sequencer.
+Paunchpad puts the Launchpad in **programmer mode**, so the script controls every pad and LED itself, instead of using the firmware's DAW mode. On top of that it rebuilds the stock **Session mode** and adds **drum step sequencers** (laid out like the Launchpad Pro MK3's built-in sequencer), Push-style **melodic step sequencers**, **Note mode**, **Custom mode** (64 slider pads linked to Live controls) and **LFO mode** (64 slow LFOs on Live controls). `Config.py` chooses which top-row button opens what.
 
 **User guide:** an illustrated guide to every mode, published at **https://pablo-arias.github.io/paunchpad-site/** (source: [`docs/index.html`](docs/index.html); publish changes with `./publish_site.sh`, which copies only the page to the public `paunchpad-site` repo).
 
@@ -129,6 +129,17 @@ This list is updated as the project moves forward.
 | Quantise + pad = link the pad to the control clicked last in Live (two-way; pads without a link keep their own 0–127 value). Linked pads light in the colour of the track the control is on | 🧪 |
 | Values and links saved in the Live Set (links follow moved tracks) | 🧪 |
 
+### LFO mode (Shift + Chord)
+| Feature | Status |
+|---|---|
+| 64 pads = 64 slow LFOs, each linked to a Live control (Quantise + pad, as in Custom mode); they swing around where the control is set, and keep running in every mode | 🧪 |
+| Depth view (default) and rate view (tap Quantise): the same gestures as Custom mode's sliders (pads, rows, columns, ▲▼, Shift / Clear, Duplicate) set depth or rate · rates 25 s to 4 s a cycle · Shift + pad = LFO off | 🧪 |
+| Bottom row = shape: sine, triangle, ramp up, ramp down, square, sample & hold, drift, random (a shape per LFO) | 🧪 |
+| Pads in Custom mode's colours, their light following their LFO's wave | 🧪 |
+| Swing: volumes and sends ±10 dB with a −10 dB ceiling, other controls ±15 % of their value (all in `Config.py`) | 🧪 |
+| The same control on a Custom pad and an LFO pad: the Custom pad moves the LFO's centre · Duplicate + Quantise copies Custom mode's links | 🧪 |
+| Depths, rates, shapes and links saved in the Live Set | 🧪 |
+
 ### Planned
 | Feature | Status |
 |---|---|
@@ -187,6 +198,13 @@ START_TRACKS = {'drum A': 1, 'drum B': 2, 'melodic A': 3, 'melodic B': 4, 'melod
 - **START_TRACKS:** the track each sequencer starts on (1 = first). Selecting a track while a sequencer is shown still moves it, and that's saved in the Set. A drum sequencer not listed starts on Track 1; a melodic one on the selected track.
 - Each mode goes on one button only; Session always shows the clips. A sequencer's saved track goes with its **name** (the first five keep the lock names used before `Config.py`, so existing Sets keep working).
 - Mistakes are skipped, not fatal: Live's `Log.txt` explains them (search for `Paunchpad config`). If `Config.py` can't be read at all, the default layout above applies (`TopRow.DEFAULT_TOP_ROW`). The earlier format, `TOP_ROW = {'Note': ('drum A', 'note mode'), …}` with (press, Shift + press) per button, still works.
+- **LFO mode's swings** (at full depth; half depth swings half as far):
+  ```python
+  LFO_DB_SWING = 10         # volumes and sends: dB below and above the fader
+  LFO_DB_CEILING = -10      # dB, the loudest an LFO makes a volume or send
+  LFO_SWING_PERCENT = 15    # every other control: % of its value, below and above
+  ```
+  A value out of range (swing 0–60 dB, ceiling −70 to +6 dB, 0–100 %) is logged as `Paunchpad config` and the default is used.
 - Pressing Note mode's button again opens its settings, whichever button it's on. Modes on a Shift slot light their button in their colour while on (Note mode purple, Custom mode blue, sequencers white).
 
 ### Connecting the Launchpad
@@ -459,9 +477,11 @@ Each pad holds a value, and its brightness shows it. On its own it's a 0–127 v
 
 **Saving:** pad values and links are saved in the Live Set (about a second after they change, and when you leave Custom mode). Linked tracks are tagged, so links survive moving tracks. Deleting a linked device or track drops the link.
 
+**With LFO mode:** a control can be linked to a pad here *and* to a pad in LFO mode (the script sets values through Live's API, so Live's one-MIDI-mapping-per-parameter limit doesn't apply). While its LFO runs, the Custom pad moves (and shows) the place the LFO swings around, not the swinging value. In LFO mode, Duplicate + Quantise links every LFO pad to its Custom pad's control.
+
 ### LFO mode (Shift + Chord)
 
-The Custom mode's pads, but each one is a slow **LFO** (a sine) moving the Live control it's linked to, around where you left that control. Link a pad as in Custom mode: click a control in Live, then **hold Quantise + pad**. Every pad has two values, set with exactly the same gestures as the sliders (hold a pad, scene buttons for rows, the buttons below the pads for columns, ▲▼ for the selected row, Shift / Clear, Duplicate):
+The Custom mode's pads, but each one is a slow **LFO** (a sine, or another shape) moving the Live control it's linked to, around where you left that control. Link a pad as in Custom mode: click a control in Live, then **hold Quantise + pad**. Every pad has two values, set with exactly the same gestures as the sliders (hold a pad, scene buttons for rows, the buttons below the pads for columns, ▲▼ for the selected row, Shift / Clear, Duplicate):
 
 | View | The pads set | Colour |
 |---|---|---|
@@ -642,6 +662,14 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 - **Pad feedback:** each time the playhead moves to a new step, the script works out which sounds are playing (notes that started on that step or earlier and are still within their gate length) and lights their pads green.
 - **Leaving the sequencer** returns every pad to its programmer-mode note.
 
+### LFOs (`Lfo.py`)
+- `LfoModeComponent` subclasses the Custom mode component, so the gestures, rows, columns, linking and saving are shared. Its `_target()` returns a pad's depth (or rate, in the rate view) instead of the linked control, and the Custom mode's hooks (`_on_quantize_tapped`, `_on_pad_released`, `_save_page_extra` / `_load_page_extra`, `DATA_KEY`) add the rest.
+- A 30 ms `Live.Base.Timer` always runs: it advances each LFO's phase (period `25 × (4/25)^(rate/127)` s) and sets its control. For each modulated control it keeps the *base* (the place it swings around) and the *last* value it set; a value that differs from *last* was moved by hand or automation and becomes the new base. Depth 0, unlinking or closing puts the base back.
+- **Shapes** are functions of the phase (`wave()`); sample & hold and drift draw a new random value 4 times a cycle (`RANDOM_STEPS`).
+- **dB:** for mixer volumes and sends (`is_mixer_gain`), a `DbCurve` samples Live's own display (`str_for_value`, 256 points) to convert value ↔ dB both ways; `db_swing()` applies the swing and the ceiling. Other controls swing `LFO_SWING_PERCENT` % of `base − min`.
+- **Shared controls:** the script gives Custom mode `centre_for()`, which wraps a linked control in a `Centre`: reading or writing it reads or writes the LFO's base while an LFO moves that control, the control itself otherwise.
+- **Pads** are drawn with the Custom mode's RGB SysEx; their level is multiplied by the wave (down to `PULSE_FLOOR`). The bottom row is one `ButtonMatrixElement` (`mixer_mode_buttons`) in LFO mode's layer, grabbed over the mixer modes while LFO mode is shown.
+
 ---
 
 ## Project layout
@@ -723,6 +751,10 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | Launchpad behaves erratically | Make sure no other control surface slot uses the Launchpad (for example the stock *Launchpad_Pro_MK3* on the DAW port): it switches the device out of programmer mode |
 | Loop length looks wrong after Pattern Settings | Each change is logged as `Paunchpad loop: … -> loop start..end (length beats)` in Log.txt, with the step and rate that caused it. A triplet rate (1/4T … 1/32T) gives lengths that aren't whole sixteenths |
 | No playhead | The pattern clip has to be playing: press Play in the sequencer, or launch the clip |
+| LFO mode: a pad doesn't move its control | The pad needs a link (Quantise + pad) and some depth (depth view). Pads with depth 0 are still |
+| LFO mode: Duplicate + Quantise says 0 pads | No Custom mode pad is linked yet (Shift + Custom, then Quantise + pad), or the script was reloaded before those links were saved (they're saved about a second after linking) |
+| LFO mode: long undo history, or automation fighting the LFO | The LFOs set values every 30 ms; turn an LFO off (Shift + pad) on controls with recorded automation |
+| LFO mode: a volume's swing looks wrong | The dB conversion reads Live's own display; Log.txt says `Paunchpad LFO: … is not in dB` when it can't, and the control then swings `LFO_SWING_PERCENT` % |
 
 ---
 
