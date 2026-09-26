@@ -430,10 +430,14 @@ class MelodicSequencerComponent(Component):
         self._realign_rows()
 
     def _realign_rows(self):
-        # After a key/scale change, put the root of the same octave on the bottom row.
+        # After a key/scale change, put the root nearest the old bottom row on the
+        # bottom row (at most 6 semitones away, a tie going down): the same way the
+        # playing clips' notes move (remap_pitch), so the grid moves with them.
+        # (The root "in the same octave" put C -> B an octave above the notes.)
         notes = self._scale_notes()
         if self._bottom_pitch is not None and notes:
-            target = self._bottom_pitch - self._bottom_pitch % 12 + self._root_note()
+            below = self._bottom_pitch - (self._bottom_pitch - self._root_note()) % 12
+            target = below + 12 if self._bottom_pitch - below > 6 else below
             self._row_offset = next((i for i, n in enumerate(notes) if n >= target), 0)
         self._update_leds()
 

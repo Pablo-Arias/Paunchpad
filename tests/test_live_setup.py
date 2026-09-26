@@ -201,6 +201,21 @@ S.root_note = 0; S.scale_name = 'Major'; S.scale_intervals = MAJOR; S.scale_mode
 ta.playing_slot_index = -1; tb.playing_slot_index = -1
 tap(cs, 'cc', 69); tap(cs, 'cc', 93)
 
+# The grid moves with the notes: C -> B puts B2 (not B3) on the bottom row
+S.root_note = 0; S.scale_name = 'Major'; S.scale_mode = True
+ta.playing_slot_index = 0
+clip_on(ta, 0, [60])
+tap(cs, 'cc', 96); mel_a = cs._melodic_sequencers['custom']
+mel_a._row_offset = None; mel_a._update_leds()
+tap(cs, 'cc', 69)
+tap(cs, 'note', pad(6, 6))                                           # root B
+check('root C -> B: the playing C3 moves down to B2, and so does the bottom row (was B3, an octave above)',
+      pitches(playing_a) == [59] and mel_a._row_pitches()[0] == 59, (pitches(playing_a), mel_a._row_pitches()[:1]))
+tap(cs, 'note', pad(6, 0))                                           # back to C
+check('...and back to C: both return to C3', pitches(playing_a) == [60] and mel_a._row_pitches()[0] == 60, (pitches(playing_a), mel_a._row_pitches()[:1]))
+tap(cs, 'cc', 69); tap(cs, 'cc', 93)
+ta.playing_slot_index = -1
+
 # ...including sequencers not opened since the script loaded
 cs.disconnect()
 song3 = M.Song()

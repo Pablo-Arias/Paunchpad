@@ -91,7 +91,7 @@ check('Scale mode off -> chromatic rows', mel._row_pitches() == list(range(mel._
 song.scale_mode = True
 mel._row_offset = None
 song.root_note = 9
-check('A minor/major root: bottom row is A3 (69), root colour', mel._row_pitches()[0] == 69 and cell(6, 1) == ROOT, mel._row_pitches())
+check('root C -> A: bottom row A2 (57), the nearest A, as the notes move; root colour', mel._row_pitches()[0] == 57 and cell(6, 1) == ROOT, mel._row_pitches())
 song.root_note = 0
 mel._row_offset = None
 mel._update_leds()
