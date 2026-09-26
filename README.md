@@ -391,6 +391,8 @@ row 8     overlap: 2 3 4 5 6 7 · · Sequential (the selected one bright orange)
 
 Root and scale are **Live's key and scale** (shared with the melodic sequencers). **Overlap** is how far each row is above the one below: 5 is the "guitar" layout (each row a 4th up); **Sequential** continues each row where the previous one ended (in the Scale layout, one row per octave, as on Novation's Circuit). The LPP's MIDI channel setting isn't needed: the notes go to the selected track.
 
+**No Chord mode.** The LPP MK3's Chord mode (Shift + Chord here would be its place) isn't implemented: its triad pads, chord bank and Sustain pad play several notes from one pad, and a Live script can only link a pad to one note — it can't generate MIDI notes into Live. It would need a virtual MIDI port (IAC) loopback; Shift + Chord is left free for now.
+
 ### Custom mode (Shift + Custom)
 
 Hold **Shift** and press **Custom** to enter (the Custom button turns blue); press **Custom** alone for melodic sequencer A, or **Session** to leave. **Page 1** turns the 64 pads into sliders. (The LPP MK3 has 8 custom pages; buttons for choosing other pages aren't assigned yet.) The **scene buttons** (right) control rows and the **buttons just below the pads** control columns, in the same way. The **bottom row** (Record Arm, Mute, Solo, Volume, Pan, Sends, Device, Stop Clip) works straight from Custom mode: it switches to Session with that mode, since its per-track actions use the row below the pads.
