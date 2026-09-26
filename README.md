@@ -53,6 +53,7 @@ This list is updated as the project moves forward.
 | Two drum sequencers: **Note** (Track 1 by default) and **Chord** (Track 2) · Session leaves | 🧪 |
 | Controls its track: its first 8 clip slots are the 8 patterns | ✅ |
 | Track lock: selecting a MIDI track while in the drum sequencer locks it to that track (Track 1 by default); selections made elsewhere don't move it | 🧪 |
+| Each sequencer follows the clip playing on its locked track (the last one stays when the track stops) | 🧪 |
 | 32 steps (top half) · 4×4 drum pads (bottom-left) | ✅ |
 | Sound controls (bottom-right 4×4): blue −/red + pads for the selected sound's first 4 blue-hand parameters, speed depends on velocity (soft = slow, hard = fast), tap = nudge, hold = continuous | 🧪 |
 | Selecting a sound moves Live's blue hand to its device; selecting a pad in Live syncs back | 🧪 |
@@ -346,6 +347,7 @@ Each sequencer is locked to its own track, so you can keep a drum track and a me
   - Each of the five sequencers has its own lock, so they never move each other.
 - **It stays locked:** selecting tracks in session mode or in the other sequencer doesn't move it.
 - **Coming back** to a sequencer re-selects its track in Live (and, for the melodic one, its clip slot), so Live shows what the Launchpad edits.
+- **It follows the playing clip:** the track stays the same, but when a clip starts on the locked track (after launch quantization), the sequencer switches to that clip: for the drum sequencer it becomes the selected pattern, and the melodic sequencer edits it and highlights it in Live while shown. This also happens while the sequencer isn't shown, so opening it shows what's playing. When the track stops, the last clip stays. A clip you pick by hand (pattern pads, or a slot in Live) stays until the next clip starts on that track. Clips starting on other tracks are ignored.
 - **Audio tracks** can't be sequenced: selecting one while in a sequencer keeps the current lock and shows a message.
 - If the locked track is deleted, the drum sequencer goes back to Track 1, and the melodic sequencer locks to the selected track.
 

@@ -82,6 +82,42 @@ reachable = set(id(v) for v in cs._forwarding_registry.values())
 check('all top-row buttons reachable', all(id(b) in reachable for b in (cs._elements.note_mode_button, cs._elements.chord_mode_button,
       cs._elements.custom_mode_button, cs._elements.sequencer_mode_button, cs._elements.projects_button)))
 
+# Each sequencer follows the clip playing on its track
+drum = cs._drum_sequencers['note']
+tap(cs, 'cc', 94)
+T[0].playing_slot_index = 1
+check('drum: a clip starting on its track becomes the pattern shown', drum._pattern_index == 1 and drum._clip is T[0].clip_slots[1].clip, drum._pattern_index)
+T[0].playing_slot_index = -1
+check('drum: the track stops -> the last clip stays', drum._pattern_index == 1)
+drum._pattern_index = 0; drum._update_clip()   # picked by hand
+check('drum: a pattern picked by hand stays while nothing new starts', drum._pattern_index == 0)
+T[0].playing_slot_index = 1
+check('drum: ...until the next clip starts', drum._pattern_index == 1)
+T[1].playing_slot_index = 0
+check('drum: clips on other tracks are ignored', drum._pattern_index == 1)
+tap(cs, 'cc', 93)
+T[0].playing_slot_index = 0
+check('drum: follows in the background too', drum._pattern_index == 0 and drum._clip is T[0].clip_slots[0].clip)
+T[0].playing_slot_index = -1
+
+mel = cs._melodic_sequencers['custom']
+tap(cs, 'cc', 96)
+T[2].playing_slot_index = 2
+check('melodic: a clip starting on its track is edited', mel._locked_slot is T[2].clip_slots[2] and mel._clip is T[2].clip_slots[2].clip)
+check('melodic: ...and highlighted in Live', song.view.highlighted_clip_slot is T[2].clip_slots[2], song.view.highlighted_clip_slot)
+check('melodic: still on its track', mel._track is T[2])
+T[2].playing_slot_index = -1
+check('melodic: the track stops -> the last clip stays', mel._locked_slot is T[2].clip_slots[2])
+T[3].playing_slot_index = 0
+check('melodic: clips on other tracks are ignored', mel._locked_slot is T[2].clip_slots[2])
+tap(cs, 'cc', 93)
+T[2].playing_slot_index = 1
+check('melodic: follows in the background too', mel._locked_slot is T[2].clip_slots[1])
+tap(cs, 'cc', 96)
+check('melodic: back in it, that clip is highlighted in Live', song.view.highlighted_clip_slot is T[2].clip_slots[1])
+T[2].playing_slot_index = -1; T[3].playing_slot_index = -1
+tap(cs, 'cc', 93)
+
 print('\npassed %d/%d' % (sum(results), len(results)))
 print('log warnings/errors:', len(Collect.records))
 for r in Collect.records[:3]: print(r[:3000])

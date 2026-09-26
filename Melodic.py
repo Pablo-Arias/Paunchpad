@@ -236,6 +236,7 @@ class MelodicSequencerComponent(Component):
             slot = None
         self._track = track
         self.__on_track_color_changed.subject = track
+        self.__on_playing_slot_index_changed.subject = track
         if slot != self._slot:
             self._slot = slot
             self.__on_slot_has_clip_changed.subject = slot
@@ -245,6 +246,30 @@ class MelodicSequencerComponent(Component):
     @listens('color')
     def __on_track_color_changed(self):
         self._update_leds()
+
+    @listens('playing_slot_index')
+    def __on_playing_slot_index_changed(self):
+        self._follow_playing_clip()
+
+    def _follow_playing_clip(self):
+        # When a clip starts on the locked track, the sequencer edits it (and, while
+        # shown, highlights it in Live). When the track stops, the last one stays;
+        # a clip picked by hand stays until the next clip starts.
+        track = self._track
+        index = track.playing_slot_index if liveobj_valid(track) else -1
+        slots = list(track.clip_slots) if liveobj_valid(track) else []
+        if not (0 <= index < len(slots) and slots[index].has_clip) or slots[index] == self._locked_slot:
+            return
+        slot = slots[index]
+        self._locked_slot = slot
+        if self.is_enabled():
+            self._restoring = True
+            try:
+                self.song.view.highlighted_clip_slot = slot
+            finally:
+                self._restoring = False
+            self._last_highlighted = slot
+        self._update_target()
 
     @listens('has_clip')
     def __on_slot_has_clip_changed(self):

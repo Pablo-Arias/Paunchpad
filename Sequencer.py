@@ -364,6 +364,7 @@ class DrumSequencerComponent(Component):
             self.__on_devices_changed.subject = track
             self.__on_track_color_changed.subject = track
             self.__on_clip_slots_changed.subject = track
+            self.__on_playing_slot_index_changed.subject = track
             self._update_drum_rack()
             self._update_clip_slots()
             if self.is_enabled():
@@ -437,6 +438,20 @@ class DrumSequencerComponent(Component):
         if playing is not None:
             self._pattern_index = slots.index(playing)
         self._update_clip()
+
+    @listens('playing_slot_index')
+    def __on_playing_slot_index_changed(self):
+        self._follow_playing_clip()
+
+    def _follow_playing_clip(self):
+        # When a clip starts on the locked track, it becomes the pattern shown.
+        # When the track stops, the last one stays; a pattern picked by hand
+        # stays until the next clip starts.
+        index = self._track.playing_slot_index if liveobj_valid(self._track) else -1
+        slots = self._pattern_slots()
+        if 0 <= index < len(slots) and slots[index].has_clip and index != self._pattern_index:
+            self._pattern_index = index
+            self._update_clip()
 
     def _pattern_slot(self):
         slots = self._pattern_slots()
