@@ -812,7 +812,8 @@ Live's Record buttons stop and start the recording on **every** armed track: tur
 - **AUTO** (on by default, saved with the Set): pressing Play in Live starts a new recording, stopping the transport ends it. **REC** / **STOP** work by hand too; Play while already recording keeps the same file. AUTO off: only REC / STOP.
 - It writes `~/Music/Paunchpad Recordings/Paunchpad set YYYY-MM-DD HHhMMmSSs.aif` (24-bit), a new file each time; the device shows the file being written. The sound passes through unchanged.
 - The button isn't saved with the Set (reopening a Set never starts a recording) and can't be automated.
-- Built by `tools/make_recorder_amxd.py` (plugin~ → sfrecord~, the name from `date` + `sprintf`); installed in *User Library > Presets > Audio Effects > Max Audio Effect*. Not tested in Max yet.
+- The device is plugin~ → plugout~ and sfrecord~ 2, driven by a short script, `devices/paunchpad_recorder.js` (when to record, the file name, what's shown, AUTO through the Live API's `is_playing`). It prints every step to the Max console (`Paunchpad Recorder: ready…`, `opening…`, `recording`, `stopped, saved…`).
+- Built by `tools/make_recorder_amxd.py`, which installs the device and its script in *User Library > Presets > Audio Effects > Max Audio Effect* (the script also in `~/Documents/Max 9/Library`, which Max always searches). The script's logic is checked offline; the device itself is not tested in Max yet.
 
 ## Troubleshooting
 
