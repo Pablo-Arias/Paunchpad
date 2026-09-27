@@ -253,6 +253,7 @@ class Paunchpad(ControlSurface):
             tracks_provider=self._session_ring,
             track_assigner=SimpleTrackAssigner(),
             invert_mute_feedback=True,
+            show_message=self.show_message,
             channel_strip_component_type=ChannelStripComponent)
 
     def _create_transport(self):
@@ -348,7 +349,8 @@ class Paunchpad(ControlSurface):
         self._mixer_modes.add_mode(
             'sends',
             (track_select, AddLayerMode(self._mixer, Layer(
-                send_controls='send_faders', send_select_buttons='scene_launch_buttons'))),
+                send_controls='send_faders', send_select_buttons='scene_launch_buttons',
+                send_reset_buttons='scene_launch_buttons_with_shift'))),
             behaviour=back_to_track_select)
         self._mixer_modes.add_mode(
             'device',

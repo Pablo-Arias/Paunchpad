@@ -97,6 +97,9 @@ class Elements(object):
         self.track_select_buttons_with_shift = ButtonMatrixElement(
             rows=[[self._with_shift(b) for b in self.track_select_buttons_raw]],
             name='Track_Select_Buttons_With_Shift')
+        self.scene_launch_buttons_with_shift = ButtonMatrixElement(
+            rows=[[self._with_shift(b) for b in self.scene_launch_buttons_raw]],
+            name='Scene_Launch_Buttons_With_Shift')
         for name in ('up', 'down', 'left', 'right', 'clear', 'duplicate', 'quantize', 'fixed_length',
                      'play', 'record', 'record_arm', 'mute', 'solo', 'volume', 'pan', 'sends',
                      'device', 'stop_clip', 'note_mode', 'chord_mode', 'custom_mode', 'sequencer_mode',

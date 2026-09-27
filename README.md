@@ -44,7 +44,7 @@ This list is updated as the project moves forward.
 | Record Arm / Mute / Solo / Stop Clip modes on the track select buttons (press again to return to track select) | 🧪 |
 | Volume / Pan / Sends / Device faders on the grid (8 pads per column) | 🧪 |
 | Faders are velocity sensitive (hard hit = fast glide, soft hit = slow glide) and have 4 micro values per pad (press the same pad again), as on the Launchpad X / Pro MK3 | 🧪 |
-| Sends: scene buttons choose the send, lit in the return track's colour | 🧪 |
+| Sends: scene buttons choose the send, lit in the return track's colour · Shift + scene button = that send to 0 on the 8 tracks shown | 🧪 |
 | Device: 8 parameters on the grid · scene buttons pick the bank · Left/Right change device | 🧪 |
 | Play / Record (session record) / Fixed Length (hold + track buttons to set the length) | 🧪 |
 | Shift + Record Arm = Undo · Shift + Mute = Redo · Shift + Solo = Metronome · Shift + Sends = Tap Tempo · Shift + Record = Capture MIDI · Shift + Play = Continue · Shift + Quantise = record quantisation on/off | 🧪 |
@@ -259,6 +259,7 @@ Button names follow the labels printed on the Launchpad Pro MK3.
 | Record Arm · Mute · Solo · Stop Clip | Track buttons become arm / mute / solo / stop. Press again to return to track select |
 | Volume · Pan · Sends · Device | Grid becomes 8 faders (one per column, bottom = min). Press again to go back |
 | Sends mode: scene buttons | Choose send A, B, … |
+| Sends mode: **Shift** + scene button | That send to 0 on the 8 tracks shown (Shift + scene 1: send A of those tracks); the send shown doesn't change |
 | Device mode: ← → / scene buttons | Previous/next device / parameter bank |
 | Play · Record · Fixed Length | Play/stop · session record · fixed length (hold + track buttons to pick 1–8 bars) |
 | Shift + Record Arm / Mute | Undo / Redo |
@@ -768,11 +769,11 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 
 ## Testing
 
-`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **895 checks** in eight files:
+`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **899 checks** in eight files:
 
 | File | Covers | Checks |
 |---|---|---|
-| `test_session.py` | Session mode: clip and scene launch, navigation, overview, track select, Record Arm / Mute / Solo / Stop Clip, Volume / Pan / Sends / Device faders (velocity glide, micro values), transport, Shift functions | 96 |
+| `test_session.py` | Session mode: clip and scene launch, navigation, overview, track select, Record Arm / Mute / Solo / Stop Clip, Volume / Pan / Sends / Device faders (velocity glide, micro values), transport, Shift functions | 99 |
 | `test_sequencer.py` | Drum sequencer: steps, pages, patterns, Pattern Settings, Velocity / Probability / Mutation / Micro Steps views, sound controls, note repeat, throw pads, mute, record mode, the hidden arm and other armed tracks, recording automation (touch, throws, Clear, hand moves, Duplicate, rainbow) | 303 |
 | `test_melodic.py` | Melodic sequencer: notes and lengths, pages (follow / pin, double-tap, loop any page, switching at the end of the playing page), Duplicate / Clear / Shift (randomise) + page, Pattern Settings (loop, rate, root, scale), octaves, Shift not left stuck | 212 |
 | `test_live_setup.py` | The five sequencers together: one track each, track locks (saved in the Set, moving tracks), selecting a track to relock, following the playing clip, a key change moving the playing clips' notes | 81 |

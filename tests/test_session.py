@@ -107,6 +107,15 @@ tap(cs, 'note', 51)
 check('send B pad -> value', abs(T[0].mixer_device.sends[1].value - 4/7.) < 1e-6, T[0].mixer_device.sends[1].value)
 check('send A untouched', T[0].mixer_device.sends[0].value == 1.0)
 check('scene launch blocked in sends mode', song.scenes[1].fired == 0)
+for tr in T: tr.mixer_device.sends[0].value = 0.6; tr.mixer_device.sends[1].value = 0.6
+shown = [strip.track for strip in cs._mixer._channel_strips if strip.track is not None]
+press(cs, 'cc', 90); tap(cs, 'cc', 89); release(cs, 'cc', 90)
+check('Shift + scene 1: send A to 0 on the 8 tracks shown', len(shown) == 8 and all(tr.mixer_device.sends[0].value == 0.0 for tr in shown),
+      [tr.mixer_device.sends[0].value for tr in shown])
+check('...send B and the tracks not shown untouched, and the send shown stays B', all(tr.mixer_device.sends[1].value == 0.6 for tr in shown)
+      and all(tr.mixer_device.sends[0].value == 0.6 for tr in T if tr not in shown) and cs._mixer.send_index == 1,
+      ([tr.mixer_device.sends[0].value for tr in T if tr not in shown], cs._mixer.send_index))
+check('...Live says it', any('send A' in m and 'to 0 on the 8 tracks shown' in m for m in c.messages[-2:]), c.messages[-1:])
 tap(cs, 'cc', 6)
 
 # --- device
