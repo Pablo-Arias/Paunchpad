@@ -251,6 +251,15 @@ check('...also when Duplicate is let go before Quantise (no switch to rates)', l
       and not lfo._rate_view and 'linked to the same controls' in c.messages[-1], c.messages[-1:])
 lfo._links[0][10] = lfo._links[0][20] = lfo._links[0][21] = None; cust._links[0][10] = cust._links[0][20] = None
 lfo._update_link_listeners()
+# ...and the other way: Duplicate + Quantise in Custom mode copies LFO mode's own links
+lfo_only = T[6].mixer_device.sends[0]
+lfo._links[0][40] = lfo_only; cust._links[0][40] = None
+press(cs, 'cc', SHIFT); tap(cs, 'cc', 96); release(cs, 'cc', SHIFT)
+press(cs, 'cc', DUP); press(cs, 'cc', QUANT); release(cs, 'cc', DUP); release(cs, 'cc', QUANT)
+check('Custom mode, Duplicate + Quantise: Custom pads get LFO mode\'s links', cust._links[0][40] is lfo_only
+      and 'as in LFO mode' in c.messages[-1], c.messages[-1:])
+lfo._links[0][40] = cust._links[0][40] = None; cust._update_link_listeners()
+press(cs, 'cc', SHIFT); tap(cs, 'cc', 97); release(cs, 'cc', SHIFT); H.tick(cs, 2)
 
 # No copying needed: an LFO pad without its own link moves its Custom mode pad's control
 pan = T[5].mixer_device.panning if hasattr(T[5].mixer_device, 'panning') else T[5].mixer_device.sends[0]

@@ -523,6 +523,7 @@ Each pad holds a value, and its brightness shows it. On its own it's a 0–127 v
 | **Shift** + hold a scene button / a button below the pads | Lower that row / column slowly while held (letting go of Shift first stops it) |
 | Hold **Duplicate**, tap a pad, then tap other pads | Copy the first pad's value onto them (keep Duplicate held to paste several times) |
 | Click a control in Live, then **Quantise** + pad | Link the pad to that control. Live's status bar confirms (for example `pad 5-5 -> Auto Filter: Frequency`) |
+| Hold **Duplicate** + tap **Quantise** | Give every pad the control its pad has in LFO mode (pads not linked there keep theirs). In LFO mode, the same gesture copies the other way |
 | **Quantise** + a linked pad (same control, or nothing clicked) | Unlink it |
 
 **Linking** works with anything Live can select: device parameters (including inside racks and Drum Rack chains), track volume, pan and sends. Moving a pad moves the control, so with Live's automation arm on it records automation. Links can't reach external gear: they aren't MIDI CCs (a script can't send MIDI into Live).
@@ -531,7 +532,7 @@ Each pad holds a value, and its brightness shows it. On its own it's a 0–127 v
 
 **Saving:** pad values and links are saved in the Live Set (about a second after they change, and when you leave Custom mode). Linked tracks are tagged, so links survive moving tracks. Deleting a linked device or track drops the link.
 
-**With LFO mode:** a control can be linked to a pad here *and* to a pad in LFO mode (the script sets values through Live's API, so Live's one-MIDI-mapping-per-parameter limit doesn't apply). While its LFO runs, the Custom pad moves (and shows) the place the LFO swings around, not the swinging value. In LFO mode, Duplicate + Quantise links every LFO pad to its Custom pad's control.
+**With LFO mode:** a control can be linked to a pad here *and* to a pad in LFO mode (the script sets values through Live's API, so Live's one-MIDI-mapping-per-parameter limit doesn't apply). While its LFO runs, the Custom pad moves (and shows) the place the LFO swings around, not the swinging value. **Hold Duplicate + tap Quantise** copies links from the other mode: in LFO mode, every LFO pad gets its Custom pad's control; in Custom mode, every Custom pad gets its LFO pad's control (pads not linked in the other mode keep theirs).
 
 ### LFO mode (Shift + Sequencer)
 
@@ -766,7 +767,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 
 ## Testing
 
-`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **893 checks** in eight files:
+`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **894 checks** in eight files:
 
 | File | Covers | Checks |
 |---|---|---|
@@ -775,7 +776,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 | `test_melodic.py` | Melodic sequencer: notes and lengths, pages (follow / pin, double-tap, loop any page, switching at the end of the playing page), Duplicate / Clear / Shift (randomise) + page, Pattern Settings (loop, rate, root, scale), octaves, Shift not left stuck | 212 |
 | `test_live_setup.py` | The five sequencers together: one track each, track locks (saved in the Set, moving tracks), selecting a track to relock, following the playing clip, a key change moving the playing clips' notes | 81 |
 | `test_config.py` | `Config.py`: both formats (one line per button, and (press, Shift) pairs), modes moved between buttons and Shift slots, a new sequencer, start tracks, a button left empty, mistakes skipped and logged, a broken config, the shipped defaults | 20 |
-| `test_lfo.py` | LFO mode: linking (hold Quantise), depth and rate views (tap Quantise), the swing around the control (in dB with a ceiling for volumes and sends, 15 % for others), LFO pads using their Custom pad's control, a Custom pad on the same control moving the centre, Duplicate + Quantise copying Custom mode's links, hand moves, Shift = off, rows / columns / arrows / Duplicate in both views, Custom mode's colours, pads following the wave, the 8 shapes on the bottom row (random per LFO), Shift + bottom row, running in other modes, saving | 71 |
+| `test_lfo.py` | LFO mode: linking (hold Quantise), depth and rate views (tap Quantise), the swing around the control (in dB with a ceiling for volumes and sends, 15 % for others), LFO pads using their Custom pad's control, a Custom pad on the same control moving the centre, Duplicate + Quantise copying Custom mode's links, hand moves, Shift = off, rows / columns / arrows / Duplicate in both views, Custom mode's colours, pads following the wave, the 8 shapes on the bottom row (random per LFO), Shift + bottom row, running in other modes, saving | 72 |
 | `test_custom.py` | Custom mode: slider pads, rows and columns, Up / Down, Shift / Clear / Duplicate, links to Live controls (volume, device, Drum Rack chain sends), track colours, RGB lighting, saving in the Set, the bottom row, entering from fader modes, Shift + Note from Custom mode, Up/Down on the selected row | 78 |
 | `test_note_mode.py` | Note mode: chromatic / scale layouts, overlap and sequential, colours, arrows, settings page, Drum layout, the selected track and its arm | 34 |
 

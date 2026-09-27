@@ -259,8 +259,23 @@ class CustomModeComponent(Component):
     def _on_quantize_tapped(self):
         pass
 
+    _lfo_links = None       # set by the script: LFO mode's own links (page 1)
+
     def _on_quantize_pressed(self):
-        pass
+        # Duplicate + Quantise: each pad linked in LFO mode gets the same control here.
+        if self.duplicate_button.is_pressed and self._lfo_links:
+            self._quantize_used = True
+            copied = 0
+            for index, link in enumerate(self._lfo_links()[:NUM_PADS]):
+                if liveobj_valid(link):
+                    self._links[0][index] = link
+                    copied += 1
+            self._show_message('%s: %d pad(s) linked to the same controls as in LFO mode%s' % (
+                self.MESSAGE_PREFIX, copied, '' if copied else ' (link pads there first)'))
+            logger.info('%s: copied %d link(s) from LFO mode', self.MESSAGE_PREFIX, copied)
+            self._update_link_listeners()
+            self._save_task.restart()
+            self._update_leds()
 
     def _entry_message(self):
         return self.MESSAGE_PREFIX + ': page %d' % (self._page + 1)
