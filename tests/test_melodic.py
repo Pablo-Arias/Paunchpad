@@ -444,6 +444,27 @@ check('...Live says it', 'velocities reset (9 notes)' in c.messages[-1], c.messa
 press(cs, 'cc', 60); tap(cs, 'cc', 49); release(cs, 'cc', 60)
 press(cs, 'cc', 60); tap(cs, 'cc', 39); release(cs, 'cc', 60)
 check('Clear + Probability / Mutation: chances 100%, no velocity range', all(n.probability == 1.0 and n.velocity_deviation == 0 for t, p_, n in page_notes()))
+# Holding Velocity / Probability / Mutation with a page pad (or Clear) doesn't change the view
+tap(cs, 'cc', 79)
+view_before, page_before = mel._view, mel._page
+press(cs, 'cc', 59); press(cs, 'note', pad(7, 0), 127); release(cs, 'note', pad(7, 0)); release(cs, 'cc', 59)
+check('Velocity + page pad from the Steps view: the view and the page shown stay as they were', (mel._view, mel._page) == (view_before, page_before),
+      (mel._view, mel._page))
+press(cs, 'cc', 60); tap(cs, 'cc', 59); release(cs, 'cc', 60)
+check('Clear + Velocity: the view stays too', mel._view == view_before, mel._view)
+# Velocity + page pad: accents, as the drum sequencer's (+-10%, the harder the hit the deeper)
+press(cs, 'cc', 59); press(cs, 'note', pad(7, 0), 127); release(cs, 'note', pad(7, 0)); release(cs, 'cc', 59)
+def pv(times): return [n.velocity for t, p_, n in page_notes() if t in times]
+check('Velocity + page pad (hard): off-beats up 6-10%, beats down 5-8% (from the usual 100)',
+      all(106 <= v <= 110 for v in pv((0.5, 1.5))) and all(92 <= v <= 95 for v in pv((0.0, 1.0))), [(t, n.velocity) for t, p_, n in page_notes()])
+check('...Live says it (and that a second tap within 0.6 s accents the down-beats)', 'velocities: off-beat accents, +-10%' in c.messages[-1]
+      and 'tap again within 0.6 s' in c.messages[-1], c.messages[-1:])
+press(cs, 'cc', 59); press(cs, 'note', pad(7, 0), 127); release(cs, 'note', pad(7, 0))
+press(cs, 'note', pad(7, 0), 127, dt=0.4); release(cs, 'note', pad(7, 0)); release(cs, 'cc', 59)
+check('...twice: the down-beats up (the bar\'s first beat the most), from the same usual 100 (no drift)',
+      all(106 <= v <= 110 for v in pv((0.0,))) and all(102 <= v <= 104 for v in pv((1.0,))) and all(97 <= v <= 99 for v in pv((0.5, 1.5))),
+      [(t, n.velocity) for t, p_, n in page_notes()])
+check('...the view didn\'t change', mel._view == view_before, mel._view)
 # Hold Probability + tap a page pad: chances, higher the harder the hit
 press(cs, 'cc', 49); press(cs, 'note', pad(7, 0), 127); release(cs, 'note', pad(7, 0)); release(cs, 'cc', 49)
 hard = [n.probability for t, p_, n in page_notes()]
@@ -456,14 +477,30 @@ press(cs, 'cc', 49); press(cs, 'note', pad(7, 0), 40); release(cs, 'note', pad(7
 press(cs, 'note', pad(7, 0), 40, dt=0.4); release(cs, 'note', pad(7, 0)); release(cs, 'cc', 49)
 check('...a second tap within 0.6 s: the down-beats keep a 100% chance', all(n.probability == 1.0 for t, p_, n in page_notes() if t in (0.0, 1.0))
       and all(n.probability <= 0.42 for t, p_, n in page_notes() if t not in (0.0, 1.0)), [(t, n.probability) for t, p_, n in page_notes()])
-# Hold Mutation + tap a page pad: velocity ranges, deeper the harder the hit
+# Hold Mutation + tap a page pad: velocity ranges on the accents, deeper the harder the hit
 press(cs, 'cc', 39); press(cs, 'note', pad(7, 0), 127); release(cs, 'note', pad(7, 0)); release(cs, 'cc', 39)
-ranges = [-n.velocity_deviation for t, p_, n in page_notes()]
-check('Mutation + page pad (hard hit): velocity ranges 50-100', all(50 <= r_ <= 100 for r_ in ranges), ranges)
+def pr(times): return [-n.velocity_deviation for t, p_, n in page_notes() if t in times]
+check('Mutation + page pad (hard hit): the most range on the off-beats (60-100), little on the beats (10 or less)',
+      all(60 <= r_ <= 100 for r_ in pr((0.5, 1.5))) and all(r_ <= 10 for r_ in pr((0.0, 1.0))), [(t, -n.velocity_deviation) for t, p_, n in page_notes()])
 press(cs, 'cc', 39); press(cs, 'note', pad(7, 0), 127); release(cs, 'note', pad(7, 0))
 press(cs, 'note', pad(7, 0), 127, dt=0.4); release(cs, 'note', pad(7, 0)); release(cs, 'cc', 39)
-check('...twice: the most on the off-beats, little on the beats', all(-n.velocity_deviation >= 50 for t, p_, n in page_notes() if t in (0.5, 1.5))
-      and all(-n.velocity_deviation <= 30 for t, p_, n in page_notes() if t in (0.0, 1.0)), [(t, -n.velocity_deviation) for t, p_, n in page_notes()])
+check('...twice: the most on the down-beats (the bar\'s first beat 60-100), little on the off-beats',
+      all(60 <= r_ <= 100 for r_ in pr((0.0,))) and all(42 <= r_ <= 70 for r_ in pr((1.0,))) and all(r_ <= 35 for r_ in pr((0.5, 1.5))),
+      [(t, -n.velocity_deviation) for t, p_, n in page_notes()])
+check('...the view didn\'t change', mel._view == view_before, mel._view)
+# The note views follow the playing page, as the Steps view does
+tap(cs, 'cc', 59)
+mel._follow = True; clip.is_playing = True; clip.playing_position = 2.25; mel._update_playhead()
+check('Velocity view: the page shown follows the playhead, the playing page green on the bottom row',
+      mel._page == 1 and cell(7, 1) == Rgb.GREEN.midi_value, (mel._page, [cell(7, cc) for cc in range(4)]))
+clip.is_playing = False; mel._follow = False; mel._page = 0; mel._update_leds()
+loop_before = (clip.loop_start, clip.loop_end)
+tap(cs, 'note', pad(7, 1)); tap(cs, 'note', pad(7, 1), dt=0.2)
+check('...a double tap on a page pad loops only that page, as in the Steps view', (clip.loop_start, clip.loop_end) == (2.0, 4.0),
+      (clip.loop_start, clip.loop_end))
+press(cs, 'note', pad(7, 0)); press(cs, 'note', pad(7, 3), dt=0.2); release(cs, 'note', pad(7, 3)); release(cs, 'note', pad(7, 0))
+check('...hold one page + press another loops those pages', (clip.loop_start, clip.loop_end) == (0.0, 8.0), (clip.loop_start, clip.loop_end))
+tap(cs, 'cc', 79)
 tap(cs, 'cc', 79)
 press(cs, 'note', pad(6, 3))
 clip.playing_position = 4.0

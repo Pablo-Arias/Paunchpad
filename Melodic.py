@@ -14,9 +14,10 @@ from novation.util import get_midi_color_value_for_track
 from .Faders import brightened, dimmed
 from .TrackLocks import save_lock, saved_lock
 from .Sequencer import (
-    ACCENT_DOUBLE_TAP_TIME, DEFAULT_SYNC_RATE, DOUBLE_TAP_TIME, LONG_NOTE_HOLD, MAX_MUTATION, MUTATION, MUTATION_COLOR,
+    ACCENT_DOUBLE_TAP_TIME, ACCENT_MAX, ACCENT_WEIGHTS, DEFAULT_SYNC_RATE, DOUBLE_TAP_TIME, LONG_NOTE_HOLD, MAX_MUTATION, MUTATION, MUTATION_COLOR,
     NUM_PATTERNS, OUT_OF_RANGE_NOTES, PATTERNS, PATTERN_SETTINGS, PEACH, PROBABILITY, PROBABILITY_COLOR, RANDOM_CURVE,
-    RATE_COLOR, STEPS, SYNC_RATE_NAMES, SYNC_RATES, TIME_EPSILON, VELOCITY, accent_place, color_for_live_color,
+    RATE_COLOR, STEPS, SYNC_RATE_NAMES, SYNC_RATES, TIME_EPSILON, VELOCITY, accent_place, accented_velocity,
+    color_for_live_color,
     hit_strength, pulse, set_clip_loop_end)
 
 logger = logging.getLogger(__name__)
@@ -66,8 +67,10 @@ NOTE_LEVELS = 7
 CHANCE_LOW = 0.2
 CHANCE_HIGH = 0.9
 CHANCE_SPREAD = 0.15
-# Hold Mutation + tap a page pad twice: how much of the range each place gets.
-MUTATION_WEIGHTS = {'bar': 0.3, 'beat': 0.3, 'and': 1.0, 'other': 0.8}
+# Hold Velocity / Mutation + tap a page pad: accents on the off-beats (twice:
+# the down-beats), as the drum sequencer's velocity accents (ACCENT_WEIGHTS):
+# velocities move +-accent_max (Config.py: VELOCITY_ACCENT_PERCENT), velocity
+# ranges go from nothing (weight 0) to MAX_MUTATION (weight 1).
 SETTINGS_STEP_ROWS = (0, 1, 2, 3)   # Pattern Settings: 32 steps to set the loop end
 SETTINGS_STEPS = 32
 SYNC_RATE_ROW = 4                   # Pattern Settings: step rate 1/4 ... 1/32T
@@ -257,6 +260,9 @@ class MelodicSequencerComponent(Component):
         self._random = random.Random()
         self._pulse_colors = {}
         self._last_page_gesture = None    # (view, page, time): for a double tap
+        self._view_button_used = False    # a Velocity / Probability / Mutation button held as a modifier
+        self._velocity_bases = {}         # page -> (clip, usual velocity, its notes after the last tap)
+        self.accent_max = ACCENT_MAX      # set by the script from Config.py
         self._pending_loop_end = None     # (clip, loop end to set once the playhead wraps)
         self._pending_jump = None         # (clip, page end, jump in beats)
         self._last_position = None
@@ -777,9 +783,11 @@ class MelodicSequencerComponent(Component):
         row_page = self._row_page(col)
         page = row_page - self._pages_before_loop()     # view page (from the loop start)
         in_loop = 0 <= page < self._num_pages()
-        # Hold Probability / Mutation + a page pad: new chances / velocity ranges for its notes.
-        for view in (PROBABILITY, MUTATION):
+        # Hold Velocity / Probability / Mutation + a page pad: new velocities / chances /
+        # velocity ranges for its notes (the view doesn't change).
+        for view in NOTE_VIEWS:
             if self.view_buttons[view].is_pressed:
+                self._view_button_used = True
                 if liveobj_valid(self._clip) and row_page < self._clip_pages():
                     self._page_gesture(view, page, velocity)
                 return
@@ -1032,13 +1040,27 @@ class MelodicSequencerComponent(Component):
 
     @view_buttons.pressed
     def view_buttons(self, button):
-        if button.index in NOTE_VIEWS and self.clear_button.is_pressed:
-            self._reset_page_values(button.index)
+        if button.index in NOTE_VIEWS:
+            # Velocity / Probability / Mutation also work held, with a page pad or
+            # Clear: then the view stays. A tap on its own opens the view (on release).
+            self._view_button_used = False
+            if self.clear_button.is_pressed:
+                self._view_button_used = True
+                self._reset_page_values(button.index)
+            return
         if button.index in AVAILABLE_VIEWS:
-            self._view = button.index
-            self._held_cells, self._held_loop_pads, self._pressed_cells, self._held_since = [], [], {}, {}
-            self._edited_cells, self._pending_removal = set(), set()
-            self._update_leds()
+            self._show_view(button.index)
+
+    @view_buttons.released
+    def view_buttons(self, button):
+        if button.index in NOTE_VIEWS and not self._view_button_used:
+            self._show_view(button.index)
+
+    def _show_view(self, view):
+        self._view = view
+        self._held_cells, self._held_loop_pads, self._pressed_cells, self._held_since = [], [], {}, {}
+        self._edited_cells, self._pending_removal = set(), set()
+        self._update_leds()
 
     def _scroll_rows(self, delta):
         self._row_pitches()
@@ -1426,26 +1448,50 @@ class MelodicSequencerComponent(Component):
         strength = hit_strength(velocity)
         bar = 4.0 * self.song.signature_numerator / self.song.signature_denominator
         loop_start = self._loop_start()
+        mode = 'down-beat' if double else 'off-beat'
+        if view == VELOCITY:
+            base = self._usual_velocity(page, notes)
         for note in notes:
             place = accent_place(note.start_time - loop_start, bar)
             if view == PROBABILITY:
                 centre = CHANCE_LOW + (CHANCE_HIGH - CHANCE_LOW) * strength
                 chance = centre + self._random.uniform(-CHANCE_SPREAD, CHANCE_SPREAD)
                 note.probability = 1.0 if double and place in ('bar', 'beat') else round(clamp(chance, 0.05, 1.0), 2)
+            elif view == VELOCITY:
+                note.velocity = accented_velocity(base, place, mode, strength, self._random, self.accent_max)
             else:
-                weight = MUTATION_WEIGHTS[place] if double else 1.0
-                note.velocity_deviation = -float(round(MAX_MUTATION * strength * weight * self._random.uniform(0.5, 1.0)))
+                weight = ACCENT_WEIGHTS[mode][place]
+                note.velocity_deviation = -float(round(MAX_MUTATION * strength * weight * self._random.uniform(0.6, 1.0)))
         self._clip.apply_note_modifications(notes)
+        if view == VELOCITY:
+            self._velocity_bases[page] = (self._clip, base, self._velocity_signature(notes))
+        again = '' if double else ' - tap again within 0.6 s for down-beat accents'
         if view == PROBABILITY:
             chances = [n.probability for n in notes]
             what = 'chances %d-%d%%' % (round(min(chances) * 100), round(max(chances) * 100))
             extra = ', down-beats kept at 100%' if double else ' - tap again within 0.6 s to keep the down-beats at 100%'
+        elif view == VELOCITY:
+            what = 'velocities: %s accents, +-%d%%' % (mode, round(self.accent_max * strength * 100))
+            extra = again
         else:
             ranges = [-n.velocity_deviation for n in notes]
-            what = 'velocity ranges %d-%d' % (min(ranges), max(ranges))
-            extra = ', the most on the off-beats' if double else ' - tap again within 0.6 s for more on the off-beats'
+            what = 'velocity ranges: %s accents, %d-%d' % (mode, min(ranges), max(ranges))
+            extra = again
         self._show_message('Paunchpad: page %d: %s (hit %d)%s' % (shown_page, what, velocity, extra))
         self._refresh_notes()
+
+    @staticmethod
+    def _velocity_signature(notes):
+        return tuple(sorted((n.start_time, n.pitch, n.velocity) for n in notes))
+
+    def _usual_velocity(self, page, notes):
+        # Kept from the last tap while the page's notes are as it left them (so
+        # taps don't drift), else the median of their velocities.
+        kept = self._velocity_bases.get(page)
+        if kept is not None and kept[0] == self._clip and kept[2] == self._velocity_signature(notes):
+            return kept[1]
+        velocities = sorted(n.velocity for n in notes)
+        return velocities[len(velocities) // 2]
 
     def _reset_page_values(self, view):
         """Clear + Velocity / Probability / Mutation: that value back to its default

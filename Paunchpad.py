@@ -401,7 +401,7 @@ class Paunchpad(ControlSurface):
         return sequencer
 
     def _create_melodic_sequencer(self, mode, track_index):
-        return MelodicSequencerComponent(
+        sequencer = MelodicSequencerComponent(
             name='Melodic_Sequencer_%s' % mode.title(),
             is_enabled=False,
             default_track_index=track_index,
@@ -420,6 +420,8 @@ class Paunchpad(ControlSurface):
                 duplicate_button='duplicate_button',
                 shift_button='shift_button',
                 play_button='play_button'))
+        sequencer.accent_max = self._config_number('VELOCITY_ACCENT_PERCENT', ACCENT_MAX * 100, 0.0, 100.0) / 100.0
+        return sequencer
 
     def _create_custom_mode(self):
         self._custom = CustomModeComponent(

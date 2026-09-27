@@ -105,7 +105,7 @@ This list is updated as the project moves forward.
 | Changing the looped pages while the clip plays switches at the end of the page that's playing (not after the whole old loop) | 🧪 |
 | Shift + loop pad = randomise that page: random notes from the rows shown (Live's scale), one per step at most; hit harder for more notes | ✅ |
 | Right column as in the drum sequencer (LPP MK3): 1 Patterns (the selected track's first 8 slots: select/launch, Shift = select only, Clear/Duplicate), 2 Steps, 3 Pattern Settings (32 steps = loop end, rate row 1/4 … 1/32T keeping the step count), 4 Velocity, 5 Probability, 6 Mutation | 🧪 |
-| Velocity / Probability / Mutation views: one 7-level slider per step (a chord's notes together) · hold Probability + page pad = new chances, higher the harder the hit (twice: down-beats kept at 100%) · hold Mutation + page pad = velocity ranges, deeper the harder (twice: most on the off-beats) · Clear + the view button = reset the page · notes that may not play pulse in the Steps view | 🧪 |
+| Velocity / Probability / Mutation views: one 7-level slider per step (a chord's notes together), the page row at the bottom as in the Steps view · hold Velocity + page pad = velocity accents ±10% (twice: down-beats) · hold Probability + page pad = new chances, higher the harder the hit (twice: down-beats kept at 100%) · hold Mutation + page pad = velocity ranges on the off-beats (twice: down-beats) · none of these change the view · Clear + the view button = reset the page · notes that may not play pulse in the Steps view | 🧪 |
 | Green playhead column (white over notes), view follows the playhead · Play launches/stops the clip | 🧪 |
 | Pattern Settings: choose the root note (piano keyboard, rows 6–7) and the scale (row 8, Shift = 8 more; tap the selected scale again = chromatic). Sets Live's key/scale and shows it in Live's status bar | 🧪 |
 | Changing the key or scale there moves the notes of the clips playing on every melodic sequencer's track to the new key (root: nearest interval; scale: by scale step) | 🧪 |
@@ -206,7 +206,7 @@ START_TRACKS = {'drum A': 1, 'drum B': 2, 'melodic A': 3, 'melodic B': 4, 'melod
   LFO_DB_CEILING = -10      # dB, the loudest an LFO makes a volume or send
   LFO_SWING_PERCENT = 15    # every other control: % of its value, below and above
   ```
-- **Drum velocity accents** (Velocity + drum pad): `VELOCITY_ACCENT_PERCENT = 10`, the most a note's velocity moves up or down, in % of the sound's usual velocity, on the hardest hit.
+- **Velocity accents** (drum: Velocity + drum pad; melodic: Velocity + page pad): `VELOCITY_ACCENT_PERCENT = 10`, the most a note's velocity moves up or down, in % of the usual velocity, on the hardest hit.
   A value out of range (swing 0–60 dB, ceiling −70 to +6 dB, 0–100 %) is logged as `Paunchpad config` and the default is used.
 - Pressing Note mode's button again opens its settings, whichever button it's on. Modes on a Shift slot light their button in their colour while on (Note mode purple, Custom mode blue, sequencers white).
 
@@ -451,7 +451,7 @@ right column: 1 Patterns · 2 Steps (this grid) · 3 Pattern Settings   (same as
 
 The same values as the drum sequencer's views, for melodic notes: **velocity**, **probability** (Live's *Chance*: the note may not play) and **mutation** (Live's *velocity range*, called *Velocity Deviation*: each play is up to that much softer, at random).
 
-**The views.** Press Velocity (4), Probability (5) or Mutation (6): the seven note rows turn into **one slider per step**, 7 levels high, in the track colour (velocity), purple (probability) or aqua (mutation). Tap a pad and every note starting on that step (a chord too) takes that level; Live's status bar says the value (`step 1: velocity 127 (2 notes)`). **The bottom row stays the page row**, shown and working exactly as in the Steps view, so you move between pages without leaving the view.
+**The views.** Tap Velocity (4), Probability (5) or Mutation (6) (the view opens when you let go): the seven note rows turn into **one slider per step**, 7 levels high, in the track colour (velocity), purple (probability) or aqua (mutation). Tap a pad and every note starting on that step (a chord too) takes that level; Live's status bar says the value (`step 1: velocity 127 (2 notes)`). **The bottom row stays the page row**, shown and working exactly as in the Steps view, so you move between pages without leaving the view.
 
 | Level (row, from the bottom) | 1 | 2 | 3 | 4 | 5 | 6 | 7 (top) |
 |---|---|---|---|---|---|---|---|
@@ -459,15 +459,18 @@ The same values as the drum sequencer's views, for melodic notes: **velocity**, 
 | Probability | 14% | 29% | 43% | 57% | 71% | 86% | 100% |
 | Velocity range | none | 17 | 33 | 50 | 67 | 83 | 100 |
 
-**Page gestures** (hold the view button, tap a page pad on the loop row), in the vein of the randomise and the drum velocity accents:
+**Page gestures** (hold the view button, tap a page pad on the bottom row), in the vein of the randomise and the drum velocity accents. **They don't change what's shown**: holding the button as a modifier doesn't open its view, and the page shown stays.
 
 | Gesture | Does | Twice within 0.6 s |
 |---|---|---|
+| Velocity + page pad | **Velocity accents**, exactly as the drum sequencer's: accents up, weakest places down, **±10%** at most (`VELOCITY_ACCENT_PERCENT` in `Config.py`), the harder you hit the deeper. The page's usual velocity (median) is kept between taps, so they don't drift | Accents on the down-beats (the bar's first beat the most) instead of the off-beats |
 | Probability + page pad | New chances for the page's notes: **the harder you hit, the higher the chances** (soft ≈ 10–40%, medium ≈ 40–70%, hard ≈ 75–100%, at random) | The down-beats keep a 100% chance: the groove stays, the rest thins |
-| Mutation + page pad | Random velocity ranges for the page's notes: the harder you hit, the deeper (up to 100) | The most on the off-beats, little on the beats |
-| **Clear + Velocity / Probability / Mutation** | Resets that value on the page shown: velocity 100, chance 100%, no range | |
+| Mutation + page pad | Velocity ranges on the accents: the most on the off-beats (up to 100 on a hard hit), little on the beats, the harder you hit the deeper | The most on the down-beats instead |
+| **Clear + Velocity / Probability / Mutation** | Resets that value on the page shown: velocity 100, chance 100%, no range (the view stays) | |
 
-**In the Steps view**, a note with a chance below 100% **pulses**, so a thinned page is visible while you play. Settings: `NOTE_LEVELS`, `CHANCE_LOW` / `CHANCE_HIGH` / `CHANCE_SPREAD`, `MUTATION_WEIGHTS` in `Melodic.py`; the hit curve (`RANDOM_CURVE`) and the double tap (`ACCENT_DOUBLE_TAP_TIME`) in `Sequencer.py`.
+**The bottom row is the page row, as in the Steps view**, in these views too: tap = show a page (pinned; again = follow the playhead), double tap = loop that page, hold + press = loop pages, Clear / Duplicate / Shift + page, and the playing page in green while the view follows the playhead.
+
+**In the Steps view**, a note with a chance below 100% **pulses**, so a thinned page is visible while you play. Settings: `NOTE_LEVELS`, `CHANCE_LOW` / `CHANCE_HIGH` / `CHANCE_SPREAD` in `Melodic.py`; the accents (`ACCENT_WEIGHTS`), the hit curve (`RANDOM_CURVE`) and the double tap (`ACCENT_DOUBLE_TAP_TIME`) in `Sequencer.py`; the depth in `Config.py`.
 
 ### Note mode (Shift + Note)
 
@@ -749,13 +752,13 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 
 ## Testing
 
-`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **844 checks** in eight files:
+`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **854 checks** in eight files:
 
 | File | Covers | Checks |
 |---|---|---|
 | `test_session.py` | Session mode: clip and scene launch, navigation, overview, track select, Record Arm / Mute / Solo / Stop Clip, Volume / Pan / Sends / Device faders (velocity glide, micro values), transport, Shift functions | 95 |
 | `test_sequencer.py` | Drum sequencer: steps, pages, patterns, Pattern Settings, Velocity / Probability / Mutation / Micro Steps views, sound controls, note repeat, throw pads, mute, record mode, the hidden arm and other armed tracks, recording automation (touch, throws, Clear, hand moves, Duplicate, rainbow) | 301 |
-| `test_melodic.py` | Melodic sequencer: notes and lengths, pages (follow / pin, double-tap, loop any page, switching at the end of the playing page), Duplicate / Clear / Shift (randomise) + page, Pattern Settings (loop, rate, root, scale), octaves, Shift not left stuck | 180 |
+| `test_melodic.py` | Melodic sequencer: notes and lengths, pages (follow / pin, double-tap, loop any page, switching at the end of the playing page), Duplicate / Clear / Shift (randomise) + page, Pattern Settings (loop, rate, root, scale), octaves, Shift not left stuck | 190 |
 | `test_live_setup.py` | The five sequencers together: one track each, track locks (saved in the Set, moving tracks), selecting a track to relock, following the playing clip, a key change moving the playing clips' notes | 71 |
 | `test_config.py` | `Config.py`: both formats (one line per button, and (press, Shift) pairs), modes moved between buttons and Shift slots, a new sequencer, start tracks, a button left empty, mistakes skipped and logged, a broken config, the shipped defaults | 20 |
 | `test_lfo.py` | LFO mode: linking (hold Quantise), depth and rate views (tap Quantise), the swing around the control (in dB with a ceiling for volumes and sends, 15 % for others), LFO pads using their Custom pad's control, a Custom pad on the same control moving the centre, Duplicate + Quantise copying Custom mode's links, hand moves, Shift = off, rows / columns / arrows / Duplicate in both views, Custom mode's colours, pads following the wave, the 8 shapes on the bottom row (random per LFO), Shift + bottom row, running in other modes, saving | 70 |
