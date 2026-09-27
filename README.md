@@ -911,3 +911,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `c7ec3c8` | Melodic: Velocity / Probability / Mutation views and page gestures; notes that may not play pulse |
 | `3effb2a` | Melodic: Velocity + page = velocity accents, Mutation + page = ranges on the accents; gestures don't change the view |
 | `b372476` | Melodic: Micro Steps view |
+| `e331419` | Melodic: shared key (default) or each sequencer its own; `SHARED_KEY` and a Pattern Settings pad |
