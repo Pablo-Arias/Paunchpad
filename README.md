@@ -807,7 +807,7 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 
 Live's Record buttons stop and start the recording on **every** armed track: turning Session Record off (the Launchpad's Record in the melodic sequencer, for instance) cut a set recording on a track taking the master into pieces. `devices/Paunchpad Recorder.amxd` is a Max for Live audio effect that records its track's audio to a file, **independently of Live's recording** (Session / Arrangement Record, Automation Arm, the transport):
 
-- Put it on the track that takes the master (no need to arm it; Monitor **In** so it hears its input). Press **REC** at the start of the set, **STOP** at the end.
+- Put it on the track that takes the master (Audio From: Resampling or Master). **Don't arm it** (then Live's Record buttons never touch it), set Monitor to **In** so the device hears its input, and set **Audio To: Sends Only**, so the track doesn't play the master back into itself (feedback). Press **REC** at the start of the set, **STOP** at the end.
 - It writes `~/Music/Paunchpad Recordings/Paunchpad set YYYY-MM-DD HHhMMmSSs.aif` (24-bit), a new file each time; the device shows the file being written. The sound passes through unchanged.
 - The button isn't saved with the Set (reopening a Set never starts a recording) and can't be automated.
 - Built by `tools/make_recorder_amxd.py` (plugin~ → sfrecord~, the name from `date` + `sprintf`); installed in *User Library > Presets > Audio Effects > Max Audio Effect*. Not tested in Max yet.
