@@ -97,7 +97,9 @@ line('mdy', 1, 'name', 3)           # day
 line('hms', 0, 'name', 4)
 line('hms', 1, 'name', 5)
 line('hms', 2, 'name', 6)
-box('folder', 'message', '"%s"' % MAX_FOLDER, 2, 1, [''], (300, 160, 300, 22))
+# 'symbol ...': a bare "Macintosh HD:/..." would be sent as a message named after the
+# path, which sprintf doesn't understand (no file name, no recording).
+box('folder', 'message', 'symbol "%s"' % MAX_FOLDER, 2, 1, [''], (300, 160, 340, 22))
 line('steps', 1, 'folder', 0)
 line('folder', 0, 'name', 0)        # last: the name is complete, sprintf outputs it
 box('open', 'newobj', 'prepend open', 1, 1, [''], (220, 340, 90, 22))
@@ -107,10 +109,22 @@ box('start', 'message', '1', 2, 1, [''], (180, 360, 30, 22))
 line('steps', 0, 'start', 0)
 line('start', 0, 'rec', 0)
 
+# Each step in Max's console (Window > Max Console), to see what happens
+box('log', 'newobj', 'print Paunchpad Recorder', 1, 0, [], (20, 660, 160, 22))
+box('logopen', 'newobj', 'prepend opening', 1, 1, [''], (20, 630, 100, 22))
+box('logstart', 'message', 'recording', 2, 1, [''], (130, 630, 70, 22))
+box('logstop', 'message', 'stopped', 2, 1, [''], (210, 630, 60, 22))
+line('name', 0, 'logopen', 0)
+line('logopen', 0, 'log', 0)
+line('start', 0, 'logstart', 0)
+line('logstart', 0, 'log', 0)
+line('logstop', 0, 'log', 0)
+
 # Off: stop and close the file
 box('stop', 'message', '0', 2, 1, [''], (140, 360, 30, 22))
 line('onoff', 1, 'stop', 0)
 line('stop', 0, 'rec', 0)
+line('stop', 0, 'logstop', 0)
 
 # AUTO: the transport starts / stops the recording
 box('auto', 'live.text', None, 1, 2, ['', ''], (620, 20, 90, 40),
