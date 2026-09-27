@@ -14,9 +14,10 @@ from novation.util import get_midi_color_value_for_track
 from .Faders import brightened, dimmed
 from .TrackLocks import save_lock, saved_lock
 from .Sequencer import (
-    DEFAULT_SYNC_RATE, DOUBLE_TAP_TIME, LONG_NOTE_HOLD, NUM_PATTERNS, OUT_OF_RANGE_NOTES, PATTERNS, PATTERN_SETTINGS,
-    PEACH, RANDOM_CURVE, RATE_COLOR, STEPS, SYNC_RATE_NAMES, SYNC_RATES, TIME_EPSILON, color_for_live_color, pulse,
-    set_clip_loop_end)
+    ACCENT_DOUBLE_TAP_TIME, DEFAULT_SYNC_RATE, DOUBLE_TAP_TIME, LONG_NOTE_HOLD, MAX_MUTATION, MUTATION, MUTATION_COLOR,
+    NUM_PATTERNS, OUT_OF_RANGE_NOTES, PATTERNS, PATTERN_SETTINGS, PEACH, PROBABILITY, PROBABILITY_COLOR, RANDOM_CURVE,
+    RATE_COLOR, STEPS, SYNC_RATE_NAMES, SYNC_RATES, TIME_EPSILON, VELOCITY, accent_place, color_for_live_color,
+    hit_strength, pulse, set_clip_loop_end)
 
 logger = logging.getLogger(__name__)
 
@@ -52,8 +53,21 @@ PAGE_PLAYING = Rgb.GREEN.midi_value
 PAGE_PINNED = pulse(WHITE)                # the page the view is pinned to
 HIDDEN_NOTES = WHITE                      # Up / Down when the loop has notes above / below the rows
 # Right column, as in the drum sequencer (LPP MK3 labels): Patterns, Steps,
-# Pattern Settings. The others aren't used in melodic mode yet.
-AVAILABLE_VIEWS = (PATTERNS, STEPS, PATTERN_SETTINGS)
+# Pattern Settings, Velocity, Probability, Mutation.
+NOTE_VIEWS = (VELOCITY, PROBABILITY, MUTATION)
+AVAILABLE_VIEWS = (PATTERNS, STEPS, PATTERN_SETTINGS) + NOTE_VIEWS
+# Velocity / Probability / Mutation views: the note rows are one slider per
+# step, NOTE_LEVELS high (top = the most). Tapping a pad sets every note that
+# starts on that step: velocity 18 ... 127, chance 14% ... 100%, velocity range
+# none ... 100 softer (Live's velocity deviation).
+NOTE_LEVELS = 7
+# Hold Probability + tap a page pad: new chances for the page's notes, around
+# CHANCE_LOW (softest hit) ... CHANCE_HIGH (hardest), +- CHANCE_SPREAD at random.
+CHANCE_LOW = 0.2
+CHANCE_HIGH = 0.9
+CHANCE_SPREAD = 0.15
+# Hold Mutation + tap a page pad twice: how much of the range each place gets.
+MUTATION_WEIGHTS = {'bar': 0.3, 'beat': 0.3, 'and': 1.0, 'other': 0.8}
 SETTINGS_STEP_ROWS = (0, 1, 2, 3)   # Pattern Settings: 32 steps to set the loop end
 SETTINGS_STEPS = 32
 SYNC_RATE_ROW = 4                   # Pattern Settings: step rate 1/4 ... 1/32T
@@ -241,6 +255,8 @@ class MelodicSequencerComponent(Component):
         self._last_loop_tap = None    # (page, time, follow state before the tap)
         self._clock = time.time
         self._random = random.Random()
+        self._pulse_colors = {}
+        self._last_page_gesture = None    # (view, page, time): for a double tap
         self._pending_loop_end = None     # (clip, loop end to set once the playhead wraps)
         self._pending_jump = None         # (clip, page end, jump in beats)
         self._last_position = None
@@ -662,6 +678,8 @@ class MelodicSequencerComponent(Component):
                 self._on_scale_pressed(self._scale_index(col))
         elif row == LOOP_ROW:
             self._on_loop_pad_pressed(col, button.velocity)
+        elif self._view in NOTE_VIEWS:
+            self._on_level_pressed(row, col)
         else:
             # Remember which cell this pad pressed: the page or rows may change before release.
             cell = (self._cell_step(col), self._pitch_for_row(row))
@@ -672,7 +690,7 @@ class MelodicSequencerComponent(Component):
     @matrix.released
     def matrix(self, button):
         row, col = button.coordinate
-        if self._view != STEPS:
+        if self._view not in (STEPS,) + NOTE_VIEWS:
             return
         if row == LOOP_ROW:
             if col in self._held_loop_pads:
@@ -759,6 +777,12 @@ class MelodicSequencerComponent(Component):
         row_page = self._row_page(col)
         page = row_page - self._pages_before_loop()     # view page (from the loop start)
         in_loop = 0 <= page < self._num_pages()
+        # Hold Probability / Mutation + a page pad: new chances / velocity ranges for its notes.
+        for view in (PROBABILITY, MUTATION):
+            if self.view_buttons[view].is_pressed:
+                if liveobj_valid(self._clip) and row_page < self._clip_pages():
+                    self._page_gesture(view, page, velocity)
+                return
         # Clear / Duplicate + loop pad work on whole pages, on any page of the clip
         # (inside or outside the loop), without changing the view.
         if self.clear_button.is_pressed or self.duplicate_button.is_pressed:
@@ -1008,6 +1032,8 @@ class MelodicSequencerComponent(Component):
 
     @view_buttons.pressed
     def view_buttons(self, button):
+        if button.index in NOTE_VIEWS and self.clear_button.is_pressed:
+            self._reset_page_values(button.index)
         if button.index in AVAILABLE_VIEWS:
             self._view = button.index
             self._held_cells, self._held_loop_pads, self._pressed_cells, self._held_since = [], [], {}, {}
@@ -1259,6 +1285,8 @@ class MelodicSequencerComponent(Component):
             return BLACK
         if row == LOOP_ROW:
             return self._loop_pad_color(col)
+        if self._view in NOTE_VIEWS:
+            return self._level_color(row, col, track_color)
         return self._cell_color(row, col, track_color, root)
 
     def _pattern_color(self, index):
@@ -1307,8 +1335,132 @@ class MelodicSequencerComponent(Component):
             return PLAYHEAD_NOTE if note else PLAYHEAD_COLUMN
         note_color, root_color = self._note_and_root_colors(track_color)
         if note:
-            return note_color
+            # A note that may not play (probability below 100%) pulses.
+            return self._pulsing(note_color) if note[2].probability < 1.0 - 1e-6 else note_color
         return root_color if (pitch - root) % 12 == 0 else BLACK
+
+    def _pulsing(self, color):
+        # One object per colour: a new one each time would resend (and restart) the pulse.
+        if color not in self._pulse_colors:
+            self._pulse_colors[color] = pulse(color)
+        return self._pulse_colors[color]
+
+    # --- Velocity / Probability / Mutation views -----------------------------
+
+    def _note_level(self, note, view=None):
+        """1 ... NOTE_LEVELS: a note's value in a note view."""
+        view = self._view if view is None else view
+        if view == VELOCITY:
+            level = note.velocity * NOTE_LEVELS / 127.0
+        elif view == PROBABILITY:
+            level = note.probability * NOTE_LEVELS
+        else:
+            level = 1 + -note.velocity_deviation * (NOTE_LEVELS - 1) / MAX_MUTATION
+        return int(clamp(round(level), 1, NOTE_LEVELS))
+
+    @staticmethod
+    def _level_changes(view, level):
+        if view == VELOCITY:
+            return {'velocity': float(round(level * 127.0 / NOTE_LEVELS))}
+        if view == PROBABILITY:
+            return {'probability': level / float(NOTE_LEVELS)}
+        return {'velocity_deviation': -float(round((level - 1) * MAX_MUTATION / (NOTE_LEVELS - 1)))}
+
+    @staticmethod
+    def _describe_value(view, note):
+        if view == VELOCITY:
+            return 'velocity %d' % note.velocity
+        if view == PROBABILITY:
+            return 'chance %d%%' % round(note.probability * 100)
+        return 'velocity range %d' % round(-note.velocity_deviation) if note.velocity_deviation else 'no velocity range'
+
+    def _step_notes(self, step):
+        clip = self._clip
+        if not liveobj_valid(clip) or step >= self._num_steps():
+            return []
+        return list(clip.get_notes_extended(0, 128, self._step_time(step), self.step_length - TIME_EPSILON))
+
+    def _on_level_pressed(self, row, col):
+        step = self._cell_step(col)
+        notes = self._step_notes(step)
+        if not notes:
+            return
+        level = NOTE_LEVELS - row
+        for note in notes:
+            for name, value in self._level_changes(self._view, level).items():
+                setattr(note, name, value)
+        self._clip.apply_note_modifications(notes)
+        self._show_message('Paunchpad: step %d: %s%s' % (step + 1, self._describe_value(self._view, notes[0]),
+                                                         '' if len(notes) == 1 else ' (%d notes)' % len(notes)))
+        self._refresh_notes()
+
+    def _level_color(self, row, col, track_color):
+        if self._track is None:
+            return BLACK
+        step = self._cell_step(col)
+        levels = [self._note_level(note) for start, _, note in self._notes if start == step]
+        if not levels or NOTE_LEVELS - row > max(levels):
+            return BLACK
+        if step == self._playhead_step:
+            return PLAYHEAD_NOTE
+        return {VELOCITY: track_color, PROBABILITY: PROBABILITY_COLOR}.get(self._view, MUTATION_COLOR)
+
+    def _page_notes(self, page):
+        start, length = self._page_time_range(page)
+        return list(self._clip.get_notes_extended(0, 128, start, length)) if liveobj_valid(self._clip) else []
+
+    def _page_gesture(self, view, page, velocity):
+        """Hold Probability / Mutation + tap a page pad: new chances / velocity
+        ranges for the page's notes, higher / deeper the harder the pad is hit. A
+        second tap within ACCENT_DOUBLE_TAP_TIME: the down-beats keep a 100% chance
+        / the off-beats get the most range."""
+        notes = self._page_notes(page)
+        shown_page = self._pages_before_loop() + page + 1
+        if not notes:
+            self._show_message('Paunchpad: page %d has no notes' % shown_page)
+            return
+        now = self._clock()
+        last = self._last_page_gesture
+        double = last is not None and last[:2] == (view, page) and now - last[2] <= ACCENT_DOUBLE_TAP_TIME
+        self._last_page_gesture = (view, page, now)
+        strength = hit_strength(velocity)
+        bar = 4.0 * self.song.signature_numerator / self.song.signature_denominator
+        loop_start = self._loop_start()
+        for note in notes:
+            place = accent_place(note.start_time - loop_start, bar)
+            if view == PROBABILITY:
+                centre = CHANCE_LOW + (CHANCE_HIGH - CHANCE_LOW) * strength
+                chance = centre + self._random.uniform(-CHANCE_SPREAD, CHANCE_SPREAD)
+                note.probability = 1.0 if double and place in ('bar', 'beat') else round(clamp(chance, 0.05, 1.0), 2)
+            else:
+                weight = MUTATION_WEIGHTS[place] if double else 1.0
+                note.velocity_deviation = -float(round(MAX_MUTATION * strength * weight * self._random.uniform(0.5, 1.0)))
+        self._clip.apply_note_modifications(notes)
+        if view == PROBABILITY:
+            chances = [n.probability for n in notes]
+            what = 'chances %d-%d%%' % (round(min(chances) * 100), round(max(chances) * 100))
+            extra = ', down-beats kept at 100%' if double else ' - tap again within 0.6 s to keep the down-beats at 100%'
+        else:
+            ranges = [-n.velocity_deviation for n in notes]
+            what = 'velocity ranges %d-%d' % (min(ranges), max(ranges))
+            extra = ', the most on the off-beats' if double else ' - tap again within 0.6 s for more on the off-beats'
+        self._show_message('Paunchpad: page %d: %s (hit %d)%s' % (shown_page, what, velocity, extra))
+        self._refresh_notes()
+
+    def _reset_page_values(self, view):
+        """Clear + Velocity / Probability / Mutation: that value back to its default
+        for the notes of the page shown."""
+        notes = self._page_notes(self._page)
+        default = {VELOCITY: ('velocity', float(DEFAULT_VELOCITY)), PROBABILITY: ('probability', 1.0)}.get(
+            view, ('velocity_deviation', 0.0))
+        for note in notes:
+            setattr(note, default[0], default[1])
+        if notes:
+            self._clip.apply_note_modifications(notes)
+        self._show_message('Paunchpad: page %d: %s reset (%d notes)' % (
+            self._pages_before_loop() + self._page + 1,
+            {VELOCITY: 'velocities', PROBABILITY: 'chances'}.get(view, 'velocity ranges'), len(notes)))
+        self._refresh_notes()
 
     @staticmethod
     def _note_and_root_colors(track_color):

@@ -1,5 +1,6 @@
 import logging
 import harness as H, mock_live as M
+from novation.colors import Rgb
 from harness import tap, press, release
 
 class Collect(logging.Handler):
@@ -36,7 +37,7 @@ check('track colour too dark to dim (%d): root = track colour, notes brightened'
 check('bright track colour (5): root = dimmed, notes = track colour', mel._note_and_root_colors(5) == (5, dimmed(5)) and dimmed(5) != 5)
 check('other rows unlit', all(cell(r, cc) == 0 for r in range(6) for cc in range(8)))
 check('loop row: 1 bar at 1/16 = 2 pages (shown white, other dim)', [cell(7, cc) for cc in range(8)] == [3, 1] + [0] * 6, [cell(7, cc) for cc in range(8)])
-check('right column: Steps selected, Patterns/Settings available, rest off', [led.get('cc', cc).get(0) for cc in (89, 79, 69, 59, 49, 39, 29, 19)] == [1, 3, 1, 0, 0, 0, 0, 0],
+check('right column: Steps selected; Patterns, Settings, Velocity, Probability, Mutation available; rest off', [led.get('cc', cc).get(0) for cc in (89, 79, 69, 59, 49, 39, 29, 19)] == [1, 3, 1, 1, 1, 1, 0, 0],
       [led.get('cc', cc).get(0) for cc in (89, 79, 69, 59, 49, 39, 29, 19)])
 check('pads are script-only (not translated)', all(e._msg_identifier == pad(r, cc) for r, row in enumerate(cs._elements.pads_raw) for cc, e in enumerate(row)))
 
@@ -402,6 +403,68 @@ check('fast overlapping presses in a row = separate short notes (no long note)',
 check('...nothing left held', not mel._held_cells and not mel._held_since, (mel._held_cells, mel._held_since))
 press(cs, 'note', pad(6, 5)); press(cs, 'note', pad(6, 7), dt=0.35); release(cs, 'note', pad(6, 7)); release(cs, 'note', pad(6, 5))
 check('held 0.35 s, then a later pad: still a long note', (1.25, 60, 0.75) in notes(), notes())
+
+# Velocity / Probability / Mutation views: the note rows are one 7-level slider per step
+mel._random.seed(5)
+for n in list(clip._notes): clip.remove_notes_by_id([n.note_id])
+clip.add_new_notes([M.MidiNoteSpecification(60, i * 0.25, 0.25, 100.0) for i in range(8)] + [M.MidiNoteSpecification(64, 0.0, 0.25, 100.0)])
+mel._page = 0; mel._follow = False; mel._refresh_notes()
+def page_notes(): return sorted((n.start_time, n.pitch, n) for n in clip._notes if n.start_time < 2.0)
+tap(cs, 'cc', 59)
+check('Velocity view (scene button 4): each step is a slider, velocity 100 = 6 of 7 lit', mel._view == 3 and cell(0, 0) == 0
+      and all(cell(r, 0) not in (0, None) for r in range(1, 7)), [cell(r, 0) for r in range(7)])
+tap(cs, 'note', pad(0, 0))
+check('...tapping the top pad: every note on that step (the chord too) to velocity 127', [n.velocity for t, p_, n in page_notes() if t == 0.0] == [127.0, 127.0],
+      [n.velocity for t, p_, n in page_notes() if t == 0.0])
+check('...Live says it', 'step 1: velocity 127 (2 notes)' in c.messages[-1], c.messages[-1:])
+press(cs, 'note', pad(7, 1)); release(cs, 'note', pad(7, 1))
+check('...the loop row still picks pages, and lets go properly', mel._page == 1 and not mel._held_loop_pads, (mel._page, mel._held_loop_pads))
+loop_leds = [cell(7, cc) for cc in range(8)]
+tap(cs, 'cc', 79); steps_leds = [cell(7, cc) for cc in range(8)]; tap(cs, 'cc', 59)
+check('...the bottom row shows the pages exactly as in the Steps view (sliders above it)', loop_leds == steps_leds and led.get('note', pad(7, 1)).get(2) is not None,
+      (loop_leds, steps_leds))
+tap(cs, 'cc', 39); mut_leds = [cell(7, cc) for cc in range(8)]; tap(cs, 'cc', 59)
+check('...the Mutation view too', mut_leds == steps_leds, mut_leds)
+tap(cs, 'note', pad(7, 0))
+tap(cs, 'cc', 49)
+tap(cs, 'note', pad(3, 2))
+check('Probability view (button 5): a pad 4 rows up = 57% chance', abs([n.probability for t, p_, n in page_notes() if t == 0.5][0] - 4 / 7.0) < 1e-6,
+      [n.probability for t, p_, n in page_notes() if t == 0.5])
+check('...drawn in purple up to its level', cell(3, 2) == Rgb.PURPLE.midi_value and cell(2, 2) == 0, (cell(3, 2), cell(2, 2)))
+tap(cs, 'cc', 79)
+check('Steps view: a note that may not play pulses', led.get('note', pad(6, 2)).get(2) is not None and led.get('note', pad(6, 3)).get(2) is None,
+      (led.get('note', pad(6, 2)), led.get('note', pad(6, 3))))
+tap(cs, 'cc', 39)
+tap(cs, 'note', pad(0, 4))
+check('Mutation view (button 6): the top pad = velocity range 100 (Live\'s velocity deviation -100)',
+      [n.velocity_deviation for t, p_, n in page_notes() if t == 1.0] == [-100.0], [n.velocity_deviation for t, p_, n in page_notes() if t == 1.0])
+press(cs, 'cc', 60); tap(cs, 'cc', 59); release(cs, 'cc', 60)
+check('Clear + Velocity: the page\'s velocities back to 100', all(n.velocity == 100.0 for t, p_, n in page_notes()), [n.velocity for t, p_, n in page_notes()])
+check('...Live says it', 'velocities reset (9 notes)' in c.messages[-1], c.messages[-1:])
+press(cs, 'cc', 60); tap(cs, 'cc', 49); release(cs, 'cc', 60)
+press(cs, 'cc', 60); tap(cs, 'cc', 39); release(cs, 'cc', 60)
+check('Clear + Probability / Mutation: chances 100%, no velocity range', all(n.probability == 1.0 and n.velocity_deviation == 0 for t, p_, n in page_notes()))
+# Hold Probability + tap a page pad: chances, higher the harder the hit
+press(cs, 'cc', 49); press(cs, 'note', pad(7, 0), 127); release(cs, 'note', pad(7, 0)); release(cs, 'cc', 49)
+hard = [n.probability for t, p_, n in page_notes()]
+check('Probability + page pad (hard hit): high chances (75-100%)', all(0.75 <= p_ <= 1.0 for p_ in hard) and min(hard) < 1.0, hard)
+check('...Live says it (and that a second tap keeps the down-beats)', 'chances' in c.messages[-1] and 'keep the down-beats' in c.messages[-1], c.messages[-1:])
+press(cs, 'cc', 49); press(cs, 'note', pad(7, 0), 40); release(cs, 'note', pad(7, 0)); release(cs, 'cc', 49)
+soft = [n.probability for t, p_, n in page_notes()]
+check('...soft hit: low chances (5-42%)', all(0.05 <= p_ <= 0.42 for p_ in soft), soft)
+press(cs, 'cc', 49); press(cs, 'note', pad(7, 0), 40); release(cs, 'note', pad(7, 0))
+press(cs, 'note', pad(7, 0), 40, dt=0.4); release(cs, 'note', pad(7, 0)); release(cs, 'cc', 49)
+check('...a second tap within 0.6 s: the down-beats keep a 100% chance', all(n.probability == 1.0 for t, p_, n in page_notes() if t in (0.0, 1.0))
+      and all(n.probability <= 0.42 for t, p_, n in page_notes() if t not in (0.0, 1.0)), [(t, n.probability) for t, p_, n in page_notes()])
+# Hold Mutation + tap a page pad: velocity ranges, deeper the harder the hit
+press(cs, 'cc', 39); press(cs, 'note', pad(7, 0), 127); release(cs, 'note', pad(7, 0)); release(cs, 'cc', 39)
+ranges = [-n.velocity_deviation for t, p_, n in page_notes()]
+check('Mutation + page pad (hard hit): velocity ranges 50-100', all(50 <= r_ <= 100 for r_ in ranges), ranges)
+press(cs, 'cc', 39); press(cs, 'note', pad(7, 0), 127); release(cs, 'note', pad(7, 0))
+press(cs, 'note', pad(7, 0), 127, dt=0.4); release(cs, 'note', pad(7, 0)); release(cs, 'cc', 39)
+check('...twice: the most on the off-beats, little on the beats', all(-n.velocity_deviation >= 50 for t, p_, n in page_notes() if t in (0.5, 1.5))
+      and all(-n.velocity_deviation <= 30 for t, p_, n in page_notes() if t in (0.0, 1.0)), [(t, -n.velocity_deviation) for t, p_, n in page_notes()])
+tap(cs, 'cc', 79)
 press(cs, 'note', pad(6, 3))
 clip.playing_position = 4.0
 check('the view does not change page while a pad is held', mel._page == 0, mel._page)
