@@ -808,6 +808,7 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 Live's Record buttons stop and start the recording on **every** armed track: turning Session Record off (the Launchpad's Record in the melodic sequencer, for instance) cut a set recording on a track taking the master into pieces. `devices/Paunchpad Recorder.amxd` is a Max for Live audio effect that records its track's audio to a file, **independently of Live's recording** (Session / Arrangement Record, Automation Arm, the transport):
 
 - Put it on the track that takes the master (Audio From: Resampling or Master). **Don't arm it** (then Live's Record buttons never touch it), set Monitor to **In** so the device hears its input, and set **Audio To: Sends Only**, so the track doesn't play the master back into itself (feedback).
+- The device shows the file being written and **how long it has been recording** (`Recording for 00:12:34`, every second; the last duration stays after STOP).
 - **AUTO** (on by default, saved with the Set): pressing Play in Live starts a new recording, stopping the transport ends it. **REC** / **STOP** work by hand too; Play while already recording keeps the same file. AUTO off: only REC / STOP.
 - It writes `~/Music/Paunchpad Recordings/Paunchpad set YYYY-MM-DD HHhMMmSSs.aif` (24-bit), a new file each time; the device shows the file being written. The sound passes through unchanged.
 - The button isn't saved with the Set (reopening a Set never starts a recording) and can't be automated.

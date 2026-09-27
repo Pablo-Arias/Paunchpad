@@ -139,6 +139,28 @@ line('differs', 0, 'passgate', 0)
 line('split', 0, 'passgate', 1)
 line('passgate', 0, 'button', 0)        # as if REC / STOP were pressed
 
+# How long it's been recording: a clock started and stopped with the recording
+box('clock2', 'newobj', 'clocker 1000', 2, 1, ['float'], (20, 460, 80, 22))
+line('start', 0, 'clock2', 0)
+line('stop', 0, 'clock2', 0)
+box('seconds', 'newobj', '/ 1000', 2, 1, ['int'], (20, 490, 50, 22))
+line('clock2', 0, 'seconds', 0)
+box('hms2', 'newobj', 't i i i', 1, 3, ['int', 'int', 'int'], (20, 520, 60, 22))
+line('seconds', 0, 'hms2', 0)
+box('secs', 'newobj', '% 60', 2, 1, ['int'], (140, 550, 40, 22))
+box('mins', 'newobj', 'expr ($i1 / 60) % 60', 1, 1, [''], (80, 550, 120, 22))
+box('hours', 'newobj', '/ 3600', 2, 1, ['int'], (20, 550, 50, 22))
+line('hms2', 2, 'secs', 0)
+line('hms2', 1, 'mins', 0)
+line('hms2', 0, 'hours', 0)
+box('elapsedtext', 'newobj', 'sprintf set Recording for %02d:%02d:%02d', 3, 1, [''], (20, 590, 240, 22))
+line('secs', 0, 'elapsedtext', 2)
+line('mins', 0, 'elapsedtext', 1)
+line('hours', 0, 'elapsedtext', 0)      # last: outputs the line
+box('elapsed', 'message', '', 2, 1, [''], (20, 620, 380, 22),
+    presentation=1, presentation_rect=[8.0, 80.0, 380.0, 22.0])
+line('elapsedtext', 0, 'elapsed', 0)
+
 # Shows the file being written
 box('shown', 'message', 'Press Play (AUTO) or REC to record this track to ~/Music/Paunchpad Recordings', 2, 1, [''],
     (320, 440, 380, 22), presentation=1, presentation_rect=[8.0, 56.0, 380.0, 22.0])
