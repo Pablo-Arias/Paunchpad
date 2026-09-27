@@ -46,11 +46,11 @@ RANDOM_CURVE = 2.0
 DOUBLE_TAP_TIME = 0.4
 # Velocity + drum pad: new velocities for that sound across the pattern, accents
 # on the off-beats (one tap) or the down-beats (two taps). Each note moves from
-# the sound's usual velocity by up to +-ACCENT_MAX (10%; Config.py:
+# the sound's usual velocity by up to +-ACCENT_MAX (17%; Config.py:
 # VELOCITY_ACCENT_PERCENT) times the hit's strength: up on the accents, down on
 # the weakest places. A place's weight below (0 to 1) sets where it goes, from
 # -100% (weight 0) to +100% (weight 1) of that, times a random 0.6-1.
-ACCENT_MAX = 0.1
+ACCENT_MAX = 0.17
 # A second tap on the same pad within this many seconds: down-beat accents.
 ACCENT_DOUBLE_TAP_TIME = 0.6
 ACCENT_WEIGHTS = {
@@ -115,7 +115,6 @@ PRESSED_PAD = Rgb.GREEN.midi_value
 SOUNDING_PAD = Rgb.GREEN.midi_value
 ASSIGNED_NOTE = Rgb.RED.midi_value
 OUT_OF_RANGE_NOTES = Rgb.RED_HALF.midi_value
-PEACH = Rgb.CREAM.midi_value
 PROBABILITY_COLOR = Rgb.PURPLE.midi_value
 MUTATION_COLOR = Rgb.AQUA.midi_value
 MICRO_POSITION_COLOR = Rgb.YELLOW.midi_value          # the note's micro position
@@ -1741,7 +1740,8 @@ class DrumSequencerComponent(Component):
         in_range = step < self._num_steps()
         if self._view == PATTERN_SETTINGS:
             if in_range:
-                return PLAYHEAD if step == self._playhead_step else PEACH
+                # The loop's steps in the track colour, so the length reads at a glance.
+                return PLAYHEAD if step == self._playhead_step else track_color
             return OUT_OF_RANGE_NOTES if notes else BLACK
         if not in_range:
             return BLACK

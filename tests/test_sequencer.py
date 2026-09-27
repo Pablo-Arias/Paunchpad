@@ -252,6 +252,7 @@ check('back to 1/16 -> loop 4 beats', clip.loop_end == 4.0, clip.loop_end)
 tap(cs, 'note', step_pad(7))
 check('end point step 8 -> loop 2 beats', clip.loop_end == 2.0, clip.loop_end)
 check('steps beyond end with notes dim red', led.get('note', step_pad(12)).get(0) == 7, led.get('note', step_pad(12)))
+check('the loop\'s steps in the track colour', led.get('note', step_pad(1)).get(0) == seq._track_color(), (led.get('note', step_pad(1)), seq._track_color()))
 tap(cs, 'note', step_pad(15))
 check('end point step 16 -> loop 4 beats', clip.loop_end == 4.0)
 
@@ -792,7 +793,8 @@ others_before = sorted((n.pitch, n.start_time, n.velocity) for n in vclip._notes
 def vel(t): return [n.velocity for n in vclip._notes if n.pitch == 36 and abs(n.start_time - t) < 1e-6][0]
 ANDS, BEATS, OTHERS = (0.5, 1.5, 2.5, 3.5), (1.0, 2.0, 3.0), (0.25, 0.75, 1.25, 1.75, 2.25, 2.75, 3.25, 3.75)
 def all_vel(): return [vel(i * 0.25) for i in range(16)]
-check('the accent depth is 10% by default (Config.py)', abs(seq.accent_max - 0.1) < 1e-9, seq.accent_max)
+check('the accent depth is 17% by default (Config.py)', abs(seq.accent_max - 0.17) < 1e-9, seq.accent_max)
+seq.accent_max = 0.1                                # the checks below are worked out for 10%
 tap(cs, 'cc', 79)                                              # the Steps view
 press(cs, 'cc', 59); press(cs, 'note', pad(7, 0), 127); release(cs, 'note', pad(7, 0))
 check('Velocity + pad (hard): off-beats up 6-10%', all(106 <= vel(t) <= 110 for t in ANDS), [vel(t) for t in ANDS])
@@ -821,10 +823,10 @@ seq.accent_max = 0.05
 press(cs, 'cc', 59, dt=1.0); press(cs, 'note', pad(7, 0), 127); release(cs, 'note', pad(7, 0)); release(cs, 'cc', 59)
 check('accent depth 5% (Config.py): a hard hit moves notes 5% at most', all(95 <= v <= 105 for v in all_vel())
       and all(v >= 103 for v in (vel(t) for t in ANDS)) and '+-5%' in c.messages[-1], (all_vel(), c.messages[-1:]))
-seq.accent_max = 0.1
 press(cs, 'cc', 59, dt=1.0); press(cs, 'note', pad(7, 3), 127); release(cs, 'note', pad(7, 3)); release(cs, 'cc', 59)
 check('a sound with no notes: Live says so', 'no notes in this pattern' in c.messages[-1], c.messages[-1:])
 check('...still in the Steps view after all these accents', seq._view == 1, seq._view)
+seq.accent_max = 0.17
 tap(cs, 'cc', 59)
 check('a tap on Velocity on its own opens the Velocity view', seq._view == 3, seq._view)
 tap(cs, 'cc', 79)                                              # back to the Steps view

@@ -17,7 +17,7 @@ from .TrackLocks import save_lock, saved_lock
 from .Sequencer import (
     ACCENT_DOUBLE_TAP_TIME, ACCENT_MAX, ACCENT_WEIGHTS, DEFAULT_SYNC_RATE, DOUBLE_TAP_TIME, LONG_NOTE_HOLD, MAX_MUTATION,
     MICRO_AVAILABLE_COLOR, MICRO_POSITION_COLOR, MICRO_POSITIONS, MICRO_STEPS, MUTATION, MUTATION_COLOR,
-    NUM_PATTERNS, OUT_OF_RANGE_NOTES, PATTERNS, PATTERN_SETTINGS, PEACH, PROBABILITY, PROBABILITY_COLOR, RANDOM_CURVE,
+    NUM_PATTERNS, OUT_OF_RANGE_NOTES, PATTERNS, PATTERN_SETTINGS, PROBABILITY, PROBABILITY_COLOR, RANDOM_CURVE,
     RATE_COLOR, STEPS, SYNC_RATE_NAMES, SYNC_RATES, TIME_EPSILON, VELOCITY, accent_place, accented_velocity,
     color_for_live_color,
     hit_strength, pulse, set_clip_loop_end)
@@ -1397,7 +1397,7 @@ class MelodicSequencerComponent(Component):
             return self._pattern_color(col) if row == 0 else BLACK
         if self._view == PATTERN_SETTINGS:
             if row in SETTINGS_STEP_ROWS:
-                return self._settings_step_color(self._settings_step(row, col))
+                return self._settings_step_color(self._settings_step(row, col), track_color)
             if self._track is None:
                 return BLACK
             if row == SYNC_RATE_ROW:
@@ -1439,11 +1439,12 @@ class MelodicSequencerComponent(Component):
             return pulse(color)
         return Rgb.GREEN if clip.is_playing else color
 
-    def _settings_step_color(self, step):
+    def _settings_step_color(self, step, track_color):
         if self._track is None:
             return BLACK
         if step < self._num_steps():
-            return PLAYHEAD_NOTE if step == self._playhead_step else PEACH
+            # The loop's steps in the track colour, so the length reads at a glance.
+            return PLAYHEAD_NOTE if step == self._playhead_step else track_color
         return OUT_OF_RANGE_NOTES if step in self._steps_beyond_loop else BLACK
 
     def _note_steps_beyond_loop(self):

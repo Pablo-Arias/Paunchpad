@@ -255,8 +255,8 @@ mel._follow = True
 # Pattern Settings (3rd button, CC 69): LPP MK3 logic, as in the drum sequencer
 tap(cs, 'cc', 69)
 check('Pattern Settings view', mel._view == 2 and led.get('cc', 69).get(0) == 3)
-check('32 steps in the loop (4 bars) shown peach', all(cell(r, cc) == 12 for r in range(4) for cc in range(8)))
-check('rate row: 1/16 white, others light blue (not peach like the steps)', [cell(4, cc) for cc in range(8)] == [37] * 4 + [3] + [37] * 3, [cell(4, cc) for cc in range(8)])
+check('32 steps in the loop (4 bars) in the track colour', all(cell(r, cc) == mel._track_color() for r in range(4) for cc in range(8)), (mel._track_color(), cell(0, 0)))
+check('rate row: 1/16 white, others light blue', [cell(4, cc) for cc in range(8)] == [37] * 4 + [3] + [37] * 3, [cell(4, cc) for cc in range(8)])
 keys = [cell(5, cc) for cc in range(8)] + [cell(6, cc) for cc in range(8)]
 check('root keys: piano layout (black keys row 6, white row 7), C selected bright blue; key sharing pad green (shared)',
       keys == [0, 43, 43, 0, 43, 43, 43, Rgb.GREEN.midi_value] + [41, 43, 43, 43, 43, 43, 43, 0], keys)
@@ -295,7 +295,7 @@ song.scale_name = 'Major'
 check('unused Pattern Settings row 6 col 1/4 stay dark', cell(5, 0) == 0 and cell(5, 3) == 0)
 tap(cs, 'note', pad(1, 7))
 check('tap step 16 -> loop end 4 beats', clip.loop_end == 4.0, clip.loop_end)
-check('steps past the end: unlit, dim red where notes are', cell(2, 0) == 0 and cell(0, 0) == 12 and [cell(r, cc) for r in (2, 3) for cc in range(8)].count(7) == 1,
+check('steps past the end: unlit, dim red where notes are', cell(2, 0) == 0 and cell(0, 0) == mel._track_color() and [cell(r, cc) for r in (2, 3) for cc in range(8)].count(7) == 1,
       [cell(r, cc) for r in (2, 3) for cc in range(8)])
 tap(cs, 'note', pad(4, 2))
 check('rate 1/8: step 0.5 beat, keeps 16 steps (loop 8 beats)', mel.step_length == 0.5 and clip.loop_end == 8.0, (mel.step_length, clip.loop_end))
@@ -452,7 +452,9 @@ check('Velocity + page pad from the Steps view: the view and the page shown stay
       (mel._view, mel._page))
 press(cs, 'cc', 60); tap(cs, 'cc', 59); release(cs, 'cc', 60)
 check('Clear + Velocity: the view stays too', mel._view == view_before, mel._view)
-# Velocity + page pad: accents, as the drum sequencer's (+-10%, the harder the hit the deeper)
+# Velocity + page pad: accents, as the drum sequencer's (+-10% here, the harder the hit the deeper)
+check('Velocity accents: 17% by default (Config.py)', abs(mel.accent_max - 0.17) < 1e-9, mel.accent_max)
+mel.accent_max = 0.1                                # the checks below are worked out for 10%
 press(cs, 'cc', 59); press(cs, 'note', pad(7, 0), 127); release(cs, 'note', pad(7, 0)); release(cs, 'cc', 59)
 def pv(times): return [n.velocity for t, p_, n in page_notes() if t in times]
 check('Velocity + page pad (hard): off-beats up 6-10%, beats down 5-8% (from the usual 100)',
@@ -465,6 +467,7 @@ check('...twice: the down-beats up (the bar\'s first beat the most), from the sa
       all(106 <= v <= 110 for v in pv((0.0,))) and all(102 <= v <= 104 for v in pv((1.0,))) and all(97 <= v <= 99 for v in pv((0.5, 1.5))),
       [(t, n.velocity) for t, p_, n in page_notes()])
 check('...the view didn\'t change', mel._view == view_before, mel._view)
+mel.accent_max = 0.17
 # Hold Probability + tap a page pad: chances, higher the harder the hit
 press(cs, 'cc', 49); press(cs, 'note', pad(7, 0), 127); release(cs, 'note', pad(7, 0)); release(cs, 'cc', 49)
 hard = [n.probability for t, p_, n in page_notes()]
