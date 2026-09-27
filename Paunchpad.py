@@ -22,7 +22,7 @@ from Launchpad_Pro_MK3.transport import TransportComponent
 
 from .Elements import Elements, SESSION_HEIGHT, SESSION_WIDTH
 from .Mixer import MixerComponent
-from .Sequencer import DrumSequencerComponent
+from .Sequencer import ACCENT_MAX, DrumSequencerComponent
 from .Melodic import MelodicSequencerComponent, transpose_clip_key
 from .Custom import CustomModeComponent
 from .Lfo import DB_CEILING, DB_SWING, SWING_PERCENT, LfoModeComponent
@@ -375,7 +375,7 @@ class Paunchpad(ControlSurface):
         self._melodic = self._melodic_sequencers.get('custom') or next(iter(self._melodic_sequencers.values()), None)
 
     def _create_drum_sequencer(self, mode, track_index):
-        return DrumSequencerComponent(
+        sequencer = DrumSequencerComponent(
             name='Drum_Sequencer_%s' % mode.title(),
             is_enabled=False,
             target_track_index=track_index,
@@ -397,6 +397,8 @@ class Paunchpad(ControlSurface):
                 automation_button='record_button_with_shift',
                 prev_page_button='left_button_with_shift',
                 next_page_button='right_button_with_shift'))
+        sequencer.accent_max = self._config_number('VELOCITY_ACCENT_PERCENT', ACCENT_MAX * 100, 0.0, 100.0) / 100.0
+        return sequencer
 
     def _create_melodic_sequencer(self, mode, track_index):
         return MelodicSequencerComponent(
@@ -443,9 +445,9 @@ class Paunchpad(ControlSurface):
             name='Lfo_Mode',
             is_enabled=False,
             send_midi=self._send_midi,
-            db_swing=self._lfo_setting('LFO_DB_SWING', DB_SWING, 0.0, 60.0),
-            db_ceiling=self._lfo_setting('LFO_DB_CEILING', DB_CEILING, -70.0, 6.0),
-            swing_percent=self._lfo_setting('LFO_SWING_PERCENT', SWING_PERCENT, 0.0, 100.0),
+            db_swing=self._config_number('LFO_DB_SWING', DB_SWING, 0.0, 60.0),
+            db_ceiling=self._config_number('LFO_DB_CEILING', DB_CEILING, -70.0, 6.0),
+            swing_percent=self._config_number('LFO_SWING_PERCENT', SWING_PERCENT, 0.0, 100.0),
             layer=Layer(
                 matrix='clip_launch_matrix',
                 row_buttons='scene_launch_buttons',
@@ -461,9 +463,9 @@ class Paunchpad(ControlSurface):
                 shift_button='shift_button',
                 shape_buttons='mixer_mode_buttons'))
 
-    def _lfo_setting(self, name, default, low, high):
-        """A number from Config.py (LFO mode's swings / ceiling); mistakes are
-        explained in Log.txt and the default is used."""
+    def _config_number(self, name, default, low, high):
+        """A number from Config.py (LFO swings and ceiling, velocity accents);
+        mistakes are explained in Log.txt and the default is used."""
         try:
             from . import Config
             value = getattr(Config, name, default)

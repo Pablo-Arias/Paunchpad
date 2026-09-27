@@ -53,6 +53,11 @@ LFO_DB_SWING = 10         # dB below and above
 LFO_DB_CEILING = -10      # dB, the loudest an LFO makes a volume or send
 LFO_SWING_PERCENT = 15    # % of the control's value, below and above
 
+# Drum sequencers, Velocity + drum pad (velocity accents): the most a note's
+# velocity moves, up (accents) or down (the weakest places), in % of the sound's
+# usual velocity, when the pad is hit as hard as possible (softer hits, less).
+VELOCITY_ACCENT_PERCENT = 10
+
 # The track each sequencer starts on: 1 = the first track in your Set.
 # Selecting another track while a sequencer is shown moves it there (and it's
 # remembered in the Live Set). A melodic sequencer whose start track isn't a

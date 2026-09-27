@@ -88,5 +88,20 @@ tap(cs, 'cc', NOTE); m1 = mode(); shift_tap(cs, NOTE); m2 = mode(); tap(cs, 'cc'
 check('the shipped Config.py: Note = drum A, Shift + Note = Note mode, Projects = melodic C', (m1, m2, m3) == ('note', 'note_mode', 'projects'), (m1, m2, m3))
 tap(cs, 'cc', 93)
 
+# Numbers in Config.py: VELOCITY_ACCENT_PERCENT (drum velocity accents)
+import Paunchpad.Config as Config
+check('Config.py: VELOCITY_ACCENT_PERCENT = 10, used by the drum sequencers', Config.VELOCITY_ACCENT_PERCENT == 10
+      and all(abs(d.accent_max - 0.1) < 1e-9 for d in cs._drum_sequencers.values()))
+Config.VELOCITY_ACCENT_PERCENT = 5
+cs.disconnect(); cs, song, c = H.make()
+check('...set to 5: notes move 5% at most', all(abs(d.accent_max - 0.05) < 1e-9 for d in cs._drum_sequencers.values()))
+Config.VELOCITY_ACCENT_PERCENT = 500
+warnings_before = len(Collect.records)
+cs.disconnect(); cs, song, c = H.make()
+check('...out of range (500): explained in Log.txt, 10 used', all(abs(d.accent_max - 0.1) < 1e-9 for d in cs._drum_sequencers.values())
+      and any('VELOCITY_ACCENT_PERCENT' in r for r in Collect.records[warnings_before:]), Collect.records[warnings_before:][:1])
+Config.VELOCITY_ACCENT_PERCENT = 10
+cs.disconnect()
+
 print('\npassed %d/%d' % (sum(results), len(results)))
 print('log warnings/errors:', len(Collect.records))
