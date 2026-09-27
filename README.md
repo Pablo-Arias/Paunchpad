@@ -136,7 +136,7 @@ This list is updated as the project moves forward.
 ### LFO mode (Shift + Sequencer)
 | Feature | Status |
 |---|---|
-| 64 pads = 64 slow LFOs, each linked to a Live control (Quantise + pad, as in Custom mode); they swing around where the control is set, and keep running in every mode | 🧪 |
+| 64 pads = 64 slow LFOs, each linked to a Live control (Quantise + pad, as in Custom mode); they swing around where the control is set, and keep running in every mode | ✅ |
 | Depth view (default) and rate view (tap Quantise): the same gestures as Custom mode's sliders (pads, rows, columns, ▲▼, Shift / Clear, Duplicate) set depth or rate · rates 25 s to 4 s a cycle · Shift + pad = LFO off | 🧪 |
 | Bottom row = shape: sine, triangle, ramp up, ramp down, square, sample & hold, drift, random (a shape per LFO) | 🧪 |
 | Pads in Custom mode's colours, their light following their LFO's wave | 🧪 |
