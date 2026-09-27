@@ -68,7 +68,7 @@ def wave(shape, phase, held=(0.0, 0.0)):
 # and above the fader, but never above DB_CEILING: near it, the upward half of
 # the swing shrinks (down to nothing at the ceiling), the downward half stays.
 # Both are set in Config.py (LFO_DB_SWING, LFO_DB_CEILING).
-DB_SWING = 10.0
+DB_SWING = 15.0
 # Other controls: at full depth, SWING_PERCENT % of their current value (how far
 # they are above their minimum) below and above it. Config.py: LFO_SWING_PERCENT.
 SWING_PERCENT = 15.0

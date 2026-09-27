@@ -140,7 +140,7 @@ This list is updated as the project moves forward.
 | Depth view (default) and rate view (tap Quantise): the same gestures as Custom mode's sliders (pads, rows, columns, ▲▼, Shift / Clear, Duplicate) set depth or rate · rates 25 s to 4 s a cycle · Shift + pad = LFO off | 🧪 |
 | Bottom row = shape: sine, triangle, ramp up, ramp down, square, sample & hold, drift, random (a shape per LFO) | 🧪 |
 | Pads in Custom mode's colours, their light following their LFO's wave | 🧪 |
-| Swing: volumes and sends ±10 dB with a −10 dB ceiling, other controls ±15 % of their value (all in `Config.py`) | 🧪 |
+| Swing: volumes and sends ±15 dB with a −10 dB ceiling, other controls ±15 % of their value (all in `Config.py`) | 🧪 |
 | LFO pads without their own link use the same pad's Custom mode control (link once, play both); the Custom pad moves the LFO's centre | 🧪 |
 | Depths, rates, shapes and links saved in the Live Set | 🧪 |
 
@@ -204,7 +204,7 @@ START_TRACKS = {'drum A': 1, 'drum B': 2, 'melodic A': 3, 'melodic B': 4, 'melod
 - Mistakes are skipped, not fatal: Live's `Log.txt` explains them (search for `Paunchpad config`). If `Config.py` can't be read at all, the default layout above applies (`TopRow.DEFAULT_TOP_ROW`). The earlier format, `TOP_ROW = {'Note': ('drum A', 'note mode'), …}` with (press, Shift + press) per button, still works.
 - **LFO mode's swings** (at full depth; half depth swings half as far):
   ```python
-  LFO_DB_SWING = 10         # volumes and sends: dB below and above the fader
+  LFO_DB_SWING = 15         # volumes and sends: dB below and above the fader
   LFO_DB_CEILING = -10      # dB, the loudest an LFO makes a volume or send
   LFO_SWING_PERCENT = 15    # every other control: % of its value, below and above
   ```
@@ -552,7 +552,7 @@ The Custom mode's pads, but each one is a slow **LFO** (a sine, or another shape
 
   Sample & hold jumps to a new random value 4 times a cycle; drift glides between them. **Random** gives each LFO its own shape (one of the 7 others); press it again for new ones. In LFO mode the bottom row doesn't open the mixer modes (Shift + those buttons still do Undo, Redo, Metronome...); leave with Session or a top-row button.
 - **How far they swing** (at full depth; half depth, half as far), set in `Config.py`:
-  - **Volumes and sends** (the faders Live shows in dB): `LFO_DB_SWING` = **10 dB** below and above the fader: at half depth, a fader at −20 dB goes from −25 to −15 dB. Never above `LFO_DB_CEILING` = **−10 dB**: near it, the upward half of the swing shrinks so it just reaches the ceiling (the downward half stays); a fader already above it only dips.
+  - **Volumes and sends** (the faders Live shows in dB): `LFO_DB_SWING` = **15 dB** below and above the fader: at half depth, a fader at −20 dB goes from −27.5 to −12.5 dB. Never above `LFO_DB_CEILING` = **−10 dB**: near it, the upward half of the swing shrinks so it just reaches the ceiling (the downward half stays); a fader already above it only dips.
   - **Every other control**: `LFO_SWING_PERCENT` = **15 %** of its current value (how far it is above its minimum), below and above it.
 - Moving a modulated control by hand (or by automation) makes the LFO swing around its new place.
 - **The same control on a Custom mode pad and an LFO pad:** the Custom pad moves the place the LFO swings around (it shows that place, steady, not the swinging value). Play the fader with Custom mode, the wobble with LFO mode. **This is automatic:** an LFO pad with no link of its own moves the control the same pad has in Custom mode, so linking a pad in Custom mode links it in both. Quantise + pad in LFO mode gives a pad its own control instead. (Hold Duplicate + tap Quantise also copies Custom mode's links as the LFO pads' own.)

@@ -173,12 +173,12 @@ check('in Session mode the LFOs keep moving their controls', max(seen) - min(see
 # Volumes and sends swing in dB: +-LFO_DB_SWING at full depth, never above LFO_DB_CEILING
 from Paunchpad.Lfo import DbCurve, db_swing
 import Paunchpad.Config as Config
-check('Config.py: LFO_DB_SWING 10, LFO_DB_CEILING -10 (the script uses them)', Config.LFO_DB_SWING == 10 and Config.LFO_DB_CEILING == -10
-      and lfo._db_swing == 10.0 and lfo._db_ceiling == -10.0)
-check('dB swing: -20 dB, half depth -> -25 to -15; full -> -30 to -10',
-      db_swing(-20, .5, -1) == -25 and db_swing(-20, .5, 1) == -15 and db_swing(-20, 1, -1) == -30 and db_swing(-20, 1, 1) == -10)
+check('Config.py: LFO_DB_SWING 15, LFO_DB_CEILING -10 (the script uses them)', Config.LFO_DB_SWING == 15 and Config.LFO_DB_CEILING == -10
+      and lfo._db_swing == 15.0 and lfo._db_ceiling == -10.0)
+check('dB swing (at 10 dB): -20 dB, half depth -> -25 to -15; full -> -30 to -10',
+      db_swing(-20, .5, -1, 10) == -25 and db_swing(-20, .5, 1, 10) == -15 and db_swing(-20, 1, -1, 10) == -30 and db_swing(-20, 1, 1, 10) == -10)
 check('...near the ceiling the upward half shrinks (-14: up to -10, down to -24); above it, only down',
-      db_swing(-14, 1, 1) == -10 and db_swing(-14, 1, -1) == -24 and db_swing(-5, 1, 1) == -5 and db_swing(-5, 1, -1) == -15)
+      db_swing(-14, 1, 1, 10) == -10 and db_swing(-14, 1, -1, 10) == -24 and db_swing(-5, 1, 1, 10) == -5 and db_swing(-5, 1, -1, 10) == -15)
 curve = DbCurve(vol)
 check('fader value <-> dB, read from Live\'s display', abs(curve.db(curve.value(-20)) + 20) < 0.05 and abs(curve.value(0) - 0.85) < 0.01)
 del lfo._db_curves[vol]; lfo._set_shape(0)
@@ -186,7 +186,9 @@ lfo._values[0][0]._value = 63.5; vol.value = curve.value(-20); run(0.1)
 dbs = []
 for _ in range(260):
     run(0.1); dbs.append(curve.db(vol.value))
-check('an LFO on a volume at -20 dB, half depth: swings -25 to -15 dB', abs(min(dbs) + 25) < 0.3 and abs(max(dbs) + 15) < 0.3, (round(min(dbs), 2), round(max(dbs), 2)))
+check('an LFO on a volume at -20 dB, half depth (+-15 dB by default): swings -27.5 to -12.5 dB', abs(min(dbs) + 27.5) < 0.3 and abs(max(dbs) + 12.5) < 0.3,
+      (round(min(dbs), 2), round(max(dbs), 2)))
+lfo._db_swing = 10.0                                    # the checks below are worked out for 10 dB
 lfo._values[0][0]._value = 127.0; vol.value = curve.value(-14); run(0.1)
 dbs = []
 for _ in range(260):
@@ -228,6 +230,7 @@ for _ in range(260):
 c_db = curve.db(new_centre)
 check('holding the Custom pad raises the centre; the LFO swings around it (+-5 dB)', new_centre > centre
       and abs(min(dbs) - (c_db - 5)) < 0.3 and abs(max(dbs) - min(c_db + 5, max(c_db, -10))) < 0.3, (round(c_db, 2), round(min(dbs), 2), round(max(dbs), 2)))
+lfo._db_swing = 15.0
 press(cs, 'cc', SHIFT); tap(cs, 'cc', 97); release(cs, 'cc', SHIFT); H.tick(cs, 2)
 check('back in LFO mode: Live says how many pads are linked and running', '1 pad(s) linked, 1 LFO(s) running' in c.messages[-1], c.messages[-1:])
 lfo._values[0][0]._value = 30.0
