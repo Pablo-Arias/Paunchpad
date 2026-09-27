@@ -201,6 +201,38 @@ S.root_note = 0; S.scale_name = 'Major'; S.scale_intervals = MAJOR; S.scale_mode
 ta.playing_slot_index = -1; tb.playing_slot_index = -1
 tap(cs, 'cc', 69); tap(cs, 'cc', 93)
 
+# Each melodic sequencer its own key (Pattern Settings, the pad at the end of the black keys)
+import json
+from novation.colors import Rgb
+playing_a, playing_b = clip_on(ta, 0, [60, 64, 67]), clip_on(tb, 1, [48, 55])
+ta.playing_slot_index = 0; tb.playing_slot_index = 1
+mel_a, mel_b = cs._melodic_sequencers['custom'], cs._melodic_sequencers['sequencer']
+led2 = H.Led(c)                                                     # (this instance's LEDs)
+tap(cs, 'cc', 96); tap(cs, 'cc', 69)                                # melodic A, Pattern Settings
+check('key sharing pad: green = one key for all melodic sequencers (the default, Config.py SHARED_KEY)',
+      cs._key_settings.shared and led2.get('note', pad(5, 7)).get(0) == Rgb.GREEN.midi_value, led2.get('note', pad(5, 7)))
+tap(cs, 'note', pad(5, 7))
+check('tap it: each melodic sequencer has its own key (pad dim, Live says so)', not cs._key_settings.shared
+      and led2.get('note', pad(5, 7)).get(0) == Rgb.DARK_GREY.midi_value and 'its own key' in c.messages[-1], c.messages[-1:])
+tap(cs, 'note', pad(6, 1))                                           # root D in melodic A only
+check('own keys: root D in melodic A moves only its playing clip', pitches(playing_a) == [62, 66, 69] and pitches(playing_b) == [48, 55],
+      (pitches(playing_a), pitches(playing_b)))
+check('...Live\'s key and melodic B\'s stay C', S.root_note == 0 and mel_a._root_note() == 2 and mel_b._root_note() == 0,
+      (S.root_note, mel_a._root_note(), mel_b._root_note()))
+tap(cs, 'note', pad(7, 1))                                           # Minor, melodic A only
+check('...a scale too: melodic A in D minor, Live and melodic B still major', pitches(playing_a) == [62, 65, 69] and S.scale_name == 'Major'
+      and mel_a._song_scale() == MINOR and mel_b._song_scale() == MAJOR, (pitches(playing_a), S.scale_name))
+check('...melodic A\'s key is saved on its track', json.loads(ta.get_data('paunchpad_key', '')) == {'root': 2, 'scale': 'Minor', 'on': True},
+      ta.get_data('paunchpad_key', ''))
+check('...and the choice (own keys) is saved in the Set', S.get_data('paunchpad_shared_key', None) is False)
+check('...the grid of melodic A shows D minor (bottom row a D)', mel_a._row_pitches()[0] % 12 == 2, mel_a._row_pitches()[:1])
+tap(cs, 'note', pad(5, 7))
+check('tap it again: one key again (Live\'s, C major) for all', cs._key_settings.shared and mel_a._root_note() == 0 and mel_a._song_scale() == MAJOR)
+tap(cs, 'note', pad(6, 1)); tap(cs, 'note', pad(6, 0))               # D then back to C, shared
+check('...shared again: a key change moves both playing clips', pitches(playing_b) == [48, 55] and S.root_note == 0)
+ta.playing_slot_index = -1; tb.playing_slot_index = -1
+tap(cs, 'cc', 69); tap(cs, 'cc', 93)
+
 # The grid moves with the notes: C -> B puts B2 (not B3) on the bottom row
 S.root_note = 0; S.scale_name = 'Major'; S.scale_mode = True
 ta.playing_slot_index = 0

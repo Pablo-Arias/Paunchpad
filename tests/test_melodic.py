@@ -258,8 +258,8 @@ check('Pattern Settings view', mel._view == 2 and led.get('cc', 69).get(0) == 3)
 check('32 steps in the loop (4 bars) shown peach', all(cell(r, cc) == 12 for r in range(4) for cc in range(8)))
 check('rate row: 1/16 white, others light blue (not peach like the steps)', [cell(4, cc) for cc in range(8)] == [37] * 4 + [3] + [37] * 3, [cell(4, cc) for cc in range(8)])
 keys = [cell(5, cc) for cc in range(8)] + [cell(6, cc) for cc in range(8)]
-check('root keys: piano layout (black keys row 6, white row 7), C selected bright blue',
-      keys == [0, 43, 43, 0, 43, 43, 43, 0] + [41, 43, 43, 43, 43, 43, 43, 0], keys)
+check('root keys: piano layout (black keys row 6, white row 7), C selected bright blue; key sharing pad green (shared)',
+      keys == [0, 43, 43, 0, 43, 43, 43, Rgb.GREEN.midi_value] + [41, 43, 43, 43, 43, 43, 43, 0], keys)
 check('scale row: Major selected (mint), 7 others dim mint', [cell(7, cc) for cc in range(8)] == [29] + [31] * 7, [cell(7, cc) for cc in range(8)])
 def shown(): return [m for m in c.messages if m.startswith('SHOW: Paunchpad')]
 tap(cs, 'note', pad(5, 2))
@@ -292,7 +292,7 @@ tap(cs, 'note', pad(6, 0)); tap(cs, 'note', pad(7, 0))
 check('back to C major', song.root_note == 0 and song.scale_name == 'Major' and song.scale_mode)
 check('Launchpad follows a scale change made in Live', (setattr(song, 'scale_name', 'Minor'), cell(7, 1))[1] == 29)
 song.scale_name = 'Major'
-check('unused Pattern Settings row 6 col 1/4/8 stay dark', cell(5, 0) == 0 and cell(5, 3) == 0 and cell(5, 7) == 0)
+check('unused Pattern Settings row 6 col 1/4 stay dark', cell(5, 0) == 0 and cell(5, 3) == 0)
 tap(cs, 'note', pad(1, 7))
 check('tap step 16 -> loop end 4 beats', clip.loop_end == 4.0, clip.loop_end)
 check('steps past the end: unlit, dim red where notes are', cell(2, 0) == 0 and cell(0, 0) == 12 and [cell(r, cc) for r in (2, 3) for cc in range(8)].count(7) == 1,

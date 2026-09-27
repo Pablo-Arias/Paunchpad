@@ -109,6 +109,7 @@ This list is updated as the project moves forward.
 | Green playhead column (white over notes), view follows the playhead · Play launches/stops the clip | 🧪 |
 | Pattern Settings: choose the root note (piano keyboard, rows 6–7) and the scale (row 8, Shift = 8 more; tap the selected scale again = chromatic). Sets Live's key/scale and shows it in Live's status bar | 🧪 |
 | Changing the key or scale there moves the notes of the clips playing on every melodic sequencer's track to the new key (root: nearest interval; scale: by scale step) | 🧪 |
+| One key for all melodic sequencers (Live's, default) or each its own root and scale: `SHARED_KEY` in `Config.py`, switchable in Pattern Settings (the pad at the end of the black keys: green = shared), saved in the Set | 🧪 |
 | Up/Down/Shift+Up/Down show the note range in Live's status bar | 🧪 |
 
 ### Note mode (Shift + Note)
@@ -206,6 +207,7 @@ START_TRACKS = {'drum A': 1, 'drum B': 2, 'melodic A': 3, 'melodic B': 4, 'melod
   LFO_DB_CEILING = -10      # dB, the loudest an LFO makes a volume or send
   LFO_SWING_PERCENT = 15    # every other control: % of its value, below and above
   ```
+- **Melodic sequencers' key:** `SHARED_KEY = True`: one key (Live's) for all; `False`: each its own root and scale. Also switchable in Pattern Settings (see *Scales*).
 - **Velocity accents** (drum: Velocity + drum pad; melodic: Velocity + page pad): `VELOCITY_ACCENT_PERCENT = 10`, the most a note's velocity moves up or down, in % of the usual velocity, on the hardest hit.
   A value out of range (swing 0–60 dB, ceiling −70 to +6 dB, 0–100 %) is logged as `Paunchpad config` and the default is used.
 - Pressing Note mode's button again opens its settings, whichever button it's on. Modes on a Shift slot light their button in their colour while on (Note mode purple, Custom mode blue, sequencers white).
@@ -633,7 +635,9 @@ A page is 32 steps in the drum sequencer and 8 steps in the melodic sequencer.
 
 #### Scales, octaves and the blue row
 
-**Changing key moves the playing clips.** All three melodic sequencers follow Live's key and scale, so changing it in one (Pattern Settings) changes it for all of them. It also moves the notes of the clip **playing** on each melodic sequencer's track to the new key, so what you hear follows:
+**One key for all, or each its own.** By default the melodic sequencers share one key: Live's (`SHARED_KEY = True` in `Config.py`). Changing it in one (Pattern Settings) changes it for all of them. In **Pattern Settings, the pad at the right end of the black keys** switches: **green** = one key for all, **dim** = each melodic sequencer has its **own root and scale**, saved on its track. With own keys, changing the root or scale in one moves only its own playing clip, and Live's key is left as it is (a sequencer starts from Live's key the first time). The choice is saved in the Live Set; `SHARED_KEY` is the default for Sets that haven't chosen.
+
+**Changing key moves the playing clips.** Changing the key also moves the notes of the clip **playing** on each melodic sequencer's track that shares it (all of them, or with own keys only that sequencer's) to the new key, so what you hear follows:
 - A new **root** (same scale) moves every note by the interval, up or down whichever is nearer (at most 6 semitones): C major → D major = up a tone, C → B = down a semitone.
 - A new **scale** moves notes by scale step: the 3rd stays the 3rd (C major → C minor: E → E♭, A → A♭; C, D, G stay). Notes outside the old scale keep their distance from the scale note below them. Between scales of different sizes (7 → 5 notes) steps are spread evenly.
 - Clips that aren't playing are left alone; tapping the selected scale again (Scale mode off) doesn't transpose. Live's status bar says how many clips and notes moved, and Live's Undo puts them back.
@@ -754,14 +758,14 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 
 ## Testing
 
-`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **861 checks** in eight files:
+`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **871 checks** in eight files:
 
 | File | Covers | Checks |
 |---|---|---|
 | `test_session.py` | Session mode: clip and scene launch, navigation, overview, track select, Record Arm / Mute / Solo / Stop Clip, Volume / Pan / Sends / Device faders (velocity glide, micro values), transport, Shift functions | 95 |
 | `test_sequencer.py` | Drum sequencer: steps, pages, patterns, Pattern Settings, Velocity / Probability / Mutation / Micro Steps views, sound controls, note repeat, throw pads, mute, record mode, the hidden arm and other armed tracks, recording automation (touch, throws, Clear, hand moves, Duplicate, rainbow) | 301 |
 | `test_melodic.py` | Melodic sequencer: notes and lengths, pages (follow / pin, double-tap, loop any page, switching at the end of the playing page), Duplicate / Clear / Shift (randomise) + page, Pattern Settings (loop, rate, root, scale), octaves, Shift not left stuck | 197 |
-| `test_live_setup.py` | The five sequencers together: one track each, track locks (saved in the Set, moving tracks), selecting a track to relock, following the playing clip, a key change moving the playing clips' notes | 71 |
+| `test_live_setup.py` | The five sequencers together: one track each, track locks (saved in the Set, moving tracks), selecting a track to relock, following the playing clip, a key change moving the playing clips' notes | 81 |
 | `test_config.py` | `Config.py`: both formats (one line per button, and (press, Shift) pairs), modes moved between buttons and Shift slots, a new sequencer, start tracks, a button left empty, mistakes skipped and logged, a broken config, the shipped defaults | 20 |
 | `test_lfo.py` | LFO mode: linking (hold Quantise), depth and rate views (tap Quantise), the swing around the control (in dB with a ceiling for volumes and sends, 15 % for others), LFO pads using their Custom pad's control, a Custom pad on the same control moving the centre, Duplicate + Quantise copying Custom mode's links, hand moves, Shift = off, rows / columns / arrows / Duplicate in both views, Custom mode's colours, pads following the wave, the 8 shapes on the bottom row (random per LFO), Shift + bottom row, running in other modes, saving | 70 |
 | `test_custom.py` | Custom mode: slider pads, rows and columns, Up / Down, Shift / Clear / Duplicate, links to Live controls (volume, device, Drum Rack chain sends), track colours, RGB lighting, saving in the Set, the bottom row, entering from fader modes, Shift + Note from Custom mode, Up/Down on the selected row | 73 |

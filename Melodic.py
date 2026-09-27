@@ -1,5 +1,6 @@
 from __future__ import absolute_import, print_function, unicode_literals
 from collections import defaultdict
+import json
 import logging
 import math
 import random
@@ -80,6 +81,12 @@ SYNC_RATE_ROW = 4                   # Pattern Settings: step rate 1/4 ... 1/32T
 # Pattern Settings, rows 6-8 (melodic only), inspired by the LPP MK3 scale page:
 # root note as a piano keyboard, then the scale type.
 BLACK_KEY_ROW, WHITE_KEY_ROW, SCALE_ROW = 5, 6, 7
+# Pattern Settings, at the end of the black keys: one key shared by all melodic
+# sequencers (Live's key; green) or each its own (dim). Config.py: SHARED_KEY.
+KEY_SHARING_COL = 7
+KEY_SHARED_COLOR = Rgb.GREEN.midi_value
+KEY_OWN_COLOR = DIM
+OWN_KEY_DATA = 'paunchpad_key'      # a sequencer's own key, saved on its track
 BLACK_KEYS = {1: 1, 2: 3, 4: 6, 5: 8, 6: 10}            # column -> semitone above C
 WHITE_KEYS = {0: 0, 1: 2, 2: 4, 3: 5, 4: 7, 5: 9, 6: 11}
 NOTE_NAMES = ('C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B')
@@ -137,6 +144,35 @@ def _scales_by_name():
         by_name.update((n, i) for i, n in SCALES if n not in by_name)
         _SCALES_BY_NAME.append(by_name)
     return _SCALES_BY_NAME[0]
+
+
+class KeySettings(object):
+    """Whether the melodic sequencers share one key (Live's) or each has its own.
+    Saved in the Live Set; Config.py's SHARED_KEY is the default."""
+    DATA_KEY = 'paunchpad_shared_key'
+
+    def __init__(self, song, default=True):
+        self._song = song
+        self._default = default
+        self.listeners = []
+
+    @property
+    def shared(self):
+        try:
+            saved = self._song.get_data(self.DATA_KEY, None)
+        except (AttributeError, RuntimeError):
+            saved = None
+        return self._default if saved is None else bool(saved)
+
+    def toggle(self):
+        shared = not self.shared
+        try:
+            self._song.set_data(self.DATA_KEY, shared)
+        except (AttributeError, RuntimeError) as e:
+            logger.info('Paunchpad key: could not save the key sharing (%s)', e)
+        for listener in list(self.listeners):
+            listener()
+        return shared
 
 
 def remap_pitch(pitch, old_root, old_scale, new_root, new_scale):
@@ -225,11 +261,16 @@ class MelodicSequencerComponent(Component):
     play_button = ButtonControl()
 
     @depends(show_message=None)
-    def __init__(self, default_track_index=None, show_message=None, lock_key=None, on_key_changed=None, *a, **k):
+    def __init__(self, default_track_index=None, show_message=None, lock_key=None, on_key_changed=None, key_settings=None,
+                 *a, **k):
         super(MelodicSequencerComponent, self).__init__(*a, **k)
         # Called with (old root, old scale, new root, new scale) when the key is
         # changed here: the script transposes the melodic sequencers' playing clips.
         self._on_key_changed = on_key_changed or nop
+        self._key_settings = key_settings
+        self._own_keys = {}           # track -> (root, scale name, scale on): each sequencer's own key
+        if key_settings is not None:
+            key_settings.listeners.append(self._on_key_sharing_changed)
         self._lock_key = lock_key     # name its track lock is saved under in the Live Set
         self._default_track_index = default_track_index
         self._show_message = show_message or nop
@@ -536,13 +577,48 @@ class MelodicSequencerComponent(Component):
             self._row_offset = next((i for i, n in enumerate(notes) if n >= target), 0)
         self._update_leds()
 
+    # The key: Live's (shared by all melodic sequencers), or this sequencer's own.
+
+    def _key_shared(self):
+        return self._key_settings is None or self._key_settings.shared
+
+    def _key(self):
+        """(root, scale name, Scale mode on)."""
+        song = self.song
+        live_key = (getattr(song, 'root_note', 0), getattr(song, 'scale_name', ''), bool(getattr(song, 'scale_mode', False)))
+        track = self._track
+        if self._key_shared() or not liveobj_valid(track):
+            return live_key
+        if track not in self._own_keys:
+            try:
+                saved = json.loads(track.get_data(OWN_KEY_DATA, '') or 'null')
+            except (AttributeError, RuntimeError, ValueError, TypeError):
+                saved = None
+            self._own_keys[track] = (int(saved['root']) % 12, saved['scale'], bool(saved['on'])) if saved else live_key
+        return self._own_keys[track]
+
+    def _set_own_key(self, root, scale_name, scale_on):
+        track = self._track
+        self._own_keys[track] = (root, scale_name, scale_on)
+        try:
+            track.set_data(OWN_KEY_DATA, json.dumps({'root': root, 'scale': scale_name, 'on': scale_on}))
+        except (AttributeError, RuntimeError) as e:
+            logger.info('Paunchpad key: could not save this sequencer\'s key (%s)', e)
+        self._realign_rows()
+
+    def _on_key_sharing_changed(self):
+        self._realign_rows()
+
     def _root_note(self):
-        return getattr(self.song, 'root_note', 0)
+        return self._key()[0]
+
+    def _scale_on(self):
+        return self._key()[2]
 
     def _intervals(self):
-        if not getattr(self.song, 'scale_mode', False):
+        if not self._scale_on():
             return CHROMATIC
-        return song_scale(self.song)
+        return self._song_scale()
 
     def _scale_notes(self):
         root, intervals = self._root_note(), set(self._intervals())
@@ -680,6 +756,8 @@ class MelodicSequencerComponent(Component):
                 self._set_loop_end(self._settings_step(row, col))
             elif row == SYNC_RATE_ROW:
                 self._set_sync_rate(col)
+            elif row == BLACK_KEY_ROW and col == KEY_SHARING_COL and self._key_settings is not None:
+                self._toggle_key_sharing()
             elif row in (BLACK_KEY_ROW, WHITE_KEY_ROW):
                 self._on_root_key_pressed(row, col)
             elif row == SCALE_ROW:
@@ -1082,7 +1160,7 @@ class MelodicSequencerComponent(Component):
         return col + (WIDTH if self.shift_button.is_pressed else 0)
 
     def _current_scale_index(self):
-        intervals = song_scale(self.song)
+        intervals = self._song_scale()
         return next((i for i, (scale, _) in enumerate(SCALES) if scale == intervals), None)
 
     def _scale_name(self, index):
@@ -1094,17 +1172,44 @@ class MelodicSequencerComponent(Component):
         if root is None:
             return
         old_root, scale = self._root_note(), self._song_scale()
-        self.song.root_note = root
+        if self._key_shared():
+            self.song.root_note = root
+        else:
+            self._set_own_key(root, *self._key()[1:])
         self._announce_scale()
         if root != old_root:
-            self._on_key_changed(old_root, scale, root, scale)
+            self._key_changed(old_root, scale, root, scale)
+
+    def _key_changed(self, old_root, old_scale, new_root, new_scale):
+        # Shared key: every melodic sequencer's playing clip moves; own key: this one's.
+        if self._key_shared():
+            self._on_key_changed(old_root, old_scale, new_root, new_scale)
+        else:
+            self._on_key_changed(old_root, old_scale, new_root, new_scale, only=self)
+
+    def _toggle_key_sharing(self):
+        shared = self._key_settings.toggle()
+        self._show_message('Paunchpad: ' + (
+            'one key for all melodic sequencers (Live\'s): changing it moves all their playing clips' if shared else
+            'each melodic sequencer has its own key: changing it here moves only this one\'s clip'))
+        self._update_leds()
 
     def _on_scale_pressed(self, index):
         if index >= len(SCALES):
             return
         song = self.song
         try:
-            if index == self._current_scale_index():
+            if not self._key_shared():
+                root, name, scale_on = self._key()
+                if index == self._current_scale_index():
+                    self._set_own_key(root, name, not scale_on)
+                else:
+                    old_scale = self._song_scale()
+                    self._set_own_key(root, self._scale_name(index), True)
+                    new_scale = SCALES[index][0]
+                    if new_scale != old_scale:
+                        self._key_changed(root, old_scale, root, new_scale)
+            elif index == self._current_scale_index():
                 # Tapping the selected scale again toggles Live's Scale mode (off = chromatic).
                 song.scale_mode = not song.scale_mode
             else:
@@ -1113,22 +1218,25 @@ class MelodicSequencerComponent(Component):
                 song.scale_mode = True
                 new_scale = SCALES[index][0]
                 if new_scale != old_scale:
-                    self._on_key_changed(self._root_note(), old_scale, self._root_note(), new_scale)
+                    self._key_changed(self._root_note(), old_scale, self._root_note(), new_scale)
         except Exception:
             self._show_message('Paunchpad: could not set scale "%s" in Live' % self._scale_name(index))
             return
         self._announce_scale()
 
     def _song_scale(self):
-        """Live's scale (its intervals), even while Scale mode is off."""
-        return song_scale(self.song)
+        """The key's scale (its intervals), even while Scale mode is off."""
+        if self._key_shared():
+            return song_scale(self.song)
+        name = self._key()[1]
+        return tuple(_scales_by_name().get(name) or ()) or song_scale(self.song)
 
     def _announce_scale(self):
         # Shown in Live's status bar, so you can see what you've set.
         root = NOTE_NAMES[self._root_note()]
         index = self._current_scale_index()
-        name = self._scale_name(index) if index is not None else getattr(self.song, 'scale_name', '')
-        if getattr(self.song, 'scale_mode', False):
+        name = self._scale_name(index) if index is not None else self._key()[1]
+        if self._scale_on():
             self._show_message('Paunchpad: root %s  -  scale %s' % (root, name))
         else:
             self._show_message('Paunchpad: root %s  -  Scale mode off (chromatic)' % root)
@@ -1294,6 +1402,8 @@ class MelodicSequencerComponent(Component):
                 return BLACK
             if row == SYNC_RATE_ROW:
                 return WHITE if col == self._resolution else RATE_COLOR
+            if row == BLACK_KEY_ROW and col == KEY_SHARING_COL and self._key_settings is not None:
+                return KEY_SHARED_COLOR if self._key_shared() else KEY_OWN_COLOR
             if row in (BLACK_KEY_ROW, WHITE_KEY_ROW):
                 root = self._root_for_key(row, col)
                 if root is None:
@@ -1304,7 +1414,7 @@ class MelodicSequencerComponent(Component):
                 if index >= len(SCALES):
                     return BLACK
                 if index == self._current_scale_index():
-                    return SCALE_SELECTED if getattr(self.song, 'scale_mode', False) else SCALE_SELECTED_OFF
+                    return SCALE_SELECTED if self._scale_on() else SCALE_SELECTED_OFF
                 return SCALE_COLOR
             return BLACK
         if row == LOOP_ROW:

@@ -59,6 +59,12 @@ LFO_SWING_PERCENT = 15    # % of the control's value, below and above
 # as possible (softer hits, less).
 VELOCITY_ACCENT_PERCENT = 10
 
+# Melodic sequencers: True = they all share one key (Live's): changing the root
+# or scale in one moves every melodic sequencer's playing clip. False = each has
+# its own root and scale (saved on its track). Also switchable on the Launchpad:
+# Pattern Settings, the pad at the right end of the black keys (green = shared).
+SHARED_KEY = True
+
 # The track each sequencer starts on: 1 = the first track in your Set.
 # Selecting another track while a sequencer is shown moves it there (and it's
 # remembered in the Live Set). A melodic sequencer whose start track isn't a

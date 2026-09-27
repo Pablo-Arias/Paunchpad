@@ -23,7 +23,7 @@ from Launchpad_Pro_MK3.transport import TransportComponent
 from .Elements import Elements, SESSION_HEIGHT, SESSION_WIDTH
 from .Mixer import MixerComponent
 from .Sequencer import ACCENT_MAX, DrumSequencerComponent
-from .Melodic import MelodicSequencerComponent, transpose_clip_key
+from .Melodic import KeySettings, MelodicSequencerComponent, transpose_clip_key
 from .Custom import CustomModeComponent
 from .Lfo import DB_CEILING, DB_SWING, SWING_PERCENT, LfoModeComponent
 from .NoteMode import NoteModeComponent
@@ -366,6 +366,7 @@ class Paunchpad(ControlSurface):
         self._drum_sequencers = dict(
             (a.mode, self._create_drum_sequencer(a.mode, a.start_track if a.start_track is not None else 0))
             for a in self._assignments if a.kind == 'drum')
+        self._key_settings = KeySettings(self.song, default=self._config_flag('SHARED_KEY', True))
         self._melodic_sequencers = dict(
             (a.mode, self._create_melodic_sequencer(a.mode, a.start_track))
             for a in self._assignments if a.kind == 'melodic')
@@ -407,6 +408,7 @@ class Paunchpad(ControlSurface):
             default_track_index=track_index,
             lock_key=mode,
             on_key_changed=self._transpose_melodic_clips,
+            key_settings=self._key_settings,
             layer=Layer(
                 matrix='clip_launch_matrix',
                 view_buttons='scene_launch_buttons',
@@ -465,6 +467,18 @@ class Paunchpad(ControlSurface):
                 shift_button='shift_button',
                 shape_buttons='mixer_mode_buttons'))
 
+    def _config_flag(self, name, default):
+        """True / False from Config.py; anything else is explained in Log.txt and the default is used."""
+        try:
+            from . import Config
+            value = getattr(Config, name, default)
+        except Exception:
+            return default
+        if not isinstance(value, bool):
+            logger.warning('Paunchpad config: %s must be True or False (using %s)', name, default)
+            return default
+        return value
+
     def _config_number(self, name, default, low, high):
         """A number from Config.py (LFO swings and ceiling, velocity accents);
         mistakes are explained in Log.txt and the default is used."""
@@ -489,11 +503,12 @@ class Paunchpad(ControlSurface):
                 left_button='left_button',
                 right_button='right_button'))
 
-    def _transpose_melodic_clips(self, old_root, old_scale, new_root, new_scale):
+    def _transpose_melodic_clips(self, old_root, old_scale, new_root, new_scale, only=None):
         """The key was changed in a melodic sequencer: move the notes of the clip
-        playing on each melodic sequencer's track to the new key."""
+        playing on each melodic sequencer's track to the new key (only that
+        sequencer's, when each has its own key)."""
         clips = []
-        for sequencer in self._melodic_sequencers.values():
+        for sequencer in [only] if only is not None else self._melodic_sequencers.values():
             track = sequencer.locked_track()   # also for sequencers not opened yet
             index = track.playing_slot_index if liveobj_valid(track) else -1
             slots = list(track.clip_slots) if liveobj_valid(track) else []
