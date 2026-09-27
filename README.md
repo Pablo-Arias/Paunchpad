@@ -943,3 +943,4 @@ Live's Record buttons stop and start the recording on **every** armed track: tur
 | `140123c` | Melodic: all 35 scales, modes first, Left / Right turn the scale page |
 | `3a4496a` | LFO mode: ±15 dB swing by default |
 | `68a7ea8` | Duplicate + Quantise copies links both ways (Custom mode ← LFO mode too) |
+| `7414345` | Sends page: Shift + scene button resets that send on the tracks shown |
