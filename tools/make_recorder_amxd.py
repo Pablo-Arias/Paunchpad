@@ -13,6 +13,13 @@ start of the set, and again at the end.
 The Record button isn't saved with the Set (so reopening a Set never starts a
 recording) and can't be automated.
 
+AUTO (on by default, saved with the Set): Live's transport starting (Play)
+starts a new recording, the transport stopping stops it. Watched through the
+Live API: live.path live_set -> live.observer @property is_playing. Only
+changes count (not the value sent when the device loads), and only when the
+recording isn't already in that state: Play while recording by hand keeps
+the same file.
+
 Run:  python3 tools/make_recorder_amxd.py [output.amxd]
 """
 import json
@@ -102,8 +109,38 @@ box('stop', 'message', '0', 2, 1, [''], (140, 360, 30, 22))
 line('onoff', 1, 'stop', 0)
 line('stop', 0, 'rec', 0)
 
+# AUTO: the transport starts / stops the recording
+box('auto', 'live.text', None, 1, 2, ['', ''], (620, 20, 90, 40),
+    mode=1, text='AUTO', texton='AUTO', varname='Auto',
+    parameter_enable=1, presentation=1, presentation_rect=[126.0, 8.0, 90.0, 40.0],
+    saved_attribute_attributes={'valueof': {
+        'parameter_enum': ['off', 'on'], 'parameter_longname': 'Auto', 'parameter_shortname': 'Auto',
+        'parameter_type': 2, 'parameter_mmax': 1, 'parameter_invisible': 1,
+        'parameter_initial_enable': 1, 'parameter_initial': [1]}})
+box('askset', 'message', 'path live_set', 2, 1, [''], (620, 80, 90, 22))
+box('setpath', 'newobj', 'live.path', 1, 3, ['', '', ''], (620, 110, 70, 22))
+box('playing', 'newobj', 'live.observer @property is_playing', 2, 2, ['', ''], (620, 140, 200, 22))
+line('loaded', 0, 'askset', 0)
+line('askset', 0, 'setpath', 0)
+line('setpath', 0, 'playing', 1)
+box('changes', 'newobj', 'change', 1, 3, ['', 'int', 'int'], (620, 170, 50, 22))
+line('playing', 0, 'changes', 0)
+box('autogate', 'newobj', 'gate', 2, 1, [''], (620, 200, 40, 22))
+line('auto', 0, 'autogate', 0)          # AUTO off: nothing passes
+line('changes', 0, 'autogate', 1)
+# Only if the recording isn't already in that state (Play while recording by hand: same file)
+box('split', 'newobj', 't i i', 1, 2, ['int', 'int'], (620, 230, 40, 22))
+box('differs', 'newobj', '!=', 2, 1, ['int'], (670, 260, 30, 22))
+box('passgate', 'newobj', 'gate', 2, 1, [''], (620, 290, 40, 22))
+line('autogate', 0, 'split', 0)
+line('split', 1, 'differs', 0)
+line('button', 0, 'differs', 1)         # the recording's state
+line('differs', 0, 'passgate', 0)
+line('split', 0, 'passgate', 1)
+line('passgate', 0, 'button', 0)        # as if REC / STOP were pressed
+
 # Shows the file being written
-box('shown', 'message', 'Press REC to record this track to ~/Music/Paunchpad Recordings', 2, 1, [''],
+box('shown', 'message', 'Press Play (AUTO) or REC to record this track to ~/Music/Paunchpad Recordings', 2, 1, [''],
     (320, 440, 380, 22), presentation=1, presentation_rect=[8.0, 56.0, 380.0, 22.0])
 box('setshown', 'newobj', 'prepend set Recording:', 1, 1, [''], (320, 400, 140, 22))
 box('stopped', 'message', 'set Stopped. Press REC to record a new file', 2, 1, [''], (480, 400, 240, 22))
