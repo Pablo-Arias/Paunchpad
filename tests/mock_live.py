@@ -139,6 +139,11 @@ class Parameter(LiveObj):
         return '%.2f' % value
 
 
+class NoteVector(list):
+    """Live's MidiNoteVector (what get_notes_extended returns): the only thing
+    apply_note_modifications accepts."""
+
+
 class ClipView(object):
     """Clip.view: which envelope Live's clip view shows."""
     def __init__(self):
@@ -193,8 +198,8 @@ class Clip(LiveObj):
 
     # --- Live 12 note API
     def get_notes_extended(self, from_pitch, pitch_span, from_time, time_span):
-        return [n.copy() for n in self._notes
-                if from_pitch <= n.pitch < from_pitch + pitch_span and from_time <= n.start_time < from_time + time_span]
+        return NoteVector(n.copy() for n in self._notes
+                          if from_pitch <= n.pitch < from_pitch + pitch_span and from_time <= n.start_time < from_time + time_span)
 
     def add_new_notes(self, specs):
         new = [MidiNote(sp) for sp in specs]
@@ -211,6 +216,11 @@ class Clip(LiveObj):
         self.remove_notes_by_id(gone)
 
     def apply_note_modifications(self, notes):
+        # Like Live: only the note vector get_notes_extended returned (a list raises
+        # Boost.Python's ArgumentError).
+        if not isinstance(notes, NoteVector):
+            raise TypeError('Python argument types in Clip.apply_note_modifications(Clip, %s) did not match C++ signature'
+                            % type(notes).__name__)
         by_id = dict((n.note_id, n) for n in notes)
         for i, n in enumerate(self._notes):
             if n.note_id in by_id:

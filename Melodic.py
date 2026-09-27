@@ -1513,7 +1513,8 @@ class MelodicSequencerComponent(Component):
         clip = self._clip
         if not liveobj_valid(clip) or step >= self._num_steps():
             return []
-        return list(clip.get_notes_extended(0, 128, self._step_time(step), self.step_length - TIME_EPSILON))
+        # Live's own note vector: apply_note_modifications accepts nothing else (not a list).
+        return clip.get_notes_extended(0, 128, self._step_time(step), self.step_length - TIME_EPSILON)
 
     def _on_level_pressed(self, row, col):
         step = self._cell_step(col)
@@ -1574,7 +1575,7 @@ class MelodicSequencerComponent(Component):
 
     def _page_notes(self, page):
         start, length = self._page_time_range(page)
-        return list(self._clip.get_notes_extended(0, 128, start, length)) if liveobj_valid(self._clip) else []
+        return self._clip.get_notes_extended(0, 128, start, length) if liveobj_valid(self._clip) else []
 
     def _page_gesture(self, view, page, velocity):
         """Hold Probability / Mutation + tap a page pad: new chances / velocity

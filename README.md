@@ -907,7 +907,7 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `e89ac93` | Drum: recorded automation plays back right after you let go (re-enabled, not left overridden) |
 | `677c88b` | Drum: long steps need a 0.3 s hold, so fast programming no longer makes long steps |
 | `32bc680` | Drum: velocity accents (Velocity + drum pad: off-beats; twice: down-beats), up to +20% with the hit |
-| `22a19a1` | Drum velocity accents: ±17% both ways, depth in `Config.py`, double tap within 0.6 s, no drift |
+| `22a19a1` | Drum velocity accents: ±10% both ways, depth in `Config.py`, double tap within 0.6 s, no drift |
 | `c7ec3c8` | Melodic: Velocity / Probability / Mutation views and page gestures; notes that may not play pulse |
 | `3effb2a` | Melodic: Velocity + page = velocity accents, Mutation + page = ranges on the accents; gestures don't change the view |
 | `b372476` | Melodic: Micro Steps view |
