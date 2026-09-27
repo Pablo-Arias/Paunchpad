@@ -797,24 +797,24 @@ check('the accent depth is 17% by default (Config.py)', abs(seq.accent_max - 0.1
 seq.accent_max = 0.1                                # the checks below are worked out for 10%
 tap(cs, 'cc', 79)                                              # the Steps view
 press(cs, 'cc', 59); press(cs, 'note', pad(7, 0), 127); release(cs, 'note', pad(7, 0))
-check('Velocity + pad (hard): off-beats up 6-10%', all(106 <= vel(t) <= 110 for t in ANDS), [vel(t) for t in ANDS])
-check('...beats down 5-8%, the other 16ths a little down', all(92 <= vel(t) <= 95 for t in (0.0,) + BEATS)
-      and all(97 <= vel(t) <= 99 for t in OTHERS), [vel(t) for t in (0.0,) + BEATS + OTHERS])
+def mean(vs): vs = list(vs); return sum(vs) / len(vs)
+check('Velocity + pad (hard): the off-beats up, the beats down (on average, clearly)',
+      mean(vel(t) for t in ANDS) >= mean(vel(t) for t in (0.0,) + BEATS) + 4 and mean(vel(t) for t in ANDS) > mean(vel(t) for t in OTHERS),
+      [vel(t) for t in (0.0,) + BEATS + ANDS + OTHERS])
+check('...each note its own random part: notes on the same kind of beat differ', len(set(vel(t) for t in ANDS)) > 1 and len(set(vel(t) for t in OTHERS)) > 1,
+      [vel(t) for t in ANDS])
 check('...never beyond +-10%', all(90 <= v <= 110 for v in all_vel()), all_vel())
-check('...holding Velocity for the accents doesn\'t change the view (still Steps)', seq._view == 1, seq._view)
 check('...Live says what happened (and that a second tap within 0.6 s accents the down-beats)',
       'off-beat accents, +-10%' in c.messages[-1] and 'tap again within 0.6 s' in c.messages[-1], c.messages[-1:])
 press(cs, 'note', pad(7, 0), 127, dt=0.5); release(cs, 'note', pad(7, 0)); release(cs, 'cc', 59)
-check('a second tap 0.5 s later: accents on the down-beats, the bar\'s first beat the most', 106 <= vel(0.0) <= 110
-      and all(102 <= vel(t) <= 104 for t in BEATS), [vel(t) for t in (0.0,) + BEATS])
-check('...off-beats and 16ths a little down, from the same usual velocity (not stacked)', all(97 <= vel(t) <= 99 for t in ANDS)
-      and all(94 <= vel(t) <= 97 for t in OTHERS), [vel(t) for t in ANDS + OTHERS])
+check('a second tap 0.5 s later: accents on the down-beats instead', mean(vel(t) for t in (0.0,) + BEATS) >= mean(vel(t) for t in ANDS + OTHERS) + 1
+      and all(90 <= v <= 110 for v in all_vel()), [vel(t) for t in (0.0,) + BEATS + ANDS + OTHERS])
 check('...Live says down-beat accents', 'down-beat accents' in c.messages[-1], c.messages[-1:])
 press(cs, 'cc', 59, dt=1.0); press(cs, 'note', pad(7, 0), 127); release(cs, 'note', pad(7, 0))
 press(cs, 'note', pad(7, 0), 127, dt=0.7); release(cs, 'note', pad(7, 0)); release(cs, 'cc', 59)
 check('two taps 0.7 s apart: both off-beat accents (too slow for a double tap)', 'off-beat accents' in c.messages[-1], c.messages[-1:])
-check('...and tap after tap, no drift: still around the usual 100', all(106 <= vel(t) <= 110 for t in ANDS)
-      and all(92 <= vel(t) <= 95 for t in (0.0,) + BEATS), all_vel())
+check('...and tap after tap, no drift: still around the usual 100', all(90 <= v <= 110 for v in all_vel()) and 97 <= mean(all_vel()) <= 103,
+      all_vel())
 press(cs, 'cc', 59, dt=1.0); press(cs, 'note', pad(7, 0), 40); release(cs, 'note', pad(7, 0)); release(cs, 'cc', 59)
 check('a soft hit: subtle (+-1% at most)', all(99 <= v <= 101 for v in all_vel()), sorted(set(all_vel())))
 check('...other sounds untouched', sorted((n.pitch, n.start_time, n.velocity) for n in vclip._notes if n.pitch != 36) == others_before
@@ -822,7 +822,7 @@ check('...other sounds untouched', sorted((n.pitch, n.start_time, n.velocity) fo
 seq.accent_max = 0.05
 press(cs, 'cc', 59, dt=1.0); press(cs, 'note', pad(7, 0), 127); release(cs, 'note', pad(7, 0)); release(cs, 'cc', 59)
 check('accent depth 5% (Config.py): a hard hit moves notes 5% at most', all(95 <= v <= 105 for v in all_vel())
-      and all(v >= 103 for v in (vel(t) for t in ANDS)) and '+-5%' in c.messages[-1], (all_vel(), c.messages[-1:]))
+      and mean(vel(t) for t in ANDS) > mean(vel(t) for t in (0.0,) + BEATS) and '+-5%' in c.messages[-1], (all_vel(), c.messages[-1:]))
 press(cs, 'cc', 59, dt=1.0); press(cs, 'note', pad(7, 3), 127); release(cs, 'note', pad(7, 3)); release(cs, 'cc', 59)
 check('a sound with no notes: Live says so', 'no notes in this pattern' in c.messages[-1], c.messages[-1:])
 check('...still in the Steps view after all these accents', seq._view == 1, seq._view)

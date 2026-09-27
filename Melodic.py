@@ -304,6 +304,7 @@ class MelodicSequencerComponent(Component):
         self._pulse_colors = {}
         self._last_page_gesture = None    # (view, page, time): for a double tap
         self._view_button_used = False    # a Velocity / Probability / Mutation button held as a modifier
+        self._rows_before_arrow = None    # the rows before the last arrow press (arrow + page pad)
         self._velocity_bases = {}         # page -> (clip, usual velocity, its notes after the last tap)
         self.accent_max = ACCENT_MAX      # set by the script from Config.py
         self._pending_loop_end = None     # (clip, loop end to set once the playhead wraps)
@@ -863,6 +864,16 @@ class MelodicSequencerComponent(Component):
         row_page = self._row_page(col)
         page = row_page - self._pages_before_loop()     # view page (from the loop start)
         in_loop = 0 <= page < self._num_pages()
+        # Hold an arrow + a page pad: transpose the page (Up / Down: an octave; with
+        # Shift: one scale note), without moving the grid.
+        steps = self._held_arrow_steps()
+        if steps:
+            if self._rows_before_arrow is not None:
+                self._row_offset, self._rows_before_arrow = self._rows_before_arrow, None
+            if liveobj_valid(self._clip) and row_page < self._clip_pages():
+                self._transpose_page(page, steps)
+            self._update_leds()
+            return
         # Hold Velocity / Probability / Mutation + a page pad: new velocities / chances /
         # velocity ranges for its notes (the view doesn't change).
         for view in NOTE_VIEWS:
@@ -1260,6 +1271,9 @@ class MelodicSequencerComponent(Component):
         self._arrow(-1)
 
     def _arrow(self, rows):
+        # Remember the rows, in case this arrow is held with a page pad (transpose
+        # that page): the rows then go back where they were.
+        self._rows_before_arrow = self._row_offset
         if self._view == STEPS and self._held_notes_to_move():
             self._move_held_notes(rows)
         else:
@@ -1638,6 +1652,44 @@ class MelodicSequencerComponent(Component):
             return kept[1]
         velocities = sorted(n.velocity for n in notes)
         return velocities[len(velocities) // 2]
+
+    def _held_arrow_steps(self):
+        """Scale steps for the arrow held: Up / Down an octave, Shift + Up / Down one."""
+        octave = len(self._intervals())
+        for button, steps in ((self.octave_up_button, 1), (self.octave_down_button, -1),
+                              (self.up_button, octave), (self.down_button, -octave)):
+            if button.is_pressed:
+                return steps
+        return 0
+
+    def _transpose_page(self, page, steps):
+        """Move the page's notes by scale steps, in the sequencer's key (a note
+        outside the scale keeps its distance from the scale note below it)."""
+        notes = self._page_notes(page)
+        shown_page = self._pages_before_loop() + page + 1
+        if not notes:
+            self._show_message('Paunchpad: page %d has no notes' % shown_page)
+            return
+        scale = self._scale_notes()
+
+        def moved(pitch):
+            below = max([i for i, n in enumerate(scale) if n <= pitch] or [0])
+            index = below + steps
+            return scale[index] + (pitch - scale[below]) if 0 <= index < len(scale) else None
+        targets = [moved(n.pitch) for n in notes]
+        if any(t is None or not 0 <= t < 128 for t in targets):
+            self._show_message('Paunchpad: page %d can\'t go further %s' % (shown_page, 'up' if steps > 0 else 'down'))
+            return
+        clip = self._clip
+        pitches = dict((n.note_id, t) for n, t in zip(notes, targets))
+        clip.remove_notes_by_id([n.note_id for n in notes])
+        clip.add_new_notes(tuple(Live.Clip.MidiNoteSpecification(
+            pitch=pitches[n.note_id], start_time=n.start_time, duration=n.duration, velocity=n.velocity, mute=n.mute,
+            probability=n.probability, velocity_deviation=n.velocity_deviation) for n in notes))
+        octave = len(self._intervals())
+        amount = ('an octave' if abs(steps) == octave else '%d scale note%s' % (abs(steps), '' if abs(steps) == 1 else 's'))
+        self._show_message('Paunchpad: page %d %s %s (%d notes)' % (shown_page, 'up' if steps > 0 else 'down', amount, len(notes)))
+        self._refresh_notes()
 
     def _reset_page_values(self, view):
         """Clear + Velocity / Probability / Mutation / Micro Steps: that value back to

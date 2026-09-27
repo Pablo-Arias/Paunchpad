@@ -49,8 +49,11 @@ DOUBLE_TAP_TIME = 0.4
 # the sound's usual velocity by up to +-ACCENT_MAX (17%; Config.py:
 # VELOCITY_ACCENT_PERCENT) times the hit's strength: up on the accents, down on
 # the weakest places. A place's weight below (0 to 1) sets where it goes, from
-# -100% (weight 0) to +100% (weight 1) of that, times a random 0.6-1.
+# -100% (weight 0) to +100% (weight 1) of that, times a random 0.6-1, for
+# 1 - ACCENT_RANDOM of the move; the rest is each note's own random part (up or
+# down), so notes on the same kind of beat come out different.
 ACCENT_MAX = 0.17
+ACCENT_RANDOM = 0.4
 # A second tap on the same pad within this many seconds: down-beat accents.
 ACCENT_DOUBLE_TAP_TIME = 0.6
 ACCENT_WEIGHTS = {
@@ -208,7 +211,8 @@ def accent_place(time, bar_length):
 def accented_velocity(base, place, mode, strength, rnd, accent_max=ACCENT_MAX):
     """A note's new velocity: the sound's usual velocity, moved by up to
     +-accent_max according to its place, the mode and the hit's strength."""
-    change = accent_max * strength * (2.0 * ACCENT_WEIGHTS[mode][place] - 1.0) * rnd.uniform(0.6, 1.0)
+    accent = (2.0 * ACCENT_WEIGHTS[mode][place] - 1.0) * rnd.uniform(0.6, 1.0)
+    change = accent_max * strength * ((1.0 - ACCENT_RANDOM) * accent + ACCENT_RANDOM * rnd.uniform(-1.0, 1.0))
     return float(clamp(int(round(base * (1.0 + change))), 1, 127))
 
 

@@ -457,14 +457,15 @@ check('Velocity accents: 17% by default (Config.py)', abs(mel.accent_max - 0.17)
 mel.accent_max = 0.1                                # the checks below are worked out for 10%
 press(cs, 'cc', 59); press(cs, 'note', pad(7, 0), 127); release(cs, 'note', pad(7, 0)); release(cs, 'cc', 59)
 def pv(times): return [n.velocity for t, p_, n in page_notes() if t in times]
-check('Velocity + page pad (hard): off-beats up 6-10%, beats down 5-8% (from the usual 100)',
-      all(106 <= v <= 110 for v in pv((0.5, 1.5))) and all(92 <= v <= 95 for v in pv((0.0, 1.0))), [(t, n.velocity) for t, p_, n in page_notes()])
+def mean(vs): vs = list(vs); return sum(vs) / len(vs)
+check('Velocity + page pad (hard): off-beats up, beats down (on average), within +-10%, each note its own random part',
+      mean(pv((0.5, 1.5))) >= mean(pv((0.0, 1.0))) + 3 and all(90 <= n.velocity <= 110 for t, p_, n in page_notes()) and len(set(pv((0.25, 0.75, 1.25, 1.75)))) > 1, [(t, n.velocity) for t, p_, n in page_notes()])
 check('...Live says it (and that a second tap within 0.6 s accents the down-beats)', 'velocities: off-beat accents, +-10%' in c.messages[-1]
       and 'tap again within 0.6 s' in c.messages[-1], c.messages[-1:])
 press(cs, 'cc', 59); press(cs, 'note', pad(7, 0), 127); release(cs, 'note', pad(7, 0))
 press(cs, 'note', pad(7, 0), 127, dt=0.4); release(cs, 'note', pad(7, 0)); release(cs, 'cc', 59)
-check('...twice: the down-beats up (the bar\'s first beat the most), from the same usual 100 (no drift)',
-      all(106 <= v <= 110 for v in pv((0.0,))) and all(102 <= v <= 104 for v in pv((1.0,))) and all(97 <= v <= 99 for v in pv((0.5, 1.5))),
+check('...twice: accents on the down-beats instead, from the same usual 100 (no drift)',
+      mean(pv((0.0, 1.0))) > mean(pv((0.5, 1.5))) and all(90 <= n.velocity <= 110 for t, p_, n in page_notes()),
       [(t, n.velocity) for t, p_, n in page_notes()])
 check('...the view didn\'t change', mel._view == view_before, mel._view)
 mel.accent_max = 0.17
@@ -519,6 +520,25 @@ check('Clear + Micro Steps: the page\'s notes back on the grid (the view stays)'
 press(cs, 'cc', 29); tap(cs, 'note', pad(7, 0)); release(cs, 'cc', 29)
 check('Micro Steps held + page pad: nothing changes, the view stays', mel._view == 1, mel._view)
 tap(cs, 'cc', 59)
+# Hold an arrow + a page pad: transpose the page (Up / Down an octave, Shift + Up / Down one scale note)
+tap(cs, 'cc', 79)
+def page_pitches(): return sorted((round(n.start_time, 4), n.pitch) for n in clip._notes if n.start_time < 2.0)
+def later_pitches(): return sorted((round(n.start_time, 4), n.pitch) for n in clip._notes if n.start_time >= 2.0)
+before, rows, later = page_pitches(), mel._row_offset, later_pitches()
+press(cs, 'cc', 80); tap(cs, 'note', pad(7, 0)); release(cs, 'cc', 80)
+check('Up + page pad: the page up an octave', page_pitches() == [(t, p_ + 12) for t, p_ in before], page_pitches()[:3])
+check('...the grid stays where it was (the Up press is undone), other pages untouched', mel._row_offset == rows and later_pitches() == later,
+      (mel._row_offset, rows))
+check('...Live says it', 'up an octave' in c.messages[-1], c.messages[-1:])
+press(cs, 'cc', 90); press(cs, 'cc', 80); tap(cs, 'note', pad(7, 0)); release(cs, 'cc', 80); release(cs, 'cc', 90)
+check('Shift + Up + page pad: one scale note up, in key (C -> D, E -> F in C major)',
+      sorted(set(p_ for t, p_ in page_pitches())) == [74, 77] and mel._row_offset == rows, (sorted(set(p_ for t, p_ in page_pitches())), mel._row_offset))
+press(cs, 'cc', 90); press(cs, 'cc', 70); tap(cs, 'note', pad(7, 0)); release(cs, 'cc', 70); release(cs, 'cc', 90)
+press(cs, 'cc', 70); tap(cs, 'note', pad(7, 0)); release(cs, 'cc', 70)
+check('Shift + Down, then Down: back where it started', page_pitches() == before and mel._row_offset == rows, page_pitches()[:3])
+press(cs, 'cc', 70); tap(cs, 'note', pad(7, 0)); tap(cs, 'note', pad(7, 0)); release(cs, 'cc', 70)
+check('...two taps while holding Down: two octaves down', page_pitches() == [(t, p_ - 24) for t, p_ in before], page_pitches()[:3])
+press(cs, 'cc', 80); tap(cs, 'note', pad(7, 0)); tap(cs, 'note', pad(7, 0)); release(cs, 'cc', 80)
 loop_before = (clip.loop_start, clip.loop_end)
 tap(cs, 'note', pad(7, 1)); tap(cs, 'note', pad(7, 1), dt=0.2)
 check('...a double tap on a page pad loops only that page, as in the Steps view', (clip.loop_start, clip.loop_end) == (2.0, 4.0),

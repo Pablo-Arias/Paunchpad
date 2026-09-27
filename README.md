@@ -99,6 +99,7 @@ This list is updated as the project moves forward.
 | Up/Down = one octave · Shift+Up/Down = one scale note · Left/Right = page | 🧪 |
 | Hold a note + Up/Down = move that note an octave (Shift: one scale note); the grid follows so it stays under the finger | 🧪 |
 | Tap a loop pad = pin the view on that page (pulsing white); tap the pinned page again = follow the playhead | 🧪 |
+| Hold ▲ / ▼ + loop pad = transpose that page an octave; Shift + ▲ / ▼ + loop pad = one scale note (in key); the grid doesn't move | 🧪 |
 | Duplicate + loop pad, then other loop pads = copy that page onto them (any page of the clip, inside or outside the loop); Clear + loop pad = erase the page's notes | 🧪 |
 | Bottom row = loop selector (one pad per 8-step page of the whole clip; pages outside the loop in the dimmed track colour): tap = show page, hold + press = loop those pages | 🧪 |
 | Double-tap a loop pad = loop only that page, inside or outside the current loop | 🧪 |
@@ -347,7 +348,7 @@ Adds life to a sound: **hold Velocity** (right column, button 4) and **tap a dru
 - **How hard you hit = how deep.** The same curve as the melodic sequencer's randomise (`RANDOM_CURVE`): a soft hit (velocity 40) moves notes by ±2% at most, a medium one (90) by about ±8%, the hardest (127) by up to **±17%**.
 - **The depth is yours:** `VELOCITY_ACCENT_PERCENT = 17` in `Config.py` (0 to 100; a value out of range is logged and 10 is used).
 - **Tap after tap, no drift:** the sound keeps its usual velocity (the median of its notes at the first tap) as long as its notes are as the last tap left them, so every tap re-draws the accents around the same level. Edit the velocities by hand, and the next tap starts from their new median.
-- Each note moves by its place's weight (`ACCENT_WEIGHTS` in `Sequencer.py`: 1 = all the way up, 0 = all the way down) × the hit's depth × a random 0.6–1, so every tap sounds a little different.
+- **Accents plus randomness:** 60% of each note's move follows its place's weight (`ACCENT_WEIGHTS` in `Sequencer.py`: 1 = all the way up, 0 = all the way down, × a random 0.6–1); the other 40% (`ACCENT_RANDOM`) is the note's own random part, up or down. So notes on the same kind of beat come out different (four off-beat hi-hats: 104, 110, 97, 108 rather than all 108), the accents still stand out on average, and nothing goes beyond the ± depth.
 - Live's status bar says what happened: `Bass Drum velocities: off-beat accents, +-17% (hit 127) - tap again within 0.6 s for down-beat accents`. A sound with no notes in the pattern says so.
 - **The view doesn't change:** holding Velocity for the accents keeps the view you're in (Steps, say). A tap on Velocity on its own opens the Velocity view (when you let go), to see and fine-tune each note. The same goes for Probability, Mutation and Micro Steps: they open on release.
 
@@ -426,6 +427,7 @@ right column: 1 Patterns · 2 Steps (this grid) · 3 Pattern Settings   (same as
 | Pad | Add a note (velocity 100, one step long), or remove the note there, including by tapping any part of a long note |
 | Hold a note + press a later pad in the same row | The note lasts until there. The note must have been held for 0.3 s first (`LONG_NOTE_HOLD`): when you program fast and the next pad goes down before the last one is up, they stay separate notes |
 | Hold a note + Up / Down | Move that note up / down an **octave** (Shift + Up/Down: one scale note). The grid follows, so the note stays under your finger. Live's status bar shows the change, for example `note E3 -> E4` |
+| Hold Up / Down + a page pad (bottom row) | **Transpose that page** an octave up / down; Shift + Up / Down + page pad: one scale note, in the key (a note outside the scale keeps its distance from the scale note below). The grid stays where it was; tap more pages while holding to move them too. Live's status bar confirms (`page 2 up an octave (9 notes)`) |
 | Clear + pad | Delete the note |
 | Loop pad (tap) | Show that page (pages inside the loop). Pages outside the loop, up to the clip's end marker, are lit in the track colour, dimmed: a single tap on one does nothing, double-tap it to loop it |
 | Hold a loop pad + press another | Loop those pages (the clip's loop changes in Live) |
@@ -758,13 +760,13 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 
 ## Testing
 
-`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **876 checks** in eight files:
+`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **880 checks** in eight files:
 
 | File | Covers | Checks |
 |---|---|---|
 | `test_session.py` | Session mode: clip and scene launch, navigation, overview, track select, Record Arm / Mute / Solo / Stop Clip, Volume / Pan / Sends / Device faders (velocity glide, micro values), transport, Shift functions | 95 |
-| `test_sequencer.py` | Drum sequencer: steps, pages, patterns, Pattern Settings, Velocity / Probability / Mutation / Micro Steps views, sound controls, note repeat, throw pads, mute, record mode, the hidden arm and other armed tracks, recording automation (touch, throws, Clear, hand moves, Duplicate, rainbow) | 305 |
-| `test_melodic.py` | Melodic sequencer: notes and lengths, pages (follow / pin, double-tap, loop any page, switching at the end of the playing page), Duplicate / Clear / Shift (randomise) + page, Pattern Settings (loop, rate, root, scale), octaves, Shift not left stuck | 198 |
+| `test_sequencer.py` | Drum sequencer: steps, pages, patterns, Pattern Settings, Velocity / Probability / Mutation / Micro Steps views, sound controls, note repeat, throw pads, mute, record mode, the hidden arm and other armed tracks, recording automation (touch, throws, Clear, hand moves, Duplicate, rainbow) | 303 |
+| `test_melodic.py` | Melodic sequencer: notes and lengths, pages (follow / pin, double-tap, loop any page, switching at the end of the playing page), Duplicate / Clear / Shift (randomise) + page, Pattern Settings (loop, rate, root, scale), octaves, Shift not left stuck | 204 |
 | `test_live_setup.py` | The five sequencers together: one track each, track locks (saved in the Set, moving tracks), selecting a track to relock, following the playing clip, a key change moving the playing clips' notes | 81 |
 | `test_config.py` | `Config.py`: both formats (one line per button, and (press, Shift) pairs), modes moved between buttons and Shift slots, a new sequencer, start tracks, a button left empty, mistakes skipped and logged, a broken config, the shipped defaults | 20 |
 | `test_lfo.py` | LFO mode: linking (hold Quantise), depth and rate views (tap Quantise), the swing around the control (in dB with a ceiling for volumes and sends, 15 % for others), LFO pads using their Custom pad's control, a Custom pad on the same control moving the centre, Duplicate + Quantise copying Custom mode's links, hand moves, Shift = off, rows / columns / arrows / Duplicate in both views, Custom mode's colours, pads following the wave, the 8 shapes on the bottom row (random per LFO), Shift + bottom row, running in other modes, saving | 70 |
