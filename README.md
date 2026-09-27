@@ -81,6 +81,7 @@ This list is updated as the project moves forward.
 | Patterns view: select/launch · Shift + pattern selects without launching · Clear/Duplicate patterns | 🧪 |
 | Pattern Settings view: sync rate (1/4 … 1/32T) and pattern end point | 🧪 |
 | Velocity view: per sound and per step, 8-level slider (16 … 127) on the lower-right, below the sound controls, lit in the track colour | 🧪 |
+| Velocity accents: hold Velocity + tap a drum pad = new velocities for that sound, accents on the off-beats; tap twice = on the down-beats; the harder the hit, the stronger (at most +20%) | 🧪 |
 | Mutation view: per sound and per step, 8 levels of random velocity (Live 12 velocity range: level 1 = none, level 8 = up to 100 softer) | 🧪 |
 | Micro Steps view: per sound and per step, 6 positions inside the step (as on the LPP MK3) on the first 6 slider pads | 🧪 |
 | Shift + Micro Steps: every sound's sends (to the Drum Rack return chains) back to 0, latches cleared | 🧪 |
@@ -329,6 +330,21 @@ lower-right 4×4:   rows 1–2  sound controls (blue −, red +), as in Steps vi
                    row 4     slider 5  6  7  8    (both rows full = 100% / velocity 127 / max mutation)
 ```
 The slider shows and sets the value of the **selected sound's note on the selected step**. Other sounds on the same step keep their own values. If the selected sound isn't on the selected step, the slider is dark and does nothing. Slider colours: velocity in the track colour (as on the LPP MK3), probability purple, mutation aqua.
+
+#### Velocity accents (Velocity + drum pad)
+
+Adds life to a sound: **hold Velocity** (right column, button 4) and **tap a drum pad**. Every note of that sound in the pattern gets a new velocity, a little higher on the accents:
+
+| Gesture | Accents on | What moves |
+|---|---|---|
+| Velocity + tap a pad | **Off-beats**: the "and" between beats (0.5, 1.5, 2.5, 3.5 in a 4/4 bar) | Off-beats go up the most; the other 16ths a little, at random; beats hardly at all |
+| Velocity + tap the same pad **twice** (within 0.4 s) | **Down-beats**: every beat, the bar's first beat the strongest | Beat 1 of the bar the most, the other beats a lot, off-beats and 16ths a little |
+
+- **How hard you hit = how strong.** The same curve as the melodic sequencer's randomise (`RANDOM_CURVE`): a soft hit (velocity 40) changes notes by 2% at most, a medium one (90) by about 10%, the hardest (127) by up to **+20%** (`ACCENT_MAX`).
+- **Always from the sound's usual velocity** (the median of its notes), so tapping again re-draws the accents instead of piling them up; the second tap of a double tap starts from the same place as the first. Velocities only go up, never above 127.
+- Each note's lift is its place's weight (`ACCENT_WEIGHTS` in `Sequencer.py`) × the hit's strength × a random 0.6–1, so every tap sounds a little different.
+- Live's status bar says what happened: `Bass Drum velocities: off-beat accents, up to +20% (hit 127) - tap again for down-beat accents`. A sound with no notes in the pattern says so.
+- Holding Velocity also opens the Velocity view, where you can see and fine-tune each note afterwards.
 
 #### Recording automation
 
@@ -708,12 +724,12 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 
 ## Testing
 
-`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **806 checks** in eight files:
+`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **815 checks** in eight files:
 
 | File | Covers | Checks |
 |---|---|---|
 | `test_session.py` | Session mode: clip and scene launch, navigation, overview, track select, Record Arm / Mute / Solo / Stop Clip, Volume / Pan / Sends / Device faders (velocity glide, micro values), transport, Shift functions | 95 |
-| `test_sequencer.py` | Drum sequencer: steps, pages, patterns, Pattern Settings, Velocity / Probability / Mutation / Micro Steps views, sound controls, note repeat, throw pads, mute, record mode, the hidden arm and other armed tracks, recording automation (touch, throws, Clear, hand moves, Duplicate, rainbow) | 287 |
+| `test_sequencer.py` | Drum sequencer: steps, pages, patterns, Pattern Settings, Velocity / Probability / Mutation / Micro Steps views, sound controls, note repeat, throw pads, mute, record mode, the hidden arm and other armed tracks, recording automation (touch, throws, Clear, hand moves, Duplicate, rainbow) | 296 |
 | `test_melodic.py` | Melodic sequencer: notes and lengths, pages (follow / pin, double-tap, loop any page, switching at the end of the playing page), Duplicate / Clear / Shift (randomise) + page, Pattern Settings (loop, rate, root, scale), octaves, Shift not left stuck | 161 |
 | `test_live_setup.py` | The five sequencers together: one track each, track locks (saved in the Set, moving tracks), selecting a track to relock, following the playing clip, a key change moving the playing clips' notes | 71 |
 | `test_config.py` | `Config.py`: both formats (one line per button, and (press, Shift) pairs), modes moved between buttons and Shift slots, a new sequencer, start tracks, a button left empty, mistakes skipped and logged, a broken config, the shipped defaults | 17 |

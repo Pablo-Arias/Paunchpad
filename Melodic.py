@@ -14,8 +14,9 @@ from novation.util import get_midi_color_value_for_track
 from .Faders import brightened, dimmed
 from .TrackLocks import save_lock, saved_lock
 from .Sequencer import (
-    DEFAULT_SYNC_RATE, LONG_NOTE_HOLD, NUM_PATTERNS, OUT_OF_RANGE_NOTES, PATTERNS, PATTERN_SETTINGS, PEACH, RATE_COLOR, STEPS,
-    SYNC_RATE_NAMES, SYNC_RATES, TIME_EPSILON, color_for_live_color, pulse, set_clip_loop_end)
+    DEFAULT_SYNC_RATE, DOUBLE_TAP_TIME, LONG_NOTE_HOLD, NUM_PATTERNS, OUT_OF_RANGE_NOTES, PATTERNS, PATTERN_SETTINGS,
+    PEACH, RANDOM_CURVE, RATE_COLOR, STEPS, SYNC_RATE_NAMES, SYNC_RATES, TIME_EPSILON, color_for_live_color, pulse,
+    set_clip_loop_end)
 
 logger = logging.getLogger(__name__)
 
@@ -30,14 +31,10 @@ CHROMATIC = tuple(range(12))
 # Live has no listener for the highlighted clip slot: follow it through the
 # detail clip listener, plus a light poll for empty slots.
 SLOT_POLL_INTERVAL = 0.2
-# Two taps on the same loop pad within this many seconds: loop only that page.
-DOUBLE_TAP_TIME = 0.4
 # Shift + loop pad: fill that page with random notes from the rows shown, one
 # per step at most, on random steps. The velocity sets how many: the fraction of
-# steps is ((velocity - 1) / 126) ** RANDOM_CURVE, at least one note. The curve
-# keeps soft and medium hits sparse (Launchpad pads rarely send low velocities):
-# velocity 40 -> 1 note, 64 -> 2, 80 -> 3, 90 -> 4, 100 -> 5, 110 -> 6, 127 -> all 8.
-RANDOM_CURVE = 2.0
+# steps is ((velocity - 1) / 126) ** RANDOM_CURVE (in Sequencer.py), at least one
+# note: velocity 40 -> 1 note, 64 -> 2, 80 -> 3, 90 -> 4, 100 -> 5, 110 -> 6, 127 -> all 8.
 # Changing the looped pages while the clip plays switches at the end of the
 # page that's playing. A jump forward is made by a fast timer this many seconds
 # before the page ends (a page's last step starts well before that).

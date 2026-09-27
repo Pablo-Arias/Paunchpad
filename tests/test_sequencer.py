@@ -779,6 +779,36 @@ check('...the same for a throw pad on an automated send', pclip.automation_envel
 pclip.is_playing = False
 tap(cs, 'note', pad(7, 2))
 
+# Velocity + drum pad: new velocities for that sound, accents on the off-beats (one tap)
+# or the down-beats (two taps), stronger the harder the pad is hit (at most +20%)
+seq._random.seed(3)
+vclip = seq._clip
+vclip.remove_notes_extended(36, 1, 0.0, 64.0)
+vclip.add_new_notes([M.MidiNoteSpecification(36, i * 0.25, 0.25, 100.0) for i in range(16)])
+seq._refresh_notes()
+others_before = sorted((n.pitch, n.start_time, n.velocity) for n in vclip._notes if n.pitch != 36)
+def vel(t): return [n.velocity for n in vclip._notes if n.pitch == 36 and abs(n.start_time - t) < 1e-6][0]
+ANDS, BEATS, OTHERS = (0.5, 1.5, 2.5, 3.5), (1.0, 2.0, 3.0), (0.25, 0.75, 1.25, 1.75, 2.25, 2.75, 3.25, 3.75)
+press(cs, 'cc', 59); press(cs, 'note', pad(7, 0), 127); release(cs, 'note', pad(7, 0))
+check('Velocity + pad (hard): off-beats accented, +12-20%', all(112 <= vel(t) <= 120 for t in ANDS), [vel(t) for t in ANDS])
+check('...down-beats barely move, other 16ths a little (life)', all(100 <= vel(t) <= 102 for t in (0.0,) + BEATS)
+      and all(100 <= vel(t) <= 107 for t in OTHERS) and len(set(vel(t) for t in OTHERS)) > 1, [vel(t) for t in (0.0,) + BEATS + OTHERS])
+check('...Live says what happened (and that a second tap accents the down-beats)', 'off-beat accents, up to +20%' in c.messages[-1]
+      and 'tap again' in c.messages[-1], c.messages[-1:])
+press(cs, 'note', pad(7, 0), 127, dt=0.15); release(cs, 'note', pad(7, 0)); release(cs, 'cc', 59)
+check('two taps: accents on the down-beats, the bar\'s first beat strongest', 112 <= vel(0.0) <= 120 and all(108 <= vel(t) <= 114 for t in BEATS),
+      [vel(t) for t in (0.0,) + BEATS])
+check('...off-beats back near the usual velocity (from the same starting point, not stacked)', all(100 <= vel(t) <= 107 for t in ANDS),
+      [vel(t) for t in ANDS])
+check('...Live says down-beat accents', 'down-beat accents' in c.messages[-1], c.messages[-1:])
+press(cs, 'cc', 59, dt=1.0); press(cs, 'note', pad(7, 0), 40); release(cs, 'note', pad(7, 0)); release(cs, 'cc', 59)
+check('a soft hit: subtle (at most +2%)', all(100 <= vel(i * 0.25) <= 102 for i in range(16)), sorted(set(vel(i * 0.25) for i in range(16))))
+check('...other sounds untouched', sorted((n.pitch, n.start_time, n.velocity) for n in vclip._notes if n.pitch != 36) == others_before
+      and others_before, len(others_before))
+press(cs, 'cc', 59, dt=1.0); press(cs, 'note', pad(7, 3), 127); release(cs, 'note', pad(7, 3)); release(cs, 'cc', 59)
+check('a sound with no notes: Live says so', 'no notes in this pattern' in c.messages[-1], c.messages[-1:])
+tap(cs, 'cc', 79)                                              # back to the Steps view
+
 # Leaving
 tap(cs, 'cc', 93)
 check('Session button -> session mode', cs._main_modes.selected_mode == 'session')

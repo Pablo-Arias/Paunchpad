@@ -2,6 +2,7 @@ from __future__ import absolute_import, print_function, unicode_literals
 from collections import defaultdict
 from functools import lru_cache
 import logging
+import random
 import time
 import Live
 from _Generic.Devices import best_of_parameter_bank
@@ -37,6 +38,21 @@ RAMP_TIMER_MS = 15
 # Launchpad's own flashing is slower and restarts whenever a pad is resent.
 SELECT_FLASH_MS = 125
 DEFAULT_VELOCITY = 100
+# How hard a pad is hit -> how strong a random edit is: ((velocity - 1) / 126) **
+# RANDOM_CURVE, 0 to 1. The curve keeps soft and medium hits gentle (Launchpad
+# pads rarely send low velocities). Also the melodic sequencer's randomise.
+RANDOM_CURVE = 2.0
+# Two taps on the same pad within this many seconds count as a double tap.
+DOUBLE_TAP_TIME = 0.4
+# Velocity + drum pad: new velocities for that sound across the pattern, accents
+# on the off-beats (one tap) or the down-beats (two taps). A note goes up by at
+# most ACCENT_MAX (20%) of the sound's usual velocity, times the hit's strength,
+# times its place's weight below, times a random 0.6-1.
+ACCENT_MAX = 0.2
+ACCENT_WEIGHTS = {
+    'off-beat': {'bar': 0.1, 'beat': 0.1, 'and': 1.0, 'other': 0.35},
+    'down-beat': {'bar': 1.0, 'beat': 0.7, 'and': 0.35, 'other': 0.2},
+}
 # Play-area notes are translated onto their own MIDI channel (9), so a drum
 # note never collides with the programmer-mode note of another pad.
 PLAY_CHANNEL = 8
@@ -166,6 +182,33 @@ def pad_note(row, col):
     return (8 - row) * 10 + col + 1
 
 
+def hit_strength(velocity):
+    """0 to 1, for a press velocity (see RANDOM_CURVE)."""
+    return ((clamp(velocity, 1, 127) - 1) / 126.0) ** RANDOM_CURVE
+
+
+def accent_place(time, bar_length):
+    """Where a note falls: 'bar' (a bar's first beat), 'beat', 'and' (half a
+    beat after one) or 'other' (16ths, triplets...). Time in beats from the
+    pattern's start."""
+    def on(grid):
+        return abs(time / grid - round(time / grid)) < 1e-3
+    if on(bar_length):
+        return 'bar'
+    if on(1.0):
+        return 'beat'
+    if on(0.5):
+        return 'and'
+    return 'other'
+
+
+def accented_velocity(base, place, mode, strength, rnd):
+    """A note's new velocity: the sound's usual velocity, lifted by up to
+    ACCENT_MAX according to its place, the mode and the hit's strength."""
+    lift = ACCENT_MAX * strength * ACCENT_WEIGHTS[mode][place] * rnd.uniform(0.6, 1.0)
+    return float(clamp(int(round(base * (1.0 + lift))), 1, 127))
+
+
 class VelocityPlayableControl(PlayableControl):
     """PlayableControl that remembers the velocity of the last press."""
 
@@ -249,6 +292,8 @@ class DrumSequencerComponent(Component):
         self._steps = {}
         self._held_steps = []
         self._held_since = {}         # step -> when its pad was pressed
+        self._random = random.Random()
+        self._last_accent = None      # (note, time, the sound's usual velocity): for a double tap
         self._pressed_steps = {}      # pad (row, col) -> the step it was pressed on
         self._edited_steps = set()
         self._pending_removal = set()
@@ -892,6 +937,9 @@ class DrumSequencerComponent(Component):
             self._toggle_mute(note)
             self._mute_combo_used = True
             return
+        if self.view_buttons[VELOCITY].is_pressed:
+            self._accent_velocities(note, velocity)
+            return
         if self._held_steps and self._view == STEPS:
             step = self._held_steps[0]
             self._toggle_notes(step, [note])
@@ -1062,6 +1110,45 @@ class DrumSequencerComponent(Component):
         self._throws = dict((pad, (send, send.min)) for pad, (send, _) in self._throws.items())
         self._show_message('Paunchpad: all sends reset to 0 (%d sounds)' % sounds)
         self._update_leds()
+
+    def _accent_velocities(self, note, hit_velocity):
+        """Velocity + drum pad: new velocities for that sound across the pattern.
+        One tap: accents on the off-beats; a second tap soon after: on the
+        down-beats. Stronger the harder the pad is hit (up to +ACCENT_MAX)."""
+        clip = self._clip
+        if not liveobj_valid(clip):
+            return
+        now = self._clock()
+        last = self._last_accent
+        double = last is not None and last[0] == note and now - last[1] <= DOUBLE_TAP_TIME
+        mode = 'down-beat' if double else 'off-beat'
+        start = self._pattern_start()
+        notes = clip.get_notes_extended(note, 1, start, self._num_steps() * self.step_length)
+        name = self._sound_name(note)
+        if not notes:
+            self._show_message('Paunchpad: %s has no notes in this pattern to accent' % name)
+            return
+        if double:
+            base = last[2]                # the same starting point as the first tap
+        else:
+            velocities = sorted(n.velocity for n in notes)
+            base = velocities[len(velocities) // 2]     # the sound's usual velocity
+        self._last_accent = (note, now, base)
+        strength = hit_strength(hit_velocity)
+        bar = 4.0 * self.song.signature_numerator / self.song.signature_denominator
+        for n in notes:
+            n.velocity = accented_velocity(base, accent_place(n.start_time - start, bar), mode, strength, self._random)
+        clip.apply_note_modifications(notes)
+        self._refresh_notes()
+        self._show_message('Paunchpad: %s velocities: %s accents, up to +%d%% (hit %d)%s' % (
+            name, mode, round(ACCENT_MAX * strength * 100), hit_velocity,
+            '' if double else ' - tap again for down-beat accents'))
+        logger.info('Paunchpad velocity accents: %s, %s, base %d, strength %.2f, %d notes', name, mode, base, strength, len(notes))
+
+    def _sound_name(self, note):
+        rack = self._drum_rack
+        pad = rack.drum_pads[note] if rack is not None else None
+        return pad.name if liveobj_valid(pad) and pad.name else 'note %d' % note
 
     def _toggle_mute(self, note):
         # Mutes the Drum Rack pad itself: silent at once, shown in Live, steps kept.
