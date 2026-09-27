@@ -912,3 +912,5 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `3effb2a` | Melodic: Velocity + page = velocity accents, Mutation + page = ranges on the accents; gestures don't change the view |
 | `b372476` | Melodic: Micro Steps view |
 | `e331419` | Melodic: shared key (default) or each sequencer its own; `SHARED_KEY` and a Pattern Settings pad |
+| `363d830` | Drum: Velocity + drum pad keeps the view; view buttons open on release |
+| `7fd7f38` | Pattern Settings loop pads in the track colour; velocity accents ±17% by default |
