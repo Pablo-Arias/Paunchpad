@@ -918,3 +918,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `7fd7f38` | Pattern Settings loop pads in the track colour; velocity accents ±17% by default |
 | `514ece4` | Melodic: Velocity / Probability / Mutation sliders and page gestures fixed in Live (note vector, not a list) |
 | `ed6c3ac` | Melodic: arrow + page pad transposes the page; accents get a per-note random part |
+| `6ce8bc4` | Custom / LFO: column buttons select their column too; Up / Down move the selected row or column |
