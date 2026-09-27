@@ -57,7 +57,7 @@ PAGE_SELECTED = WHITE
 PAGE_AVAILABLE = Rgb.WHITE_HALF.midi_value
 PAGE_UNUSED = Rgb.DARK_GREY.midi_value
 ROW_BUTTON = Rgb.BLUE_HALF.midi_value
-ROW_SELECTED = Rgb.BLUE.midi_value      # the scene button whose row Up/Down move
+ROW_SELECTED = Rgb.BLUE.midi_value      # the row / column button whose line Up/Down move
 
 
 @lru_cache(maxsize=None)
@@ -152,7 +152,7 @@ class CustomModeComponent(Component):
         self._ramps = {}                # key -> [ParameterRamp]
         self._held_pads = set()
         self._line_presses = {}         # ('row' | 'col', index) -> (time, direction, line was all at max)
-        self._selected_row = None       # the last scene button pressed: Up / Down move its row
+        self._selected_line = None      # ('row' / 'col', index): the last line button pressed, Up / Down move it
         self._link_colors = {}          # linked parameter -> RGB of its track
         self._duplicate_source = None
         self._quantize_used = False     # a pad was linked while Quantise was held
@@ -314,9 +314,8 @@ class CustomModeComponent(Component):
     def _on_line_pressed(self, key):
         if not self._is_slider_page():
             return
-        if key[0] == 'row':
-            self._selected_row = key[1]      # Up/Down now move this row
-            self._update_leds()
+        self._selected_line = key            # Up/Down now move this row / column
+        self._update_leds()
         pads = self._line_pads(key)
         if self.clear_button.is_pressed:
             self._set_line(key, 0.0)
@@ -390,13 +389,15 @@ class CustomModeComponent(Component):
             self._report(('all', None))
 
     def _on_all_pressed(self, direction):
-        # Up / Down held: raise / lower the row of the last scene button pressed.
+        # Up / Down held: raise / lower the row or column of the last line button pressed
+        # (a scene button or a button below the pads).
         if not self._is_slider_page():
             return
-        if self._selected_row is None:
-            self._show_message(self.MESSAGE_PREFIX + ': tap a scene button first, then Up / Down move its row')
+        if self._selected_line is None:
+            self._show_message(self.MESSAGE_PREFIX + ': tap a scene button (a row) or a button below the pads (a column) '
+                                                     'first, then Up / Down move it')
             return
-        self._start_ramp(('arrow', direction), self._line_pads(('row', self._selected_row)), direction, BUTTON_VELOCITY)
+        self._start_ramp(('arrow', direction), self._line_pads(self._selected_line), direction, BUTTON_VELOCITY)
         self._report(('arrow', direction))
 
     @page_buttons.pressed
@@ -472,15 +473,15 @@ class CustomModeComponent(Component):
         self._show_message('%s: %s' % (self.MESSAGE_PREFIX, self._describe(key)))
 
     def _report_arrow(self):
-        if self._selected_row is not None and self._is_slider_page():
-            self._report(('row', self._selected_row))
+        if self._selected_line is not None and self._is_slider_page():
+            self._report(self._selected_line)
 
     def _describe(self, key):
         kind, index = key
         if kind == 'pad':
             return 'pad %s: %s' % (pad_name(index), self._pad_summary(index))
         if kind == 'arrow':
-            kind, index = 'row', self._selected_row
+            kind, index = self._selected_line
         if kind == 'all':
             return 'all 64 pads: %s' % self._line_summary(range(NUM_PADS))
         label = 'row %d' % (index + 1) if kind == 'row' else 'column %d' % (index + 1)
@@ -548,11 +549,11 @@ class CustomModeComponent(Component):
         if specs:
             self._send_midi(SYSEX_HEADER + (SYSEX_LED_COLOUR,) + tuple(specs) + (247,))
         slider = self._is_slider_page()
-        for button in self.row_buttons:
-            # The selected row (moved by Up / Down) is lit brighter.
-            button.color = BLACK if not slider else ROW_SELECTED if button.index == self._selected_row else ROW_BUTTON
-        for button in self.column_buttons:
-            button.color = ROW_BUTTON if slider else BLACK
+        # The selected row or column (moved by Up / Down) is lit brighter.
+        for kind, buttons in (('row', self.row_buttons), ('col', self.column_buttons)):
+            for button in buttons:
+                selected = self._selected_line == (kind, button.index)
+                button.color = BLACK if not slider else ROW_SELECTED if selected else ROW_BUTTON
         for button in self.page_buttons:
             if button.index == self._page:
                 button.color = PAGE_SELECTED

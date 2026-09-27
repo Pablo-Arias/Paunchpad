@@ -1,6 +1,7 @@
 # Custom mode (Shift + Custom): page 1 = 64 slider pads.
 import logging
 import harness as H, mock_live as M
+from novation.colors import Rgb
 from harness import tap, press, release
 
 class Collect(logging.Handler):
@@ -121,10 +122,10 @@ press(cs, 'cc', SHIFT); tap(cs, 'cc', 107); release(cs, 'cc', SHIFT)
 press(cs, 'cc', SHIFT); tap(cs, 'note', pad(0, 0)); release(cs, 'cc', SHIFT)
 
 # Up / Down held: the row of the last scene button pressed; Shift + Up / Down: all to max / 0
-cus._selected_row = None
+cus._selected_line = None
 press(cs, 'cc', UP); run(0.3); release(cs, 'cc', UP)
 check('Up with no scene button pressed yet: nothing moves, Live says what to do',
-      'tap a scene button first' in c.messages[-1] and not cus._ramps, c.messages[-1:])
+      'tap a scene button (a row) or a button below the pads (a column) first' in c.messages[-1] and not cus._ramps, c.messages[-1:])
 tap(cs, 'cc', 39)                                      # scene button 6 = row 6 (index 5)
 check('the last scene button pressed is lit brighter', led.get('cc', 39).get(0) != led.get('cc', 49).get(0),
       (led.get('cc', 39), led.get('cc', 49)))
@@ -255,6 +256,30 @@ check('Shift + Note from Custom mode -> Note mode (was: drum A, Shift hidden by 
 press(cs, 'cc', SHIFT); tap(cs, 'cc', 96); release(cs, 'cc', SHIFT)
 tap(cs, 'cc', 96)
 check('Custom (no Shift) -> melodic sequencer A', cs._main_modes.selected_mode == 'custom')
+tap(cs, 'cc', 93)
+
+# A button below the pads selects its column: Up / Down then raise / lower that column
+press(cs, 'cc', SHIFT); tap(cs, 'cc', 96); release(cs, 'cc', SHIFT)
+cus = cs._custom
+cus._clock = lambda: H.CLOCK[0]
+for i in range(64): cus._values[0][i]._value = 64.0
+tap(cs, 'cc', 103, dt=0.1)                                     # column 3
+H.tick(cs, 2)
+check('a button below the pads selects its column (lit brighter), the scene buttons not', cus._selected_line == ('col', 2)
+      and led.get('cc', 103).get(0) == Rgb.BLUE.midi_value and led.get('cc', 89).get(0) == Rgb.BLUE_HALF.midi_value,
+      (cus._selected_line, led.get('cc', 103), led.get('cc', 89)))
+from Paunchpad.Custom import normalized
+def colv(): return [normalized(cus._target(r * 8 + 2)) for r in range(8)]     # (some pads are linked to Live controls)
+col = colv()
+press(cs, 'cc', DOWN); H.CLOCK[0] += 1.0; cus._tick_ramps(); release(cs, 'cc', DOWN)
+check('...Down lowers that column (and only it)', all(v < col[r] for r, v in enumerate(colv()))
+      and cus._values[0][3].value == 64.0, [round(v, 2) for v in colv()])
+check('...Live says which column', c.messages[-1].startswith('SHOW: Paunchpad Custom: column 3: '), c.messages[-1:])
+low = colv()
+press(cs, 'cc', UP); H.CLOCK[0] += 2.0; cus._tick_ramps(); release(cs, 'cc', UP)
+check('...Up raises it', all(v > low[r] for r, v in enumerate(colv())), [round(v, 2) for v in colv()])
+tap(cs, 'cc', 59, dt=0.1)                                      # a scene button: row 4 selected instead
+check('a scene button selects its row instead', cus._selected_line == ('row', 3), cus._selected_line)
 tap(cs, 'cc', 93)
 
 # Live's status bar says what each gesture changes

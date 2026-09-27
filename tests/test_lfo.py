@@ -96,6 +96,11 @@ press(cs, 'cc', 79); run(1.0); release(cs, 'cc', 79)            # row 2
 check('depth view: holding a scene button raises that row\'s depths', all(depth(1, c_) > 0 for c_ in range(8)) and depth(2, 0) == 0)
 press(cs, 'cc', 108); run(1.0); release(cs, 'cc', 108)          # column 8
 check('depth view: holding a button below the pads raises that column\'s depths', all(depth(r, 7) > 0 for r in range(8)))
+col_before = [depth(r, 7) for r in range(8)]
+press(cs, 'cc', UP); run(0.5); release(cs, 'cc', UP)
+check('depth view: Up raises the last line pressed, here column 8', all(depth(r, 7) >= col_before[r] for r in range(8))
+      and any(depth(r, 7) > col_before[r] for r in range(8)))
+tap(cs, 'cc', 79, dt=0.1)                                       # select row 2 again
 before = depth(1, 3)
 press(cs, 'cc', UP); run(0.5); release(cs, 'cc', UP)
 check('depth view: Up raises the selected row\'s depths (row 2)', depth(1, 3) > before)
