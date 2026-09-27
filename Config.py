@@ -65,6 +65,12 @@ VELOCITY_ACCENT_PERCENT = 17
 # Pattern Settings, the pad at the right end of the black keys (green = shared).
 SHARED_KEY = True
 
+# Live's Automation Arm records every knob that moves while Live records: the
+# LFOs, the mouse... True = Paunchpad keeps it off, so only its own recorder
+# writes automation (the drum sequencer's sound controls and throws, Shift +
+# Record). False = Live's Automation Arm works as usual.
+KEEP_AUTOMATION_ARM_OFF = True
+
 # The track each sequencer starts on: 1 = the first track in your Set.
 # Selecting another track while a sequencer is shown moves it there (and it's
 # remembered in the Live Set). A melodic sequencer whose start track isn't a

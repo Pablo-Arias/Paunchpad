@@ -248,6 +248,10 @@ tap(cs, 'note', 41); tap(cs, 'note', 41)
 check('pan centre pads have no micro values', pan.value == 0.0, pan.value)
 tap(cs, 'cc', 5)
 
+# Live's Automation Arm is kept off (Config.py KEEP_AUTOMATION_ARM_OFF): only Paunchpad's recorder writes automation
+song.session_automation_record = True; H.tick(cs, 2)
+check('Automation Arm turned on: Paunchpad switches it off again, and says why', song.session_automation_record is False
+      and any('Automation Arm kept off' in m for m in c.messages[-3:]), c.messages[-2:])
 print()
 print('passed %d/%d' % (sum(r for _, r in results), len(results)))
 print('log warnings/errors:', len(Collect.records))

@@ -554,6 +554,24 @@ class Paunchpad(ControlSurface):
         self.__on_main_mode_changed.subject = self._main_modes
         self.__on_mixer_mode_changed.subject = self._mixer_modes
         self.__on_session_mode_changed.subject = self._session_modes
+        # Only Paunchpad's own recorder writes automation (the drum sequencer's controls):
+        # Live's Automation Arm would also record the LFOs, the mouse... (Config.py).
+        self._keep_automation_arm_off = self._config_flag('KEEP_AUTOMATION_ARM_OFF', True)
+        self.__on_automation_arm_changed.subject = self.song
+        self.__on_automation_arm_changed()
+
+    @listens('session_automation_record')
+    def __on_automation_arm_changed(self):
+        if self._keep_automation_arm_off and self.song.session_automation_record:
+            # Not from inside Live's notification: a moment later.
+            self._tasks.add(task.run(self._automation_arm_off))
+
+    def _automation_arm_off(self):
+        if self.song.session_automation_record:
+            self.song.session_automation_record = False
+            self.show_message('Paunchpad: Automation Arm kept off, so only the Launchpad\'s own controls are recorded '
+                              '(not the LFOs or the mouse). Config.py: KEEP_AUTOMATION_ARM_OFF')
+            logger.info('Paunchpad: Automation Arm switched off (KEEP_AUTOMATION_ARM_OFF)')
 
     @listens('tracks')
     def __on_tracks_changed(self):

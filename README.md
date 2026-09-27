@@ -208,6 +208,7 @@ START_TRACKS = {'drum A': 1, 'drum B': 2, 'melodic A': 3, 'melodic B': 4, 'melod
   LFO_DB_CEILING = -10      # dB, the loudest an LFO makes a volume or send
   LFO_SWING_PERCENT = 15    # every other control: % of its value, below and above
   ```
+- **Automation Arm:** `KEEP_AUTOMATION_ARM_OFF = True` keeps Live's Automation Arm off (Paunchpad switches it off and says so), so while Live records, only Paunchpad's own recorder writes automation: the drum sequencer's sound controls and throws you touch (Shift + Record). The LFOs, the mouse and anything else moving at the same time are never recorded. `False` gives Live's Automation Arm back.
 - **Melodic sequencers' key:** `SHARED_KEY = True`: one key (Live's) for all; `False`: each its own root and scale. Also switchable in Pattern Settings (see *Scales*).
 - **Velocity accents** (drum: Velocity + drum pad; melodic: Velocity + page pad): `VELOCITY_ACCENT_PERCENT = 17`, the most a note's velocity moves up or down, in % of the usual velocity, on the hardest hit.
   A value out of range (swing 0–60 dB, ceiling −70 to +6 dB, 0–100 %) is logged as `Paunchpad config` and the default is used.
@@ -767,11 +768,11 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 
 ## Testing
 
-`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **894 checks** in eight files:
+`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **895 checks** in eight files:
 
 | File | Covers | Checks |
 |---|---|---|
-| `test_session.py` | Session mode: clip and scene launch, navigation, overview, track select, Record Arm / Mute / Solo / Stop Clip, Volume / Pan / Sends / Device faders (velocity glide, micro values), transport, Shift functions | 95 |
+| `test_session.py` | Session mode: clip and scene launch, navigation, overview, track select, Record Arm / Mute / Solo / Stop Clip, Volume / Pan / Sends / Device faders (velocity glide, micro values), transport, Shift functions | 96 |
 | `test_sequencer.py` | Drum sequencer: steps, pages, patterns, Pattern Settings, Velocity / Probability / Mutation / Micro Steps views, sound controls, note repeat, throw pads, mute, record mode, the hidden arm and other armed tracks, recording automation (touch, throws, Clear, hand moves, Duplicate, rainbow) | 303 |
 | `test_melodic.py` | Melodic sequencer: notes and lengths, pages (follow / pin, double-tap, loop any page, switching at the end of the playing page), Duplicate / Clear / Shift (randomise) + page, Pattern Settings (loop, rate, root, scale), octaves, Shift not left stuck | 212 |
 | `test_live_setup.py` | The five sequencers together: one track each, track locks (saved in the Set, moving tracks), selecting a track to relock, following the playing clip, a key change moving the playing clips' notes | 81 |
