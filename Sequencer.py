@@ -299,6 +299,7 @@ class DrumSequencerComponent(Component):
         self._random = random.Random()
         self.accent_max = ACCENT_MAX      # set by the script from Config.py
         self._last_accent = None      # (note, time): for a double tap
+        self._view_button_used = False    # a Velocity... button held as a modifier (the view stays)
         self._accent_bases = {}       # note -> (clip, its usual velocity, its velocities after the last tap)
         self._pressed_steps = {}      # pad (row, col) -> the step it was pressed on
         self._edited_steps = set()
@@ -944,6 +945,7 @@ class DrumSequencerComponent(Component):
             self._mute_combo_used = True
             return
         if self.view_buttons[VELOCITY].is_pressed:
+            self._view_button_used = True
             self._accent_velocities(note, velocity)
             return
         if self._held_steps and self._view == STEPS:
@@ -1550,17 +1552,26 @@ class DrumSequencerComponent(Component):
             self._mute_combo_used = False
         elif button.index == MICRO_STEPS and self.shift_button.is_pressed:
             self._reset_all_sends()
+        elif button.index in NOTE_VIEWS:
+            # Also held with a pad (Velocity + drum pad: accents): then the view stays.
+            # A tap on its own opens the view (on release).
+            self._view_button_used = False
         elif button.index in AVAILABLE_VIEWS:
-            self._view = button.index
-            self._reset_interaction()
-            self._update_pad_modes()
-            self._update_leds()
+            self._show_view(button.index)
 
     @view_buttons.released
     def view_buttons(self, button):
         # A tap on its own (no pads pressed meanwhile) mutes/unmutes the selected sound.
         if button.index == PRINT_TO_CLIP and not self._mute_combo_used:
             self._toggle_mute(self._selected_note)
+        elif button.index in NOTE_VIEWS and not self._view_button_used and not self.shift_button.is_pressed:
+            self._show_view(button.index)
+
+    def _show_view(self, view):
+        self._view = view
+        self._reset_interaction()
+        self._update_pad_modes()
+        self._update_leds()
 
     def _move_base_note(self, delta):
         self._base_note = clamp(self._base_note + delta, 0, MAX_BASE_NOTE)

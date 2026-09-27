@@ -793,11 +793,13 @@ def vel(t): return [n.velocity for n in vclip._notes if n.pitch == 36 and abs(n.
 ANDS, BEATS, OTHERS = (0.5, 1.5, 2.5, 3.5), (1.0, 2.0, 3.0), (0.25, 0.75, 1.25, 1.75, 2.25, 2.75, 3.25, 3.75)
 def all_vel(): return [vel(i * 0.25) for i in range(16)]
 check('the accent depth is 10% by default (Config.py)', abs(seq.accent_max - 0.1) < 1e-9, seq.accent_max)
+tap(cs, 'cc', 79)                                              # the Steps view
 press(cs, 'cc', 59); press(cs, 'note', pad(7, 0), 127); release(cs, 'note', pad(7, 0))
 check('Velocity + pad (hard): off-beats up 6-10%', all(106 <= vel(t) <= 110 for t in ANDS), [vel(t) for t in ANDS])
 check('...beats down 5-8%, the other 16ths a little down', all(92 <= vel(t) <= 95 for t in (0.0,) + BEATS)
       and all(97 <= vel(t) <= 99 for t in OTHERS), [vel(t) for t in (0.0,) + BEATS + OTHERS])
 check('...never beyond +-10%', all(90 <= v <= 110 for v in all_vel()), all_vel())
+check('...holding Velocity for the accents doesn\'t change the view (still Steps)', seq._view == 1, seq._view)
 check('...Live says what happened (and that a second tap within 0.6 s accents the down-beats)',
       'off-beat accents, +-10%' in c.messages[-1] and 'tap again within 0.6 s' in c.messages[-1], c.messages[-1:])
 press(cs, 'note', pad(7, 0), 127, dt=0.5); release(cs, 'note', pad(7, 0)); release(cs, 'cc', 59)
@@ -822,6 +824,9 @@ check('accent depth 5% (Config.py): a hard hit moves notes 5% at most', all(95 <
 seq.accent_max = 0.1
 press(cs, 'cc', 59, dt=1.0); press(cs, 'note', pad(7, 3), 127); release(cs, 'note', pad(7, 3)); release(cs, 'cc', 59)
 check('a sound with no notes: Live says so', 'no notes in this pattern' in c.messages[-1], c.messages[-1:])
+check('...still in the Steps view after all these accents', seq._view == 1, seq._view)
+tap(cs, 'cc', 59)
+check('a tap on Velocity on its own opens the Velocity view', seq._view == 3, seq._view)
 tap(cs, 'cc', 79)                                              # back to the Steps view
 
 # Leaving
