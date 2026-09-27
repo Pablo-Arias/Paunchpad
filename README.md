@@ -928,3 +928,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `6ce8bc4` | Custom / LFO: column buttons select their column too; Up / Down move the selected row or column |
 | `140123c` | Melodic: all 35 scales, modes first, Left / Right turn the scale page |
 | `3a4496a` | LFO mode: ±15 dB swing by default |
+| `68a7ea8` | Duplicate + Quantise copies links both ways (Custom mode ← LFO mode too) |
