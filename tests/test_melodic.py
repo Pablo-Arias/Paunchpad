@@ -37,7 +37,7 @@ check('track colour too dark to dim (%d): root = track colour, notes brightened'
 check('bright track colour (5): root = dimmed, notes = track colour', mel._note_and_root_colors(5) == (5, dimmed(5)) and dimmed(5) != 5)
 check('other rows unlit', all(cell(r, cc) == 0 for r in range(6) for cc in range(8)))
 check('loop row: 1 bar at 1/16 = 2 pages (shown white, other dim)', [cell(7, cc) for cc in range(8)] == [3, 1] + [0] * 6, [cell(7, cc) for cc in range(8)])
-check('right column: Steps selected; Patterns, Settings, Velocity, Probability, Mutation available; rest off', [led.get('cc', cc).get(0) for cc in (89, 79, 69, 59, 49, 39, 29, 19)] == [1, 3, 1, 1, 1, 1, 0, 0],
+check('right column: Steps selected; Patterns, Settings, Velocity, Probability, Mutation, Micro Steps available; 8 off', [led.get('cc', cc).get(0) for cc in (89, 79, 69, 59, 49, 39, 29, 19)] == [1, 3, 1, 1, 1, 1, 1, 0],
       [led.get('cc', cc).get(0) for cc in (89, 79, 69, 59, 49, 39, 29, 19)])
 check('pads are script-only (not translated)', all(e._msg_identifier == pad(r, cc) for r, row in enumerate(cs._elements.pads_raw) for cc, e in enumerate(row)))
 
@@ -494,6 +494,28 @@ mel._follow = True; clip.is_playing = True; clip.playing_position = 2.25; mel._u
 check('Velocity view: the page shown follows the playhead, the playing page green on the bottom row',
       mel._page == 1 and cell(7, 1) == Rgb.GREEN.midi_value, (mel._page, [cell(7, cc) for cc in range(4)]))
 clip.is_playing = False; mel._follow = False; mel._page = 0; mel._update_leds()
+# Micro Steps (button 7): six positions inside each step, bottom = on the grid
+tap(cs, 'cc', 29)
+check('Micro Steps view: the notes\' position bright yellow (on the grid), the other 5 dim', mel._view == 6
+      and cell(6, 2) == Rgb.YELLOW.midi_value and all(cell(r, 2) == Rgb.YELLOW_HALF.midi_value for r in range(1, 6)) and cell(0, 2) == 0,
+      [cell(r, 2) for r in range(7)])
+tap(cs, 'note', pad(4, 0))
+check('...tapping position 3 moves every note of the step (the chord too) 2/6 of a step later',
+      sorted((round(n.start_time, 4), n.pitch) for n in clip._notes if n.start_time < 0.25) == [(0.0833, 60), (0.0833, 64)],
+      sorted((round(n.start_time, 4), n.pitch) for n in clip._notes if n.start_time < 0.25))
+check('...keeping each note\'s other values, and the step shows position 3', cell(4, 0) == Rgb.YELLOW.midi_value and cell(6, 0) == Rgb.YELLOW_HALF.midi_value
+      and 'micro position 3 of 6 (2 notes)' in c.messages[-1], ([cell(r, 0) for r in range(7)], c.messages[-1:]))
+tap(cs, 'note', pad(1, 3))
+check('...the top position (6): 5/6 of a step later', any(abs(n.start_time - (0.75 + 0.25 * 5 / 6)) < 1e-6 for n in clip._notes), sorted(n.start_time for n in clip._notes if n.start_time < 1.0))
+tap(cs, 'cc', 79)
+def lit(r, cc): return any(v for v in led.get('note', pad(r, cc)).values())     # static or pulsing
+check('...the Steps view still shows the moved notes on their steps', lit(6, 0) and lit(6, 3), (led.get('note', pad(6, 0)), led.get('note', pad(6, 3))))
+press(cs, 'cc', 60); tap(cs, 'cc', 29); release(cs, 'cc', 60)
+check('Clear + Micro Steps: the page\'s notes back on the grid (the view stays)', all(abs(n.start_time * 4 - round(n.start_time * 4)) < 1e-6 for n in clip._notes if n.start_time < 2.0)
+      and mel._view == 1, sorted(n.start_time for n in clip._notes if n.start_time < 2.0))
+press(cs, 'cc', 29); tap(cs, 'note', pad(7, 0)); release(cs, 'cc', 29)
+check('Micro Steps held + page pad: nothing changes, the view stays', mel._view == 1, mel._view)
+tap(cs, 'cc', 59)
 loop_before = (clip.loop_start, clip.loop_end)
 tap(cs, 'note', pad(7, 1)); tap(cs, 'note', pad(7, 1), dt=0.2)
 check('...a double tap on a page pad loops only that page, as in the Steps view', (clip.loop_start, clip.loop_end) == (2.0, 4.0),

@@ -14,7 +14,8 @@ from novation.util import get_midi_color_value_for_track
 from .Faders import brightened, dimmed
 from .TrackLocks import save_lock, saved_lock
 from .Sequencer import (
-    ACCENT_DOUBLE_TAP_TIME, ACCENT_MAX, ACCENT_WEIGHTS, DEFAULT_SYNC_RATE, DOUBLE_TAP_TIME, LONG_NOTE_HOLD, MAX_MUTATION, MUTATION, MUTATION_COLOR,
+    ACCENT_DOUBLE_TAP_TIME, ACCENT_MAX, ACCENT_WEIGHTS, DEFAULT_SYNC_RATE, DOUBLE_TAP_TIME, LONG_NOTE_HOLD, MAX_MUTATION,
+    MICRO_AVAILABLE_COLOR, MICRO_POSITION_COLOR, MICRO_POSITIONS, MICRO_STEPS, MUTATION, MUTATION_COLOR,
     NUM_PATTERNS, OUT_OF_RANGE_NOTES, PATTERNS, PATTERN_SETTINGS, PEACH, PROBABILITY, PROBABILITY_COLOR, RANDOM_CURVE,
     RATE_COLOR, STEPS, SYNC_RATE_NAMES, SYNC_RATES, TIME_EPSILON, VELOCITY, accent_place, accented_velocity,
     color_for_live_color,
@@ -54,8 +55,9 @@ PAGE_PLAYING = Rgb.GREEN.midi_value
 PAGE_PINNED = pulse(WHITE)                # the page the view is pinned to
 HIDDEN_NOTES = WHITE                      # Up / Down when the loop has notes above / below the rows
 # Right column, as in the drum sequencer (LPP MK3 labels): Patterns, Steps,
-# Pattern Settings, Velocity, Probability, Mutation.
-NOTE_VIEWS = (VELOCITY, PROBABILITY, MUTATION)
+# Pattern Settings, Velocity, Probability, Mutation, Micro Steps.
+VALUE_VIEWS = (VELOCITY, PROBABILITY, MUTATION)
+NOTE_VIEWS = VALUE_VIEWS + (MICRO_STEPS,)
 AVAILABLE_VIEWS = (PATTERNS, STEPS, PATTERN_SETTINGS) + NOTE_VIEWS
 # Velocity / Probability / Mutation views: the note rows are one slider per
 # step, NOTE_LEVELS high (top = the most). Tapping a pad sets every note that
@@ -788,7 +790,7 @@ class MelodicSequencerComponent(Component):
         for view in NOTE_VIEWS:
             if self.view_buttons[view].is_pressed:
                 self._view_button_used = True
-                if liveobj_valid(self._clip) and row_page < self._clip_pages():
+                if view in VALUE_VIEWS and liveobj_valid(self._clip) and row_page < self._clip_pages():
                     self._page_gesture(view, page, velocity)
                 return
         # Clear / Duplicate + loop pad work on whole pages, on any page of the clip
@@ -1407,6 +1409,10 @@ class MelodicSequencerComponent(Component):
         notes = self._step_notes(step)
         if not notes:
             return
+        if self._view == MICRO_STEPS:
+            if NOTE_LEVELS - row <= MICRO_POSITIONS:
+                self._move_to_micro_position(step, notes, NOTE_LEVELS - row)
+            return
         level = NOTE_LEVELS - row
         for note in notes:
             for name, value in self._level_changes(self._view, level).items():
@@ -1416,10 +1422,38 @@ class MelodicSequencerComponent(Component):
                                                          '' if len(notes) == 1 else ' (%d notes)' % len(notes)))
         self._refresh_notes()
 
+    def _micro_position(self, step, note):
+        """1 (on the grid) ... MICRO_POSITIONS: where a note sits inside its step."""
+        offset = note.start_time - self._step_time(step)
+        return int(clamp(round(offset * MICRO_POSITIONS / self.step_length) + 1, 1, MICRO_POSITIONS))
+
+    def _move_to_micro_position(self, step, notes, position):
+        start = self._step_time(step) + (position - 1) * self.step_length / MICRO_POSITIONS
+        moved = [n for n in notes if abs(n.start_time - start) >= TIME_EPSILON]
+        self._move_notes(moved, lambda note: start)
+        self._show_message('Paunchpad: step %d: micro position %d of %d%s' % (
+            step + 1, position, MICRO_POSITIONS, '' if len(notes) == 1 else ' (%d notes)' % len(notes)))
+
+    def _move_notes(self, notes, new_start):
+        clip = self._clip
+        if not notes or not liveobj_valid(clip):
+            return
+        clip.remove_notes_by_id([n.note_id for n in notes])
+        clip.add_new_notes(tuple(Live.Clip.MidiNoteSpecification(
+            pitch=n.pitch, start_time=new_start(n), duration=n.duration, velocity=n.velocity, mute=n.mute,
+            probability=n.probability, velocity_deviation=n.velocity_deviation) for n in notes))
+        self._refresh_notes()
+
     def _level_color(self, row, col, track_color):
         if self._track is None:
             return BLACK
         step = self._cell_step(col)
+        if self._view == MICRO_STEPS:
+            level = NOTE_LEVELS - row
+            notes = [note for start, _, note in self._notes if start == step]
+            if not notes or level > MICRO_POSITIONS:
+                return BLACK
+            return MICRO_POSITION_COLOR if level == self._micro_position(step, notes[0]) else MICRO_AVAILABLE_COLOR
         levels = [self._note_level(note) for start, _, note in self._notes if start == step]
         if not levels or NOTE_LEVELS - row > max(levels):
             return BLACK
@@ -1494,9 +1528,18 @@ class MelodicSequencerComponent(Component):
         return velocities[len(velocities) // 2]
 
     def _reset_page_values(self, view):
-        """Clear + Velocity / Probability / Mutation: that value back to its default
-        for the notes of the page shown."""
+        """Clear + Velocity / Probability / Mutation / Micro Steps: that value back to
+        its default for the notes of the page shown (Micro Steps: back on the grid)."""
         notes = self._page_notes(self._page)
+        if view == MICRO_STEPS:
+            start = self._loop_start()
+
+            def on_grid(note):
+                return start + int((note.start_time - start) / self.step_length + TIME_EPSILON) * self.step_length
+            self._move_notes([n for n in notes if abs(on_grid(n) - n.start_time) >= TIME_EPSILON], on_grid)
+            self._show_message('Paunchpad: page %d: notes back on the grid (%d notes)' % (
+                self._pages_before_loop() + self._page + 1, len(notes)))
+            return
         default = {VELOCITY: ('velocity', float(DEFAULT_VELOCITY)), PROBABILITY: ('probability', 1.0)}.get(
             view, ('velocity_deviation', 0.0))
         for note in notes:

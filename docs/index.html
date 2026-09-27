@@ -856,8 +856,8 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
   <h4>Randomise: hit harder for more notes</h4>
   <p>Shift + a page pad replaces that page with random notes from the seven rows shown, so they stay in key and in the current octave. How hard you hit sets how many of the 8 steps get a note:</p>
   <div id="random-bars"></div>
-  <h3>Velocity, chance and mutation</h3>
-  <p>The same values as the drum sequencer, for melodic notes. <b>Velocity</b>; <b>probability</b>, Live's <i>Chance</i> (the note may not play); and <b>mutation</b>, Live's <i>velocity range</i> (each play up to that much softer, at random). Tap scene button 4, 5 or 6 to open their views.</p>
+  <h3>Velocity, chance, mutation and micro steps</h3>
+  <p>The same values as the drum sequencer, for melodic notes. <b>Velocity</b>; <b>probability</b>, Live's <i>Chance</i> (the note may not play); and <b>mutation</b>, Live's <i>velocity range</i> (each play up to that much softer, at random). Tap scene button 4, 5 or 6 to open their views. Button 7, <b>Micro Steps</b>, nudges notes inside their step.</p>
   <div class="figure">
     <div><div id="lp-melodic-velocity"></div><div class="caption">Velocity view: one slider per step above, the pages still on the bottom row.</div></div>
     <div>
@@ -866,6 +866,7 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
         <li><span class="sw" style="background:#7b61ff"></span><span><b>Velocity</b> (button 4), in the track colour: 18 to 127.</span></li>
         <li><span class="sw" style="background:#b04dff"></span><span><b>Probability</b> (button 5), purple: 14% to 100%.</span></li>
         <li><span class="sw" style="background:#19e9ff"></span><span><b>Mutation</b> (button 6), aqua: no range to 100 softer.</span></li>
+        <li><span class="sw" style="background:#ffd60a"></span><span><b>Micro Steps</b> (button 7), yellow: 6 positions inside the step, bottom = on the grid. Clear + Micro Steps puts the page back on the grid.</span></li>
         <li><span class="sw" style="background:#ffffff"></span><span><b>Pages:</b> the bottom row is the page row, exactly as in the Steps view: the playing page in green, tap, double tap and hold to show and loop pages, without leaving the view.</span></li>
       </ul>
       <p>Tap a pad and every note starting on that step, a chord too, takes that level. Live's status bar shows the value.</p>
