@@ -914,3 +914,4 @@ Needs Python 3.11, because Live 12 ships its scripts as 3.11 bytecode. Set `LIVE
 | `e331419` | Melodic: shared key (default) or each sequencer its own; `SHARED_KEY` and a Pattern Settings pad |
 | `363d830` | Drum: Velocity + drum pad keeps the view; view buttons open on release |
 | `7fd7f38` | Pattern Settings loop pads in the track colour; velocity accents ±17% by default |
+| `514ece4` | Melodic: Velocity / Probability / Mutation sliders and page gestures fixed in Live (note vector, not a list) |
