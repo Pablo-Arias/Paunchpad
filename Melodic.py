@@ -92,15 +92,29 @@ WHITE_KEYS = {0: 0, 1: 2, 2: 4, 3: 5, 4: 7, 5: 9, 6: 11}
 NOTE_NAMES = ('C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B')
 # Novation's scale list (as on the Launchpad/Launchkey firmware), by intervals.
 # Row 8 shows the first 8; hold Shift for the next 8. Names come from Live.
+# The scales, from the most used to the most exotic: the modes first, then minor
+# and major variants, pentatonics and blues, then the rest (Live 12's scales,
+# with Live's names; any other scale Live has comes last: see all_scales()).
+# The scale row shows 8 at a time, pages turned with Left / Right.
 SCALES = (
     ((0, 2, 4, 5, 7, 9, 11), 'Major'), ((0, 2, 3, 5, 7, 8, 10), 'Minor'),
     ((0, 2, 3, 5, 7, 9, 10), 'Dorian'), ((0, 2, 4, 5, 7, 9, 10), 'Mixolydian'),
     ((0, 2, 4, 6, 7, 9, 11), 'Lydian'), ((0, 1, 3, 5, 7, 8, 10), 'Phrygian'),
-    ((0, 1, 3, 5, 6, 8, 10), 'Locrian'), ((0, 2, 4, 6, 8, 10), 'Whole Tone'),
+    ((0, 1, 3, 5, 6, 8, 10), 'Locrian'), ((0, 2, 3, 5, 7, 8, 11), 'Harmonic Minor'),
+    ((0, 2, 3, 5, 7, 9, 11), 'Melodic Minor'), ((0, 2, 4, 5, 7, 8, 11), 'Harmonic Major'),
+    ((0, 1, 4, 5, 7, 8, 10), 'Phrygian Dominant'), ((0, 3, 5, 7, 10), 'Minor Pentatonic'),
+    ((0, 2, 4, 7, 9), 'Major Pentatonic'), ((0, 3, 5, 6, 7, 10), 'Minor Blues'),
+    ((0, 2, 3, 6, 7, 9, 10), 'Dorian #4'), ((0, 2, 3, 6, 7, 8, 11), 'Hungarian Minor'),
+    ((0, 2, 4, 6, 7, 9, 10), 'Lydian Dominant'), ((0, 2, 4, 6, 8, 9, 11), 'Lydian Augmented'),
+    ((0, 1, 3, 4, 6, 8, 10), 'Super Locrian'), ((0, 2, 4, 6, 8, 10), 'Whole Tone'),
     ((0, 1, 3, 4, 6, 7, 9, 10), 'Half-whole Dim.'), ((0, 2, 3, 5, 6, 8, 9, 11), 'Whole-half Dim.'),
-    ((0, 3, 5, 6, 7, 10), 'Minor Blues'), ((0, 3, 5, 7, 10), 'Minor Pentatonic'),
-    ((0, 2, 4, 7, 9), 'Major Pentatonic'), ((0, 2, 3, 5, 7, 8, 11), 'Harmonic Minor'),
-    ((0, 2, 4, 5, 7, 8, 11), 'Harmonic Major'), ((0, 2, 3, 6, 7, 9, 10), 'Dorian #4'))
+    ((0, 1, 3, 4, 5, 6, 8, 10), '8-Tone Spanish'), ((0, 1, 4, 5, 7, 8, 11), 'Bhairav'),
+    ((0, 2, 3, 7, 8), 'Hirajoshi'), ((0, 1, 5, 7, 10), 'In-Sen'), ((0, 1, 5, 6, 10), 'Iwato'),
+    ((0, 2, 3, 7, 9), 'Kumoi'), ((0, 1, 3, 7, 8), 'Pelog Selisir'), ((0, 1, 5, 7, 8), 'Pelog Tembung'),
+    ((0, 2, 3, 4, 6, 7, 8, 10, 11), 'Messiaen 3'), ((0, 1, 2, 5, 6, 7, 8, 11), 'Messiaen 4'),
+    ((0, 1, 5, 6, 7, 11), 'Messiaen 5'), ((0, 2, 4, 5, 6, 8, 10, 11), 'Messiaen 6'),
+    ((0, 1, 2, 3, 5, 6, 7, 8, 9, 11), 'Messiaen 7'))
+SCALES_PER_PAGE = WIDTH
 ROOT_KEY = Rgb.BLUE_HALF.midi_value
 ROOT_SELECTED = Rgb.BLUE.midi_value
 SCALE_COLOR = Rgb.MINT_HALF.midi_value
@@ -119,6 +133,25 @@ def live_scale_names():
         return dict((tuple(intervals), name) for name, intervals in Live.Song.get_all_scales_ordered())
     except Exception:
         return {}
+
+
+_ALL_SCALES = []
+
+
+def all_scales():
+    """(intervals, name) for every scale, in SCALES' order (modes first), with
+    Live's own intervals and names when Live has them; scales Live has that
+    SCALES doesn't list come last, in Live's order. Read once."""
+    if not _ALL_SCALES:
+        try:
+            live = [(tuple(intervals), name) for name, intervals in Live.Song.get_all_scales_ordered()]
+        except Exception:
+            live = []
+        by_name = dict((name, intervals) for intervals, name in live)
+        ordered = [(by_name.get(name, intervals), name) for intervals, name in SCALES]
+        listed = set(name for _, name in SCALES)
+        _ALL_SCALES.append(tuple(ordered + [s for s in live if s[1] not in listed]))
+    return _ALL_SCALES[0]
 
 
 def song_scale(song):
@@ -141,7 +174,7 @@ def _scales_by_name():
     # Live's scale table never changes: read it once (this runs for every pad drawn).
     if not _SCALES_BY_NAME:
         by_name = dict((n, i) for i, n in live_scale_names().items())
-        by_name.update((n, i) for i, n in SCALES if n not in by_name)
+        by_name.update((n, i) for i, n in all_scales() + SCALES if n not in by_name)
         _SCALES_BY_NAME.append(by_name)
     return _SCALES_BY_NAME[0]
 
@@ -305,6 +338,7 @@ class MelodicSequencerComponent(Component):
         self._last_page_gesture = None    # (view, page, time): for a double tap
         self._view_button_used = False    # a Velocity / Probability / Mutation button held as a modifier
         self._rows_before_arrow = None    # the rows before the last arrow press (arrow + page pad)
+        self._scale_page = 0              # Pattern Settings: which 8 scales the scale row shows
         self._velocity_bases = {}         # page -> (clip, usual velocity, its notes after the last tap)
         self.accent_max = ACCENT_MAX      # set by the script from Config.py
         self._pending_loop_end = None     # (clip, loop end to set once the playhead wraps)
@@ -1148,6 +1182,10 @@ class MelodicSequencerComponent(Component):
             self._show_view(button.index)
 
     def _show_view(self, view):
+        if view == PATTERN_SETTINGS:
+            # The scale row opens on the page of the current scale.
+            index = self._current_scale_index()
+            self._scale_page = index // SCALES_PER_PAGE if index is not None else 0
         self._view = view
         self._held_cells, self._held_loop_pads, self._pressed_cells, self._held_since = [], [], {}, {}
         self._edited_cells, self._pending_removal = set(), set()
@@ -1168,15 +1206,29 @@ class MelodicSequencerComponent(Component):
         return keys.get(col)
 
     def _scale_index(self, col):
-        return col + (WIDTH if self.shift_button.is_pressed else 0)
+        # The page shown (Left / Right in Pattern Settings), Shift: the next one.
+        return (self._scale_page + (1 if self.shift_button.is_pressed else 0)) * SCALES_PER_PAGE + col
+
+    def _scale_pages(self):
+        return (len(all_scales()) + SCALES_PER_PAGE - 1) // SCALES_PER_PAGE
 
     def _current_scale_index(self):
         intervals = self._song_scale()
-        return next((i for i, (scale, _) in enumerate(SCALES) if scale == intervals), None)
+        return next((i for i, (scale, _) in enumerate(all_scales()) if scale == intervals), None)
 
     def _scale_name(self, index):
-        intervals, fallback = SCALES[index]
+        intervals, fallback = all_scales()[index]
         return self._scale_names.get(intervals, fallback)
+
+    def _turn_scale_page(self, delta):
+        page = clamp(self._scale_page + delta, 0, self._scale_pages() - 1)
+        if page != self._scale_page:
+            self._scale_page = page
+            first = page * SCALES_PER_PAGE
+            names = [name for _, name in all_scales()[first:first + SCALES_PER_PAGE]]
+            self._show_message('Paunchpad: scales %d-%d of %d: %s' % (
+                first + 1, first + len(names), len(all_scales()), ', '.join(names)))
+        self._update_leds()
 
     def _on_root_key_pressed(self, row, col):
         root = self._root_for_key(row, col)
@@ -1206,7 +1258,7 @@ class MelodicSequencerComponent(Component):
         self._update_leds()
 
     def _on_scale_pressed(self, index):
-        if index >= len(SCALES):
+        if index >= len(all_scales()):
             return
         song = self.song
         try:
@@ -1217,7 +1269,7 @@ class MelodicSequencerComponent(Component):
                 else:
                     old_scale = self._song_scale()
                     self._set_own_key(root, self._scale_name(index), True)
-                    new_scale = SCALES[index][0]
+                    new_scale = all_scales()[index][0]
                     if new_scale != old_scale:
                         self._key_changed(root, old_scale, root, new_scale)
             elif index == self._current_scale_index():
@@ -1227,7 +1279,7 @@ class MelodicSequencerComponent(Component):
                 old_scale = self._song_scale()
                 song.scale_name = self._scale_name(index)
                 song.scale_mode = True
-                new_scale = SCALES[index][0]
+                new_scale = all_scales()[index][0]
                 if new_scale != old_scale:
                     self._key_changed(self._root_note(), old_scale, self._root_note(), new_scale)
         except Exception:
@@ -1325,11 +1377,17 @@ class MelodicSequencerComponent(Component):
 
     @left_button.pressed
     def left_button(self, _):
+        if self._view == PATTERN_SETTINGS:
+            self._turn_scale_page(-1)          # the scale row: the previous 8 scales
+            return
         self._show_page(max(0, self._page - 1))
         self._update_leds()
 
     @right_button.pressed
     def right_button(self, _):
+        if self._view == PATTERN_SETTINGS:
+            self._turn_scale_page(1)           # the scale row: the next 8 scales
+            return
         self._show_page(min(self._num_pages() - 1, self._page + 1))
         self._update_leds()
 
@@ -1402,8 +1460,12 @@ class MelodicSequencerComponent(Component):
         _, above, below, _ = self._note_rows_summary() if self._view == STEPS else (0, 0, 0, 0)
         self.up_button.color = HIDDEN_NOTES if above else 'Session.Navigation'
         self.down_button.color = HIDDEN_NOTES if below else 'Session.Navigation'
-        self.left_button.enabled = self._page > 0
-        self.right_button.enabled = self._page < self._num_pages() - 1
+        if self._view == PATTERN_SETTINGS:
+            self.left_button.enabled = self._scale_page > 0
+            self.right_button.enabled = self._scale_page < self._scale_pages() - 1
+        else:
+            self.left_button.enabled = self._page > 0
+            self.right_button.enabled = self._page < self._num_pages() - 1
         self.play_button.color = 'Transport.PlayOn' if self.song.is_playing else 'Transport.PlayOff'
 
     def _pad_color(self, row, col, track_color, root):
@@ -1425,7 +1487,7 @@ class MelodicSequencerComponent(Component):
                 return ROOT_SELECTED if root == self._root_note() else ROOT_KEY
             if row == SCALE_ROW:
                 index = self._scale_index(col)
-                if index >= len(SCALES):
+                if index >= len(all_scales()):
                     return BLACK
                 if index == self._current_scale_index():
                     return SCALE_SELECTED if self._scale_on() else SCALE_SELECTED_OFF

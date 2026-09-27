@@ -108,7 +108,7 @@ This list is updated as the project moves forward.
 | Right column as in the drum sequencer (LPP MK3): 1 Patterns (the selected track's first 8 slots: select/launch, Shift = select only, Clear/Duplicate), 2 Steps, 3 Pattern Settings (32 steps = loop end, rate row 1/4 … 1/32T keeping the step count), 4 Velocity, 5 Probability, 6 Mutation, 7 Micro Steps (6 positions per step; Clear + Micro Steps = back on the grid) | 🧪 |
 | Velocity / Probability / Mutation views: one 7-level slider per step (a chord's notes together), the page row at the bottom as in the Steps view · hold Velocity + page pad = velocity accents ±17% (twice: down-beats) · hold Probability + page pad = new chances, higher the harder the hit (twice: down-beats kept at 100%) · hold Mutation + page pad = velocity ranges on the off-beats (twice: down-beats) · none of these change the view · Clear + the view button = reset the page · notes that may not play pulse in the Steps view | 🧪 |
 | Green playhead column (white over notes), view follows the playhead · Play launches/stops the clip | 🧪 |
-| Pattern Settings: choose the root note (piano keyboard, rows 6–7) and the scale (row 8, Shift = 8 more; tap the selected scale again = chromatic). Sets Live's key/scale and shows it in Live's status bar | 🧪 |
+| Pattern Settings: choose the root note (piano keyboard, rows 6–7) and the scale (row 8: 35 scales, modes first, 8 at a time: Left / Right turn the page, Shift = the next 8; tap the selected scale again = chromatic). Sets Live's key/scale and shows it in Live's status bar | 🧪 |
 | Changing the key or scale there moves the notes of the clips playing on every melodic sequencer's track to the new key (root: nearest interval; scale: by scale step) | 🧪 |
 | One key for all melodic sequencers (Live's, default) or each its own root and scale: `SHARED_KEY` in `Config.py`, switchable in Pattern Settings (the pad at the end of the black keys: green = shared), saved in the Set | 🧪 |
 | Up/Down/Shift+Up/Down show the note range in Live's status bar | 🧪 |
@@ -655,10 +655,16 @@ Melodic sequencer only.
 - **Shift + Up / Down:** move by one scale note.
 - **Changing one note's octave:** hold the note and press Up / Down (see the controls table).
 - **Choosing them on the Launchpad:** in Pattern Settings (see above).
-  - Tap a **piano key** to set the root note, and a **scale pad** to set the scale. Hold **Shift** for the second 8 scales.
+  - Tap a **piano key** to set the root note, and a **scale pad** to set the scale.
+  - **35 scales**, 8 on the row at a time: **Left / Right** turn the page (Live's status bar lists the 8), **Shift** shows the next 8 while held. Pattern Settings opens on the page of the current scale. The order goes from the most used to the most exotic:
+    1. Major, Minor, Dorian, Mixolydian, Lydian, Phrygian, Locrian, Harmonic Minor
+    2. Melodic Minor, Harmonic Major, Phrygian Dominant, Minor Pentatonic, Major Pentatonic, Minor Blues, Dorian #4, Hungarian Minor
+    3. Lydian Dominant, Lydian Augmented, Super Locrian, Whole Tone, Half-whole Dim., Whole-half Dim., 8-Tone Spanish, Bhairav
+    4. Hirajoshi, In-Sen, Iwato, Kumoi, Pelog Selisir, Pelog Tembung, Messiaen 3, Messiaen 4
+    5. Messiaen 5, Messiaen 6, Messiaen 7
   - **Tap the selected scale again** to turn Live's Scale mode off (chromatic rows), and again to turn it back on.
   - These set Live's own key and scale, so the menus in Live's top bar change too. Live's **status bar** (bottom of the window) shows what you set, for example `Paunchpad: root D - scale Dorian`.
-  - The 16 scales are Novation's list (as on the Launchpad/Launchkey firmware). Their names come from Live (`Live.Song.get_all_scales_ordered()`, as in Ableton's Launchkey MK4 script).
+  - The scales are Live 12's (`Live.Song.get_all_scales_ordered()`, as in Ableton's Launchkey MK4 script), with Live's names and intervals, in the order above (`SCALES` in `Melodic.py`); a scale Live adds that isn't in that list comes last. Note mode's settings show the first 16.
   - After a change, the grid moves to the new root in the same octave.
 - **Seeing the octave:** Up/Down and Shift+Up/Down show the range the grid covers in Live's status bar, for example `Paunchpad: notes C3 - B3`.
 
@@ -760,13 +766,13 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 
 ## Testing
 
-`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **885 checks** in eight files:
+`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **893 checks** in eight files:
 
 | File | Covers | Checks |
 |---|---|---|
 | `test_session.py` | Session mode: clip and scene launch, navigation, overview, track select, Record Arm / Mute / Solo / Stop Clip, Volume / Pan / Sends / Device faders (velocity glide, micro values), transport, Shift functions | 95 |
 | `test_sequencer.py` | Drum sequencer: steps, pages, patterns, Pattern Settings, Velocity / Probability / Mutation / Micro Steps views, sound controls, note repeat, throw pads, mute, record mode, the hidden arm and other armed tracks, recording automation (touch, throws, Clear, hand moves, Duplicate, rainbow) | 303 |
-| `test_melodic.py` | Melodic sequencer: notes and lengths, pages (follow / pin, double-tap, loop any page, switching at the end of the playing page), Duplicate / Clear / Shift (randomise) + page, Pattern Settings (loop, rate, root, scale), octaves, Shift not left stuck | 204 |
+| `test_melodic.py` | Melodic sequencer: notes and lengths, pages (follow / pin, double-tap, loop any page, switching at the end of the playing page), Duplicate / Clear / Shift (randomise) + page, Pattern Settings (loop, rate, root, scale), octaves, Shift not left stuck | 212 |
 | `test_live_setup.py` | The five sequencers together: one track each, track locks (saved in the Set, moving tracks), selecting a track to relock, following the playing clip, a key change moving the playing clips' notes | 81 |
 | `test_config.py` | `Config.py`: both formats (one line per button, and (press, Shift) pairs), modes moved between buttons and Shift slots, a new sequencer, start tracks, a button left empty, mistakes skipped and logged, a broken config, the shipped defaults | 20 |
 | `test_lfo.py` | LFO mode: linking (hold Quantise), depth and rate views (tap Quantise), the swing around the control (in dB with a ceiling for volumes and sends, 15 % for others), LFO pads using their Custom pad's control, a Custom pad on the same control moving the centre, Duplicate + Quantise copying Custom mode's links, hand moves, Shift = off, rows / columns / arrows / Duplicate in both views, Custom mode's colours, pads following the wave, the 8 shapes on the bottom row (random per LFO), Shift + bottom row, running in other modes, saving | 71 |

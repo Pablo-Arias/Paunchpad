@@ -293,6 +293,29 @@ check('back to C major', song.root_note == 0 and song.scale_name == 'Major' and 
 check('Launchpad follows a scale change made in Live', (setattr(song, 'scale_name', 'Minor'), cell(7, 1))[1] == 29)
 song.scale_name = 'Major'
 check('unused Pattern Settings row 6 col 1/4 stay dark', cell(5, 0) == 0 and cell(5, 3) == 0)
+# More scales: Left / Right in Pattern Settings turn the scale row's page (8 scales each), modes first
+from Paunchpad.Melodic import all_scales
+check('35 scales, modes first (Major, Minor, Dorian ... Locrian, Harmonic Minor), Messiaen last',
+      len(all_scales()) == 35 and [n for _, n in all_scales()[:8]] == ['Major', 'Minor', 'Dorian', 'Mixolydian', 'Lydian', 'Phrygian', 'Locrian', 'Harmonic Minor']
+      and all_scales()[-1][1] == 'Messiaen 7', [n for _, n in all_scales()[:8]])
+tap(cs, 'cc', 92)                                                     # Right
+check('Right: the next 8 scales on the row, Live lists them', mel._scale_page == 1 and 'scales 9-16 of 35' in c.messages[-1]
+      and 'Melodic Minor' in c.messages[-1], c.messages[-1:])
+tap(cs, 'note', pad(7, 0))
+check('...tap the first: Melodic Minor', song.scale_name == 'Melodic Minor' and cell(7, 0) == 29, (song.scale_name, cell(7, 0)))
+tap(cs, 'cc', 92); tap(cs, 'cc', 92); tap(cs, 'cc', 92); tap(cs, 'cc', 92)
+check('...Right up to the last page (Messiaen 5-7: 3 scales, the rest of the row dark), and no further',
+      mel._scale_page == 4 and cell(7, 2) == 31 and cell(7, 3) == 0, (mel._scale_page, [cell(7, cc) for cc in range(8)]))
+tap(cs, 'note', pad(7, 2))
+check('...Messiaen 7 (a 10-note scale) is picked', song.scale_name == 'Messiaen 7', song.scale_name)
+tap(cs, 'cc', 91); tap(cs, 'cc', 91)
+check('Left: back two pages', mel._scale_page == 2, mel._scale_page)
+tap(cs, 'cc', 79); tap(cs, 'cc', 69)
+check('reopening Pattern Settings: the row shows the page of the current scale (Messiaen 7: page 5)', mel._scale_page == 4, mel._scale_page)
+tap(cs, 'cc', 91); tap(cs, 'cc', 91); tap(cs, 'cc', 91); tap(cs, 'cc', 91)
+tap(cs, 'note', pad(7, 0))
+check('...and back to Major on the first page', song.scale_name == 'Major' and mel._scale_page == 0, (song.scale_name, mel._scale_page))
+
 tap(cs, 'note', pad(1, 7))
 check('tap step 16 -> loop end 4 beats', clip.loop_end == 4.0, clip.loop_end)
 check('steps past the end: unlit, dim red where notes are', cell(2, 0) == 0 and cell(0, 0) == mel._track_color() and [cell(r, cc) for r in (2, 3) for cc in range(8)].count(7) == 1,
