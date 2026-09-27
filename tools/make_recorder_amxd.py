@@ -28,6 +28,9 @@ import struct
 import sys
 
 FOLDER = os.path.expanduser('~/Music/Paunchpad Recordings')
+# Max's own path format ('Macintosh HD:/Users/...'), as in its logs: a Unix path
+# ('/Users/...') may not open.
+MAX_FOLDER = 'Macintosh HD:' + FOLDER
 AUDIO_EFFECT = 0x61616161          # 'aaaa' (a MIDI effect is 'mmmm')
 
 boxes, lines = [], []
@@ -94,7 +97,7 @@ line('mdy', 1, 'name', 3)           # day
 line('hms', 0, 'name', 4)
 line('hms', 1, 'name', 5)
 line('hms', 2, 'name', 6)
-box('folder', 'message', '"%s"' % FOLDER, 2, 1, [''], (300, 160, 300, 22))
+box('folder', 'message', '"%s"' % MAX_FOLDER, 2, 1, [''], (300, 160, 300, 22))
 line('steps', 1, 'folder', 0)
 line('folder', 0, 'name', 0)        # last: the name is complete, sprintf outputs it
 box('open', 'newobj', 'prepend open', 1, 1, [''], (220, 340, 90, 22))
