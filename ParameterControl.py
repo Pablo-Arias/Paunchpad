@@ -2,19 +2,23 @@ from __future__ import absolute_import, print_function, unicode_literals
 from ableton.v2.base import clamp, liveobj_valid
 
 # How fast a held pad moves a parameter, as a fraction of its full range per
-# second: the softest hit sweeps the range in ~25 s, the hardest in ~1.7 s.
-# Ramps are driven by a ~15 ms timer, so even the hardest hit moves under 1%
-# per update and feels like a continuous sweep.
+# second: the softest hit sweeps the range in ~25 s, the hardest in ~1.7 s
+# (Custom mode). Ramps are driven by a ~15 ms timer, so the hardest hit moves
+# under 1% per update and feels like a continuous sweep.
 MIN_SPEED = 0.04
 MAX_SPEED = 0.6
+# The drum sequencer's sound controls (blue - / red +) react more to velocity:
+# the hardest hit sweeps in 1 s (1.5% per update), a medium one (90) in ~2.6 s.
+SOUND_CONTROL_MAX_SPEED = 1.0
 # A press first nudges the parameter as far as holding the pad this long
-# would (0.1% for the softest tap, ~2% for the hardest), so taps do something.
+# would (0.1% for the softest tap, ~2% for the hardest, 3% on the sound
+# controls), so taps do something.
 TAP_TIME = 0.03
 # Holding sweeps right away (no pause between the nudge and the sweep).
 HOLD_DELAY = 0.0
 # Stepped (quantized) parameters repeat one step every this many seconds.
 SLOW_REPEAT = 0.4
-FAST_REPEAT = 0.08
+FAST_REPEAT = 0.05
 
 
 def velocity_amount(velocity):
@@ -22,9 +26,9 @@ def velocity_amount(velocity):
     return (clamp(velocity, 1, 127) - 1) / 126.0
 
 
-def speed_for_velocity(velocity):
+def speed_for_velocity(velocity, max_speed=MAX_SPEED):
     # Exponential, so soft hits give fine control and hard hits move fast.
-    return MIN_SPEED * (MAX_SPEED / MIN_SPEED) ** velocity_amount(velocity)
+    return MIN_SPEED * (max_speed / MIN_SPEED) ** velocity_amount(velocity)
 
 
 def repeat_for_velocity(velocity):
@@ -34,8 +38,9 @@ def repeat_for_velocity(velocity):
 class ParameterRamp(object):
     """Moves one device parameter down (-1) or up (+1) while a pad is held."""
 
-    def __init__(self, parameter, direction, velocity, now):
+    def __init__(self, parameter, direction, velocity, now, max_speed=MAX_SPEED):
         self._parameter = parameter
+        self._speed = speed_for_velocity(velocity, max_speed)
         self._direction = direction
         self._velocity = velocity
         self._pressed_at = now
@@ -58,7 +63,7 @@ class ParameterRamp(object):
         if self._parameter.is_quantized:
             self._move(self._direction)
         else:
-            self._move(self._direction * speed_for_velocity(self._velocity) * TAP_TIME * self._range())
+            self._move(self._direction * self._speed * TAP_TIME * self._range())
 
     def tick(self, now):
         if not self._valid():
@@ -72,5 +77,5 @@ class ParameterRamp(object):
                 self._last_time = now
         else:
             elapsed = now - self._last_time
-            self._move(self._direction * speed_for_velocity(self._velocity) * elapsed * self._range())
+            self._move(self._direction * self._speed * elapsed * self._range())
             self._last_time = now

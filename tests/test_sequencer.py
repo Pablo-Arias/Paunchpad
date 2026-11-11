@@ -388,9 +388,9 @@ check('control pads never sound (not translated)', pads[4][4]._msg_identifier ==
 
 freq = param(38, 'Filter Freq')
 freq.value = 0.5
-hard_tap = PC.MAX_SPEED * PC.TAP_TIME
+hard_tap = PC.SOUND_CONTROL_MAX_SPEED * PC.TAP_TIME
 soft_tap = PC.MIN_SPEED * PC.TAP_TIME
-check('taps are small: hard <= 2%, soft <= 0.2%', hard_tap <= 0.02 and soft_tap <= 0.002, (hard_tap, soft_tap))
+check('taps: hard 3%, soft <= 0.2%', abs(hard_tap - 0.03) < 1e-9 and soft_tap <= 0.002, (hard_tap, soft_tap))
 timer = seq._ramp_timer
 check('fast ramp timer (<= 20 ms, repeating), idle until a pad is held', timer.interval <= 20 and timer.repeat and not timer.running, (timer.interval, timer.running))
 press(cs, 'note', pad(4, 5), 127); release(cs, 'note', pad(4, 5))
@@ -416,13 +416,15 @@ check('release stops the change', abs(res.value - (v_hold_delay + soft_rate)) < 
 check('release stops the fast timer', not timer.running)
 check('soft hold moves slowly (MIN_SPEED/s)', abs(soft_rate - PC.MIN_SPEED) < 0.01, soft_rate)
 res.value = 0.2
-press(cs, 'note', pad(4, 7), 127); advance(0.1); start = res.value; advance(0.3)
-hard_rate = (res.value - start) / 0.3
+res.value = 0.1
+press(cs, 'note', pad(4, 7), 127); advance(0.1); start = res.value; advance(0.2)
+hard_rate = (res.value - start) / 0.2
 release(cs, 'note', pad(4, 7))
-check('hard hold moves at MAX_SPEED/s', abs(hard_rate - PC.MAX_SPEED) < 0.05, hard_rate)
-check('hard hold changes < 1% per 15 ms timer tick', PC.MAX_SPEED * 0.015 < 0.01)
-hard_sweep, soft_sweep = 1 / PC.MAX_SPEED, 1 / PC.MIN_SPEED
-check('full sweep: hard ~1.7 s, soft ~25 s', 1.5 < hard_sweep < 2.0 and 20 < soft_sweep < 30, (hard_sweep, soft_sweep))
+check('hard hold moves at SOUND_CONTROL_MAX_SPEED/s (1/s)', abs(hard_rate - PC.SOUND_CONTROL_MAX_SPEED) < 0.15, hard_rate)
+check('hard hold changes <= 1.5% per 15 ms timer tick', PC.SOUND_CONTROL_MAX_SPEED * 0.015 <= 0.015 + 1e-9)
+hard_sweep, soft_sweep = 1 / PC.SOUND_CONTROL_MAX_SPEED, 1 / PC.MIN_SPEED
+check('full sweep: hard 1 s, medium (90) ~2.6 s, soft ~25 s', abs(hard_sweep - 1.0) < 1e-9 and 2.4 < 1 / PC.speed_for_velocity(90, PC.SOUND_CONTROL_MAX_SPEED) < 2.8 and 20 < soft_sweep < 30,
+      (hard_sweep, 1 / PC.speed_for_velocity(90, PC.SOUND_CONTROL_MAX_SPEED), soft_sweep))
 press(cs, 'note', pad(4, 7), 127); advance(4.0); release(cs, 'note', pad(4, 7))
 check('value clamps at max', res.value == 1.0, res.value)
 press(cs, 'note', pad(4, 6), 127); advance(4.0); release(cs, 'note', pad(4, 6))

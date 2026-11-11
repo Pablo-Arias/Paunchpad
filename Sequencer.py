@@ -13,7 +13,7 @@ from ableton.v2.control_surface.elements import Color
 from novation.colors import CLIP_COLOR_TABLE, RGB_COLOR_TABLE, Pulse, Rgb
 from novation.util import find_nearest_color, get_midi_color_value_for_track
 
-from .ParameterControl import ParameterRamp
+from .ParameterControl import SOUND_CONTROL_MAX_SPEED, ParameterRamp
 from .TrackLocks import save_lock, saved_lock
 from .Automation import RAINBOW_FRAME_MS, AutomationRecorder, automation_name, chain_parameters, copy_range, rainbow_rgb
 
@@ -1288,7 +1288,8 @@ class DrumSequencerComponent(Component):
             self._begin_recording(parameter)
         else:
             self._delete_automation_played_by_hand(parameter)
-        self._ramps[(row, col)] = ParameterRamp(parameter, direction, button.velocity, self._clock())
+        self._ramps[(row, col)] = ParameterRamp(parameter, direction, button.velocity, self._clock(),
+                                                   SOUND_CONTROL_MAX_SPEED)
         self._record_automation(parameter)
         self._ramp_task.restart()
         self._ramp_timer.start()
