@@ -538,42 +538,45 @@ press(cs, 'cc', 19); tap(cs, 'note', pad(7, 1)); release(cs, 'cc', 19)
 nr = c.note_repeat
 tap(cs, 'note', pad(7, 2))                                   # select 38
 rp = [pads[7][cc] for cc in range(4, 8)]
-check('repeat pads play the selected sound on channels 10-13',
-      [(e._msg_identifier, e._msg_channel) for e in rp] == [(38, 9), (38, 10), (38, 11), (38, 12)],
+check('hit pad plays the selected sound on channel 10; rate pads are silent switches',
+      [(e._msg_identifier, e._msg_channel) for e in rp] == [(38, 9), (pad(7, 5), 0), (pad(7, 6), 0), (pad(7, 7), 0)],
       [(e._msg_identifier, e._msg_channel) for e in rp])
-check('repeat pads sound on the track (non-consuming)', all(e.script_forwarding == ScriptForwarding.non_consuming for e in rp))
-check('with Record off, Track 1 is armed so the repeat pads are heard', not seq._record_mode and T0.implicit_arm is True)
-for cc, rate, name in ((4, 0.5, '1/8'), (5, 1.0 / 3, '1/8T'), (6, 0.25, '1/16'), (7, 0.125, '1/32')):
-    press(cs, 'note', pad(7, cc))
-    check('hold %s pad -> Note Repeat on at %s' % (name, name), nr.enabled and abs(nr.repeat_rate - rate) < 1e-9, (nr.enabled, nr.repeat_rate))
-    check('held repeat pad lights white', led.get('note', pad(7, cc)).get(0) == 3)
-    release(cs, 'note', pad(7, cc))
-    check('Record off: Note Repeat stays on after release (no race with the next hit)', nr.enabled)
-press(cs, 'note', pad(7, 4)); press(cs, 'note', pad(7, 7))
-check('two held: last pressed rate wins (1/32)', nr.enabled and nr.repeat_rate == 0.125)
-check('repeats keep the strike velocity (pressure handover pushed past any real hold)',
-      (getattr(nr, 'aftertouch_ramp_start', None), getattr(nr, 'aftertouch_ramp_length', None)) == (600000, 0),
-      (getattr(nr, 'aftertouch_ramp_start', None), getattr(nr, 'aftertouch_ramp_length', None)))
-release(cs, 'note', pad(7, 7))
-check('release it: back to the other held rate (1/8)', nr.enabled and nr.repeat_rate == 0.5)
+check('hit pad sounds on the track (non-consuming)', rp[0].script_forwarding == ScriptForwarding.non_consuming)
+check('with Record off, Track 1 is armed so the hit pad is heard', not seq._record_mode and T0.implicit_arm is True)
+check('nothing latched: Note Repeat off (single hits, straight away)', not nr.enabled)
+press(cs, 'note', pad(7, 4))
+check('hold the hit pad: Note Repeat stays off, plays once', not nr.enabled)
+check('held hit pad lights white', led.get('note', pad(7, 4)).get(0) == 3)
 release(cs, 'note', pad(7, 4))
-check('all released, Record off: still on, at the last rate', nr.enabled and nr.repeat_rate == 0.5)
+for cc, rate, name in ((5, 1.0 / 3, '1/8T'), (6, 0.25, '1/16'), (7, 0.125, '1/32')):
+    tap(cs, 'note', pad(7, cc))
+    check('tap %s: Note Repeat latched on at %s' % (name, name), nr.enabled and abs(nr.repeat_rate - rate) < 1e-9, (nr.enabled, nr.repeat_rate))
+    check('...its pad lit white, the other rate pads orange', led.get('note', pad(7, cc)).get(0) == 3
+          and all(led.get('note', pad(7, o)).get(0) == 9 for o in (5, 6, 7) if o != cc))
+check('repeats keep the strike velocity (pressure handover pushed past any real hold)',
+      (getattr(nr, 'aftertouch_ramp_start', None), getattr(nr, 'aftertouch_ramp_length', None)) == (600000, 0))
+press(cs, 'note', pad(7, 4))
+check('latched: holding the hit pad rolls (Note Repeat stays on)', nr.enabled and nr.repeat_rate == 0.125)
+release(cs, 'note', pad(7, 4))
+check('...and stays latched after release', nr.enabled)
+tap(cs, 'note', pad(7, 7))
+check('tap the latched rate again: Note Repeat off, pad orange', not nr.enabled and led.get('note', pad(7, 7)).get(0) == 9)
+tap(cs, 'note', pad(7, 6))
 tap(cs, 'cc', 10)
-check('Record on (drum pads sound): Note Repeat off until a repeat pad is held', seq._record_mode and not nr.enabled)
-press(cs, 'note', pad(7, 6))
-check('Record on: hold a repeat pad -> on', nr.enabled and nr.repeat_rate == 0.25)
-release(cs, 'note', pad(7, 6))
-check('Record on: release -> off', not nr.enabled)
+check('Record on: the latch stays (drum pads roll too)', seq._record_mode and nr.enabled and nr.repeat_rate == 0.25)
 tap(cs, 'cc', 10)
-check('Record off again: on', not seq._record_mode and nr.enabled)
+tap(cs, 'note', pad(7, 6))
+check('unlatched again', not nr.enabled)
 tap(cs, 'note', pad(7, 0))
-check('selecting another sound retargets the repeat pads (36)', all(e._msg_identifier == 36 for e in rp), [e._msg_identifier for e in rp])
+check('selecting another sound retargets the hit pad (36)', rp[0]._msg_identifier == 36, rp[0]._msg_identifier)
 H.rebuild(cs)
 reachable = set(id(v) for v in cs._forwarding_registry.values())
 check('all 64 pads still reachable with repeat pads', not [e.name for row in pads for e in row if id(e) not in reachable])
-press(cs, 'note', pad(7, 6)); tap(cs, 'cc', 93)
+tap(cs, 'note', pad(7, 6)); tap(cs, 'cc', 93)
 check('leaving the sequencer turns Note Repeat off', not nr.enabled)
-release(cs, 'note', pad(7, 6)); tap(cs, 'cc', 94); tap(cs, 'note', pad(7, 2))
+tap(cs, 'cc', 94)
+check('back in the sequencer: the latch is on again', nr.enabled and nr.repeat_rate == 0.25)
+tap(cs, 'note', pad(7, 6)); tap(cs, 'note', pad(7, 2))
 
 # Other armed tracks listening to the Launchpad would also get the repeats
 T = song.tracks

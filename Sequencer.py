@@ -64,10 +64,9 @@ ACCENT_WEIGHTS = {
 # note never collides with the programmer-mode note of another pad. Not
 # channel 9: a Set's own MIDI mappings on notes there took the drum notes.
 PLAY_CHANNEL = 13
-# Note-repeat pads: bottom row of the lower-right 4x4, playing the selected
-# sound through Live's Note Repeat at 1/8, 1/8T, 1/16, 1/32 (rates in beats).
-# Each uses its own channel (10-13): all four play the same note, and Live can
-# only route one pad per note/channel to the script (same for the drum pads).
+# Note-repeat pads: bottom row of the lower-right 4x4. The first (hit pad) plays
+# the selected sound on its own channel (10), so it never collides with a drum
+# pad's note; the other three set Note Repeat's rate (see REPEAT_RATES).
 REPEAT_ROW = 7
 # Throw pads: the row above, one per Drum Rack return chain (1-4). Holding one
 # sends the selected sound to that return chain; releasing restores the send.
@@ -75,7 +74,15 @@ REPEAT_ROW = 7
 # without Shift) turns it off again. Route the Drum Rack's return chains to
 # the Set's returns ("Audio To") to throw single sounds into Return A-D.
 THROW_ROW = 6
-REPEAT_RATES = (0.5, 1.0 / 3, 0.25, 0.125)
+# The first pad is the hit pad (None): it plays the selected sound. The others
+# are rate switches for 1/8T, 1/16 and 1/32: tap one to latch Note Repeat on at
+# that rate, tap it again to turn it off. A note only repeats if Note Repeat is
+# on when it reaches Live, and it gets there before the script hears the press,
+# so Note Repeat can't be switched on by the same press that should repeat.
+# Latched, the hit pad (and the drum pads with Record on) roll while held;
+# unlatched, they play single hits straight away.
+REPEAT_RATES = (None, 1.0 / 3, 0.25, 0.125)
+HIT_COLUMN = CONTROL_COLUMNS[0]
 REPEAT_FIRST_CHANNEL = 9
 # Repeats keep the strike velocity. Live's Note Repeat can hand the velocity
 # over to the pad's pressure after AFTERTOUCH_RAMP_START ms (Move uses 300 ms),
@@ -130,6 +137,7 @@ MUTED_ACTIVE = Rgb.RED.midi_value
 MUTED_STEP = Rgb.RED.midi_value
 REPEAT_COLOR = Rgb.ORANGE.midi_value
 REPEAT_HELD_COLOR = WHITE
+REPEAT_LATCHED_COLOR = WHITE
 THROW_HELD_COLOR = WHITE
 THROW_MIN_LEVEL = 0.05       # a throw's send level for the softest hit (the hardest: full)
 # Print to Clip isn't needed (steps are written straight into clips), so it's
@@ -271,6 +279,7 @@ class DrumSequencerComponent(Component):
         self._locked_track = None
         self._note_repeat = note_repeat
         self._held_repeat_pads = []
+        self._repeat_latch = None     # the latched rate pad's column, or None
         self._throws = {}             # held throw pad (row, col) -> (send parameter, value to restore)
         self._latched_sends = {}      # latched send parameter -> value to restore when unlatched
         self._clock = clock
@@ -818,11 +827,11 @@ class DrumSequencerComponent(Component):
             row, col = button.coordinate
             role = self._pad_role(row, col)
             note = self._play_note(row, col) if role == 'play' else None
-            if role == 'repeat':
-                # Always sound: they play the selected sound.
+            if role == 'repeat' and col == HIT_COLUMN:
+                # Always sounds: it plays the selected sound.
                 button.set_mode(PlayableControl.Mode.playable_and_listenable)
                 button.identifier = self._selected_note
-                button.channel = REPEAT_FIRST_CHANNEL + col - CONTROL_COLUMNS[0]
+                button.channel = REPEAT_FIRST_CHANNEL
             # Play-area pads only sound on the track in record mode; otherwise they just select.
             elif note is not None and self._record_mode:
                 button.set_mode(PlayableControl.Mode.playable_and_listenable)
@@ -856,7 +865,9 @@ class DrumSequencerComponent(Component):
             self._on_control_pressed(button, row, col)
         elif role == 'repeat':
             self._held_repeat_pads.append(col)
-            self._update_note_repeat()
+            if col != HIT_COLUMN:
+                self._repeat_latch = None if self._repeat_latch == col else col
+                self._update_note_repeat()
         elif role == 'throw':
             if self.shift_button.is_pressed or self._throw_send(col) in self._latched_sends:
                 self._toggle_latched_throw(col, button.velocity)
@@ -876,7 +887,6 @@ class DrumSequencerComponent(Component):
                 self._held_notes.remove(note)
         if col in self._held_repeat_pads and row == REPEAT_ROW:
             self._held_repeat_pads.remove(col)
-            self._update_note_repeat()
         self._end_throw(row, col)
         ramp = self._ramps.pop((row, col), None)
         if ramp is not None:
@@ -981,19 +991,15 @@ class DrumSequencerComponent(Component):
 
     def _update_note_repeat(self):
         """
-        Live's Note Repeat, at the last pressed repeat pad's rate. A pad's note
-        reaches the track at the same time as the script hears the press, so
-        turning Note Repeat on then was a race: the first hit often didn't repeat.
-        With Record off only the repeat pads sound, so Note Repeat stays on for the
-        whole time the sequencer is shown and holding a pad is what repeats. With
-        Record on the drum pads sound too, so it's only on while a repeat pad is held.
+        Live's Note Repeat: on at the latched rate pad's rate (see REPEAT_RATES)
+        while the sequencer is shown, off otherwise.
         """
         note_repeat = self._note_repeat
         if note_repeat is None:
             return
-        if self._held_repeat_pads:
-            note_repeat.repeat_rate = REPEAT_RATES[self._held_repeat_pads[-1] - CONTROL_COLUMNS[0]]
-        enabled = bool(self._held_repeat_pads) or (self.is_enabled() and not self._record_mode)
+        if self._repeat_latch is not None:
+            note_repeat.repeat_rate = REPEAT_RATES[self._repeat_latch - CONTROL_COLUMNS[0]]
+        enabled = self._repeat_latch is not None and self.is_enabled()
         if enabled and not note_repeat.enabled:
             self._log_note_repeat_once(note_repeat)
             try:
@@ -1677,7 +1683,9 @@ class DrumSequencerComponent(Component):
         if role == 'control':
             return self._control_color(row, col)
         if role == 'repeat':
-            return REPEAT_HELD_COLOR if col in self._held_repeat_pads else REPEAT_COLOR
+            if col in self._held_repeat_pads:
+                return REPEAT_HELD_COLOR
+            return REPEAT_LATCHED_COLOR if col == self._repeat_latch else REPEAT_COLOR
         if role == 'throw':
             return self._throw_color(row, col)
         return BLACK
