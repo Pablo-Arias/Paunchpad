@@ -60,9 +60,10 @@ ACCENT_WEIGHTS = {
     'off-beat': {'bar': 0.1, 'beat': 0.1, 'and': 1.0, 'other': 0.35},
     'down-beat': {'bar': 1.0, 'beat': 0.7, 'and': 0.35, 'other': 0.2},
 }
-# Play-area notes are translated onto their own MIDI channel (9), so a drum
-# note never collides with the programmer-mode note of another pad.
-PLAY_CHANNEL = 8
+# Play-area notes are translated onto their own MIDI channel (14), so a drum
+# note never collides with the programmer-mode note of another pad. Not
+# channel 9: a Set's own MIDI mappings on notes there took the drum notes.
+PLAY_CHANNEL = 13
 # Note-repeat pads: bottom row of the lower-right 4x4, playing the selected
 # sound through Live's Note Repeat at 1/8, 1/8T, 1/16, 1/32 (rates in beats).
 # Each uses its own channel (10-13): all four play the same note, and Live can

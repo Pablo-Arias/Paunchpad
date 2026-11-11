@@ -87,7 +87,7 @@ This list is updated as the project moves forward.
 | Shift + Micro Steps: every sound's sends (to the Drum Rack return chains) back to 0, latches cleared | 🧪 |
 | Probability view: per sound and per step, 8-level slider (12.5–100%, first row full = 50%), using Live 12 note probability | 🧪 |
 | In Velocity/Probability/Mutation: tap steps to select (the selected step flashes white every 125 ms), all 16 drum pads still select sounds, sound controls stay above the slider, and the slider follows the selected step | 🧪 |
-| Play-area notes sent on MIDI channel 9, so they never collide with pad notes | 🧪 |
+| Play-area notes sent on MIDI channel 14, so they never collide with pad notes (channel 9 is left free for the Set's own MIDI mappings) | 🧪 |
 
 ### Melodic sequencer (Push-style)
 | Feature | Status |
@@ -232,7 +232,7 @@ START_TRACKS = {'drum A': 1, 'drum B': 2, 'melodic A': 3, 'melodic B': 4, 'melod
    - Don't load the stock *Launchpad_Pro_MK3* script at the same time.
 
    Use the **MIDI** port, not the DAW port. In programmer mode the Launchpad only talks on the MIDI port. The dropdowns cut the names short ("Launchpad Pro M…"), so check the Ports list afterwards: the entry renamed "Paunchpad Input/Output (…)" must be the MIDI one.
-3. For the sequencers, their tracks should be MIDI tracks (a Drum Rack for the drum sequencers), with their MIDI input set to *All Channels*. Drum pads send on channel 9, and the repeat pads on channels 10–13.
+3. For the sequencers, their tracks should be MIDI tracks (a Drum Rack for the drum sequencers), with their MIDI input set to *All Channels*. Drum pads send on channel 14, the repeat pads on channels 10–13 and Note mode on channels 2–8. Channel 9 is left free: a MIDI mapping (Cmd+M) on a note on a channel the script uses takes that note, and Live lights the pad for the mapping instead.
 4. For low latency, use wired audio output with a 128-sample buffer. Bluetooth headphones add around 200 ms.
 
 To load changes after editing the script, set Control Surface to None and back to Paunchpad. The script unloads and re-imports all its files each time it's selected, because Live on its own keeps running the old code until you restart it. The exception is `__init__.py` itself, which Live only re-reads on restart, so changes to it need one Live restart. Log messages go to `~/Library/Preferences/Ableton/Live 12.x/Log.txt` (search for `Paunchpad`). Each load writes `Paunchpad: loaded (files modified <time>)`, so you can check which version is running.
@@ -709,7 +709,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 - **Steps** are positions from the clip's `loop_start`, spaced by the sync rate (default 1/16). The number of steps comes from the loop length, and the view shows 32 at a time (one page).
 - **Playhead** follows the clip's `playing_position`.
 - **Play area sound:**
-  - In record mode, each play-area pad is a `PlayableControl` in *playable and listenable* mode. Live's MIDI map translates the pad's note to the drum note on **channel 9** and passes it to the track, and the script also gets a copy to record the sound.
+  - In record mode, each play-area pad is a `PlayableControl` in *playable and listenable* mode. Live's MIDI map translates the pad's note to the drum note on **channel 14** and passes it to the track, and the script also gets a copy to record the sound.
   - With Record off, the pads are *listenable* only: no translation, so they don't reach the track and only select.
   - The separate channel matters. On channel 1, a translated drum note (for example 52) would clash with the pad that really sends note 52, and Live would send that pad's presses to the wrong place.
   - While a drum sequencer is shown, its track gets Live's hidden arm (`implicit_arm`, like Push; Live shows it as a dimmer red arm button) so it hears the pads that sound: the orange repeat pads always, the drum pads in record mode. It's removed when you leave, and a track armed by hand is left alone. The track's Monitor should be on Auto. A real arm was tried briefly (`21706df`) and reverted: the hidden arm works, the silent repeats had other causes (below). Like Ableton's own auto-arm, if something clears the implicit arm while the sequencer is shown, it's set again (from a task, since Live doesn't allow changes from inside a notification), and Log.txt says so.

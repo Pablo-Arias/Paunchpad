@@ -21,8 +21,10 @@ DRUM_START = 36
 # Played notes are translated to these MIDI channels (never the pads' own
 # programmer-mode notes). A note on several pads (overlapping rows) takes a
 # channel per copy: Live's MIDI map can route only one pad per note and channel.
-FIRST_CHANNEL = 8
-LAST_CHANNEL = 15
+# Channels 2-8 (at most 4 copies are needed, overlap 2): channel 9 is left
+# free, as a Set's own MIDI mappings may use notes on it.
+FIRST_CHANNEL = 1
+LAST_CHANNEL = 7
 
 BLACK = Rgb.BLACK.midi_value
 WHITE = Rgb.WHITE.midi_value

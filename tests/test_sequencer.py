@@ -328,8 +328,8 @@ tap(cs, 'cc', 10)
 check('Record toggles record mode, LED red', seq._record_mode and led.get('cc', 10).get(0) == 5, led.get('cc', 10))
 check('Record in sequencer does not start session record', not song.session_record)
 check('Record on: Track 1 armed', T0.implicit_arm is True)
-check('Record on: play pad sounds (note 36, channel 9, non-consuming)',
-      (pads[7][0]._msg_identifier, pads[7][0]._msg_channel, pads[7][0].script_forwarding) == (36, 8, ScriptForwarding.non_consuming),
+check('Record on: play pad sounds (note 36, channel 14, non-consuming)',
+      (pads[7][0]._msg_identifier, pads[7][0]._msg_channel, pads[7][0].script_forwarding) == (36, 13, ScriptForwarding.non_consuming),
       (pads[7][0]._msg_identifier, pads[7][0]._msg_channel, pads[7][0].script_forwarding))
 clip.playing_position = 1.1  # just after step 5 (beat 1.0)
 press(cs, 'note', pad(7, 1), 90); release(cs, 'note', pad(7, 1))

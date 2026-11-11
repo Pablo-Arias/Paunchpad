@@ -29,7 +29,7 @@ check('Shift + Note -> Note mode, Note button purple', cs._main_modes.selected_m
 check('plays the selected track, armed (hidden arm) while shown', nm._track is T[2] and T[2].implicit_arm and not T[2].arm)
 check('Chromatic, overlap 5: bottom row C2..G2, next row starts a 4th up', [nm._pad_pitch(7, c_) for c_ in range(8)] == list(range(48, 56))
       and nm._pad_pitch(6, 0) == 53, [nm._pad_pitch(6, c_) for c_ in range(8)])
-check('pads sound: translated to their note (off the pads\' own notes)', routes(7)[:3] == [(48, 8), (49, 8), (50, 8)], routes(7))
+check('pads sound: translated to their note (off the pads\' own notes)', routes(7)[:3] == [(48, 1), (49, 1), (50, 1)], routes(7))
 check('a note on two pads (overlap) takes a channel per copy', routes(7)[5][0] == routes(6)[0][0] == 53 and routes(7)[5][1] != routes(6)[0][1],
       (routes(7)[5], routes(6)[0]))
 check('colours: root purple, scale notes blue, others blank (C major)', [color(7, c_) for c_ in range(8)] == [PURPLE, 0, BLUE, 0, BLUE, BLUE, 0, BLUE],
@@ -41,7 +41,7 @@ check('...and goes back when released', color(7, 1) == 0)
 
 # Arrows
 tap(cs, 'cc', 80)
-check('Up: an octave up', nm._pad_pitch(7, 0) == 60 and routes(7)[0] == (60, 8), routes(7)[0])
+check('Up: an octave up', nm._pad_pitch(7, 0) == 60 and routes(7)[0] == (60, 1), routes(7)[0])
 tap(cs, 'cc', 70); tap(cs, 'cc', 70)
 check('Down twice: two octaves down', nm._pad_pitch(7, 0) == 36)
 tap(cs, 'cc', 92)
@@ -65,7 +65,7 @@ check('scale pads set Live\'s scale (Minor)', song.scale_name == 'Minor' and tup
 tap(cs, 'note', pad(7, 7))
 check('overlap row: Sequential', nm._overlap == 'sequential')
 press(cs, 'cc', SHIFT); tap(cs, 'cc', 94); release(cs, 'cc', SHIFT)
-check('Shift + Note again: back to playing', not nm._settings and routes(7)[0][1] == 8)
+check('Shift + Note again: back to playing', not nm._settings and routes(7)[0][1] == 1)
 song.scale_intervals = (0, 2, 3, 5, 7, 8, 10)
 scale_notes = [nm._pad_pitch(7, c_) for c_ in range(8)]
 check('Scale layout, sequential: bottom row = G minor from G2, then the octave', scale_notes == [55, 57, 58, 60, 62, 63, 65, 67], scale_notes)
