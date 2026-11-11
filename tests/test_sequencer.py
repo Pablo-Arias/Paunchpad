@@ -335,7 +335,9 @@ clip.playing_position = 1.1  # just after step 5 (beat 1.0)
 press(cs, 'note', pad(7, 1), 90); release(cs, 'note', pad(7, 1))
 rec = [n for n in clip._notes if n.pitch == 37]
 check('record: pad 37 lands on nearest step (beat 1.0) with velocity 90', [(n.start_time, n.velocity) for n in rec] == [(1.0, 90.0)], rec)
-check('record mode does not change selected sound', seq._selected_note == 38)
+check('record mode: the pad played becomes the selected sound (controls follow)', seq._selected_note == 37)
+check('record mode: the hit pad follows the played sound', pads[7][4]._msg_identifier == 37, pads[7][4]._msg_identifier)
+check('record mode: the played pad keeps sounding on channel 14', (pads[7][1]._msg_identifier, pads[7][1]._msg_channel) == (37, 13))
 clip.playing_position = 15.9  # nearest step wraps to 0
 press(cs, 'note', pad(7, 0), 70); release(cs, 'note', pad(7, 0))
 check('record near loop end wraps to step 1', (0.0, 36) in notes(), notes())

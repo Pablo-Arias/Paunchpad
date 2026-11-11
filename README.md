@@ -67,6 +67,7 @@ This list is updated as the project moves forward.
 | Play area plays sound on its track in record mode (the track gets Live's hidden arm while in the sequencer) | ✅ |
 | Repeats and recorded hits only reach the sequencer's track: other armed tracks listening to the Launchpad are disarmed while a drum sequencer is shown, and re-armed when you leave | 🧪 |
 | Record off: play-area pads are silent and only select the sound | 🧪 |
+| Record on: the last pad played becomes the selected sound, so the blue/red sound controls tweak it live | 🧪 |
 | Select a sound, then tap steps to place or remove it (grid shows only the selected sound) | ✅ |
 | Hold a pad + tap steps, or hold a step + tap pads, to assign notes | 🧪 |
 | White playhead | ✅ |
@@ -293,7 +294,7 @@ Press **Note** (drum sequencer A) or **Chord** (drum sequencer B) to enter, **Se
 
 | Control | Action |
 |---|---|
-| Play-area pad | Record off: selects the sound (white), silently. Record on: plays and records it |
+| Play-area pad | Record off: selects the sound (white), silently. Record on: plays and records it, and it becomes the selected sound, so the sound controls, throws and note repeat follow what you play |
 | Step (tap) | Toggle the selected sound on that step |
 | Hold pad + tap steps | Toggle that sound on those steps |
 | Hold step + tap pads | Toggle those sounds on that step (they show red while the step is held) |
@@ -769,12 +770,12 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 
 ## Testing
 
-`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **895 checks** in eight files:
+`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **897 checks** in eight files:
 
 | File | Covers | Checks |
 |---|---|---|
 | `test_session.py` | Session mode: clip and scene launch, navigation, overview, track select, Record Arm / Mute / Solo / Stop Clip, Volume / Pan / Sends / Device faders (velocity glide, micro values), transport, Shift functions | 99 |
-| `test_sequencer.py` | Drum sequencer: steps, pages, patterns, Pattern Settings, Velocity / Probability / Mutation / Micro Steps views, sound controls, note repeat, throw pads, mute, record mode, the hidden arm and other armed tracks, recording automation (touch, throws, Clear, hand moves, Duplicate, rainbow) | 299 |
+| `test_sequencer.py` | Drum sequencer: steps, pages, patterns, Pattern Settings, Velocity / Probability / Mutation / Micro Steps views, sound controls, note repeat, throw pads, mute, record mode, the hidden arm and other armed tracks, recording automation (touch, throws, Clear, hand moves, Duplicate, rainbow) | 301 |
 | `test_melodic.py` | Melodic sequencer: notes and lengths, pages (follow / pin, double-tap, loop any page, switching at the end of the playing page), Duplicate / Clear / Shift (randomise) + page, Pattern Settings (loop, rate, root, scale), octaves, Shift not left stuck | 212 |
 | `test_live_setup.py` | The five sequencers together: one track each, track locks (saved in the Set, moving tracks), selecting a track to relock, following the playing clip, a key change moving the playing clips' notes, the shared key kept across clips with their own key | 81 |
 | `test_config.py` | `Config.py`: both formats (one line per button, and (press, Shift) pairs), modes moved between buttons and Shift slots, a new sequencer, start tracks, a button left empty, mistakes skipped and logged, a broken config, the shipped defaults | 20 |

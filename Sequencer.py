@@ -822,6 +822,12 @@ class DrumSequencerComponent(Component):
         direction = -1 if (col - CONTROL_COLUMNS[0]) % 2 == 0 else 1
         return (index, direction) if index < NUM_CONTROLLED_PARAMETERS else (None, None)
 
+    def _update_repeat_pads(self):
+        for button in self.matrix:
+            row, col = button.coordinate
+            if self._pad_role(row, col) == 'repeat' and col == HIT_COLUMN and col not in self._held_repeat_pads:
+                button.identifier = self._selected_note
+
     def _update_pad_modes(self):
         for button in self.matrix:
             row, col = button.coordinate
@@ -974,6 +980,10 @@ class DrumSequencerComponent(Component):
         self._held_notes.append(note)
         if self._record_mode:
             self._record_note(note, velocity)
+            # The last pad played becomes the selected sound, so the sound controls
+            # (blue - / red +) and throws tweak what you're playing.
+            if note != self._selected_note:
+                self._select_note(note, playing=True)
         else:
             self._select_note(note)
 
@@ -1195,7 +1205,7 @@ class DrumSequencerComponent(Component):
         if note not in self._step_pitches(step):
             self._add_notes(step, [note], velocity=float(velocity))
 
-    def _select_note(self, note):
+    def _select_note(self, note, playing=False):
         self._selected_note = note
         rack = self._drum_rack
         if rack is not None:
@@ -1205,7 +1215,11 @@ class DrumSequencerComponent(Component):
         # Always (re)appoint, so tapping the selected pad brings the blue hand back to it.
         self._appoint_sound_device()
         self._focus_sound_device()
-        self._update_pad_modes()  # repeat pads play the selected sound
+        if playing:
+            # Only the repeat pads change: re-mapping a sounding drum pad could leave its note hanging.
+            self._update_repeat_pads()
+        else:
+            self._update_pad_modes()  # repeat pads play the selected sound
 
     # --- Sound controls (lower-right 4x4) ----------------------------------
 
