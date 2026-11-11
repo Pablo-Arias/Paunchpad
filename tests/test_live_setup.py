@@ -195,6 +195,20 @@ check('...a clip that isn\'t playing is left alone', pitches(idle_a) == [60, 62]
 check('...Live says what moved', 'playing clip' in c.messages[-1] or any('playing clip' in m for m in c.messages[-3:]), c.messages[-3:])
 tap(cs, 'note', pad(7, 1))                                           # scale Minor
 check('scale Major -> Minor: notes move by scale step (F# -> F, A stays... D minor)', pitches(playing_a) == [62, 65, 69], pitches(playing_a))
+H.tick(cs, 2)
+check('the shared key is kept in the Set (D Minor)', cs._key_settings.key == (2, 'Minor', True), cs._key_settings.key)
+tap(cs, 'cc', 97)                                                    # melodic B: Live 12 shows its clip's own key
+S.view.detail_clip = playing_b; S.root_note = 0; S.scale_name = 'Major'
+H.tick(cs, 2)
+check('opening melodic B, whose clip has its own key (C Major): the shared key is put back (D Minor)',
+      (S.root_note, S.scale_name, S.scale_mode) == (2, 'Minor', True), (S.root_note, S.scale_name, S.scale_mode))
+S.root_note = 5
+H.tick(cs, 2)
+check('the key changed in Live (same clip): it becomes the shared key', cs._key_settings.key == (5, 'Minor', True), cs._key_settings.key)
+S.root_note = 2
+H.tick(cs, 2)
+tap(cs, 'cc', 96)
+if cs._melodic_sequencers['custom']._view != 2: tap(cs, 'cc', 69)   # back to melodic A's Pattern Settings
 tap(cs, 'note', pad(7, 1))                                           # same scale again: Scale mode off
 check('tapping the selected scale again (Scale mode off) doesn\'t transpose', pitches(playing_a) == [62, 65, 69])
 S.root_note = 0; S.scale_name = 'Major'; S.scale_intervals = MAJOR; S.scale_mode = True

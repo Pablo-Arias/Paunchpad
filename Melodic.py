@@ -207,6 +207,27 @@ class KeySettings(object):
             listener()
         return shared
 
+    # The shared key itself. Live 12 keeps a key per clip, and Live's key follows
+    # the highlighted clip: opening another melodic sequencer highlights its clip,
+    # which brought that clip's old key back. So the shared key is kept here (in
+    # the Set) and put back on Live when that happens.
+    KEY_DATA_KEY = 'paunchpad_shared_key_value'
+
+    @property
+    def key(self):
+        """(root, scale name, Scale mode on), or None before the first one."""
+        try:
+            saved = json.loads(self._song.get_data(self.KEY_DATA_KEY, '') or 'null')
+            return (int(saved['root']) % 12, saved['scale'], bool(saved['on'])) if saved else None
+        except (AttributeError, RuntimeError, ValueError, TypeError, KeyError):
+            return None
+
+    def save_key(self, key):
+        try:
+            self._song.set_data(self.KEY_DATA_KEY, json.dumps({'root': key[0], 'scale': key[1], 'on': key[2]}))
+        except (AttributeError, RuntimeError) as e:
+            logger.info('Paunchpad key: could not save the shared key (%s)', e)
+
 
 def remap_pitch(pitch, old_root, old_scale, new_root, new_scale):
     """A pitch moved to a new key: by scale step when the scale changes (the 3rd

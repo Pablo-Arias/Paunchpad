@@ -23,7 +23,7 @@ from Launchpad_Pro_MK3.transport import TransportComponent
 from .Elements import Elements, SESSION_HEIGHT, SESSION_WIDTH
 from .Mixer import MixerComponent
 from .Sequencer import ACCENT_MAX, DrumSequencerComponent
-from .Melodic import KeySettings, MelodicSequencerComponent, transpose_clip_key
+from .Melodic import NOTE_NAMES, KeySettings, MelodicSequencerComponent, transpose_clip_key
 from .Custom import CustomModeComponent
 from .Lfo import DB_CEILING, DB_SWING, SWING_PERCENT, LfoModeComponent
 from .NoteMode import NoteModeComponent
@@ -377,6 +377,16 @@ class Paunchpad(ControlSurface):
         # for convenience (and the tests).
         self._sequencer = self._drum_sequencers.get('note') or next(iter(self._drum_sequencers.values()), None)
         self._melodic = self._melodic_sequencers.get('custom') or next(iter(self._melodic_sequencers.values()), None)
+        self._key_clip = self.song.view.detail_clip   # the clip shown at the last key sync
+        self._key_notified = False
+        self._key_sync_task = self._tasks.add(task.run(self._sync_shared_key))
+        self._key_sync_task.kill()
+        self.__on_detail_clip_changed.subject = self.song.view
+        for listener in (self.__on_root_note_changed, self.__on_scale_name_changed, self.__on_scale_mode_changed):
+            try:
+                listener.subject = self.song
+            except Exception:
+                pass  # Live without song scales
 
     def _create_drum_sequencer(self, mode, track_index):
         sequencer = DrumSequencerComponent(
@@ -601,6 +611,57 @@ class Paunchpad(ControlSurface):
             # Shift modes share their button with a sequencer, whose "off" colour is
             # sent last: light the button in the mode's colour afterwards.
             self._tasks.add(task.run(self._light_shifted_mode_button))
+        if mode in self._melodic_sequencers:
+            self._key_sync_task.restart()
+
+    # --- The shared key of the melodic sequencers ---------------------------
+    # Live 12 keeps a key per clip, and Live's key follows the clip shown: opening
+    # another melodic sequencer shows its clip, which brought that clip's old key
+    # back. So the shared key is kept in the Set (KeySettings.key): a key change on
+    # the clip shown (on the Launchpad or in Live) becomes the shared key, and when
+    # a melodic sequencer is shown with another key, the shared key is put back.
+
+    @listens('root_note')
+    def __on_root_note_changed(self):
+        self._key_notified = True
+        self._key_sync_task.restart()
+
+    @listens('scale_name')
+    def __on_scale_name_changed(self):
+        self._key_notified = True
+        self._key_sync_task.restart()
+
+    @listens('scale_mode')
+    def __on_scale_mode_changed(self):
+        self._key_notified = True
+        self._key_sync_task.restart()
+
+    @listens('detail_clip')
+    def __on_detail_clip_changed(self):
+        self._key_sync_task.restart()
+
+    def _sync_shared_key(self):
+        # Deferred (Live refuses changes from a notification); by now a new clip
+        # shown and its key have both arrived, in whichever order.
+        settings = self._key_settings
+        song = self.song
+        clip = song.view.detail_clip
+        live_key = (getattr(song, 'root_note', 0), getattr(song, 'scale_name', ''), bool(getattr(song, 'scale_mode', False)))
+        shared_key = settings.key
+        clip_changed, key_notified = clip != self._key_clip, self._key_notified
+        self._key_clip, self._key_notified = clip, False
+        if not settings.shared:
+            return
+        if shared_key is None or (key_notified and not clip_changed):
+            if live_key != shared_key:
+                settings.save_key(live_key)
+        elif live_key != shared_key and self._main_modes.selected_mode in self._melodic_sequencers:
+            try:
+                song.root_note, song.scale_name, song.scale_mode = shared_key
+                logger.info('Paunchpad key: shared key %s %s put back on Live (the clip shown had %s %s)',
+                            NOTE_NAMES[shared_key[0]], shared_key[1], NOTE_NAMES[live_key[0]], live_key[1])
+            except (RuntimeError, ValueError, TypeError) as e:
+                logger.info('Paunchpad key: could not put the shared key back on Live (%s)', e)
 
     def _light_shifted_mode_button(self):
         mode = self._main_modes.selected_mode
