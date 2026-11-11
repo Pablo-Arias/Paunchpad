@@ -830,10 +830,32 @@ seq.accent_max = 0.05
 press(cs, 'cc', 59, dt=1.0); press(cs, 'note', pad(7, 0), 127); release(cs, 'note', pad(7, 0)); release(cs, 'cc', 59)
 check('accent depth 5% (Config.py): a hard hit moves notes 5% at most', all(95 <= v <= 105 for v in all_vel())
       and mean(vel(t) for t in ANDS) > mean(vel(t) for t in (0.0,) + BEATS) and '+-5%' in c.messages[-1], (all_vel(), c.messages[-1:]))
+playing_before = (vclip.is_playing, vclip.playing_position)
+vclip.is_playing, vclip.playing_position = True, 0.3              # inside the note at 0.25
+v_sounding, v_other = vel(0.25), vel(0.5)
+press(cs, 'cc', 59, dt=1.0); press(cs, 'note', pad(7, 0), 127); release(cs, 'note', pad(7, 0)); release(cs, 'cc', 59)
+check('accents while playing: the sounding note keeps its velocity for now',
+      vel(0.25) == v_sounding and vel(0.5) != v_other, (vel(0.25), v_sounding, vel(0.5), v_other))
+H.tick(cs, 5)
+check('...and gets its new velocity once it has ended', vel(0.25) != v_sounding, vel(0.25))
+vclip.is_playing, vclip.playing_position = playing_before
 press(cs, 'cc', 59, dt=1.0); press(cs, 'note', pad(7, 3), 127); release(cs, 'note', pad(7, 3)); release(cs, 'cc', 59)
 check('a sound with no notes: Live says so', 'no notes in this pattern' in c.messages[-1], c.messages[-1:])
 check('...still in the Steps view after all these accents', seq._view == 1, seq._view)
 seq.accent_max = 0.17
+# Mutation + drum pad: velocity ranges (Live's velocity deviation) for that sound, like Velocity + pad
+def dev(t): return [n.velocity_deviation for n in vclip._notes if n.pitch == 36 and abs(n.start_time - t) < 1e-6][0]
+vel_before = all_vel()
+press(cs, 'cc', 39, dt=1.0); press(cs, 'note', pad(7, 0), 127); release(cs, 'note', pad(7, 0))
+check('Mutation + pad (hard): off-beats get the widest velocity ranges, beats little',
+      -dev(0.0) < 15 and min(-dev(t) for t in ANDS) > max(-dev(t) for t in BEATS) and all(-100 <= dev(t) <= 0 for t in ANDS + BEATS + OTHERS),
+      [dev(t) for t in (0.0,) + BEATS + ANDS + OTHERS])
+check('...velocities untouched', all_vel() == vel_before)
+check('...Live says what happened', 'Bass Drum velocity ranges: off-beat accents' in c.messages[-1] or 'velocity ranges: off-beat accents' in c.messages[-1], c.messages[-1:])
+press(cs, 'note', pad(7, 0), 127, dt=0.5); release(cs, 'note', pad(7, 0)); release(cs, 'cc', 39)
+check('a second tap 0.5 s later: the down-beats get the ranges instead', min(-dev(t) for t in BEATS) > max(-dev(t) for t in ANDS),
+      [dev(t) for t in (0.0,) + BEATS + ANDS])
+check('...still in the Steps view (Mutation held as a modifier)', seq._view == 1, seq._view)
 tap(cs, 'cc', 59)
 check('a tap on Velocity on its own opens the Velocity view', seq._view == 3, seq._view)
 tap(cs, 'cc', 79)                                              # back to the Steps view

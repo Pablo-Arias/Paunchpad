@@ -53,6 +53,8 @@ DOUBLE_TAP_TIME = 0.4
 # 1 - ACCENT_RANDOM of the move; the rest is each note's own random part (up or
 # down), so notes on the same kind of beat come out different.
 ACCENT_MAX = 0.25
+# After a sounding note ends, a little later its new accent velocity is written (s).
+ACCENT_LATER_MARGIN = 0.02
 ACCENT_RANDOM = 0.4
 # A second tap on the same pad within this many seconds: down-beat accents.
 ACCENT_DOUBLE_TAP_TIME = 0.6
@@ -311,7 +313,7 @@ class DrumSequencerComponent(Component):
         self._held_since = {}         # step -> when its pad was pressed
         self._random = random.Random()
         self.accent_max = ACCENT_MAX      # set by the script from Config.py
-        self._last_accent = None      # (note, time): for a double tap
+        self._last_accent = None      # (view, note, time): for a double tap
         self._view_button_used = False    # a Velocity... button held as a modifier (the view stays)
         self._accent_bases = {}       # note -> (clip, its usual velocity, its velocities after the last tap)
         self._pressed_steps = {}      # pad (row, col) -> the step it was pressed on
@@ -964,10 +966,11 @@ class DrumSequencerComponent(Component):
             self._toggle_mute(note)
             self._mute_combo_used = True
             return
-        if self.view_buttons[VELOCITY].is_pressed:
-            self._view_button_used = True
-            self._accent_velocities(note, velocity)
-            return
+        for view in (VELOCITY, MUTATION):
+            if self.view_buttons[view].is_pressed:
+                self._view_button_used = True
+                self._accent_sound(note, velocity, view)
+                return
         if self._held_steps and self._view == STEPS:
             step = self._held_steps[0]
             self._toggle_notes(step, [note])
@@ -1139,16 +1142,17 @@ class DrumSequencerComponent(Component):
         self._show_message('Paunchpad: all sends reset to 0 (%d sounds)' % sounds)
         self._update_leds()
 
-    def _accent_velocities(self, note, hit_velocity):
-        """Velocity + drum pad: new velocities for that sound across the pattern.
-        One tap: accents on the off-beats; a second tap soon after: on the
-        down-beats. Stronger the harder the pad is hit (up to +-accent_max)."""
+    def _accent_sound(self, note, hit_velocity, view):
+        """Velocity / Mutation + drum pad: new velocities / velocity ranges for that
+        sound across the pattern. One tap: accents on the off-beats; a second tap
+        soon after: on the down-beats. Stronger the harder the pad is hit (velocity:
+        up to +-accent_max; mutation: ranges up to MAX_MUTATION)."""
         clip = self._clip
         if not liveobj_valid(clip):
             return
         now = self._clock()
         last = self._last_accent
-        double = last is not None and last[0] == note and now - last[1] <= ACCENT_DOUBLE_TAP_TIME
+        double = last is not None and last[:2] == (view, note) and now - last[2] <= ACCENT_DOUBLE_TAP_TIME
         mode = 'down-beat' if double else 'off-beat'
         start = self._pattern_start()
         notes = clip.get_notes_extended(note, 1, start, self._num_steps() * self.step_length)
@@ -1156,28 +1160,63 @@ class DrumSequencerComponent(Component):
         if not notes:
             self._show_message('Paunchpad: %s has no notes in this pattern to accent' % name)
             return
-        # The sound's usual velocity: kept from the last tap while its notes are as
-        # that tap left them (so taps don't drift), else the median of its notes.
-        current = tuple(sorted((n.start_time, n.velocity) for n in notes))
-        kept = self._accent_bases.get(note)
-        if kept is not None and kept[0] == clip and kept[2] == current:
-            base = kept[1]
-        else:
-            velocities = sorted(n.velocity for n in notes)
-            base = velocities[len(velocities) // 2]
-        self._last_accent = (note, now)
+        if view == VELOCITY:
+            # The sound's usual velocity: kept from the last tap while its notes are as
+            # that tap left them (so taps don't drift), else the median of its notes.
+            current = tuple(sorted((n.start_time, n.velocity) for n in notes))
+            kept = self._accent_bases.get(note)
+            if kept is not None and kept[0] == clip and kept[2] == current:
+                base = kept[1]
+            else:
+                velocities = sorted(n.velocity for n in notes)
+                base = velocities[len(velocities) // 2]
+        self._last_accent = (view, note, now)
         strength = hit_strength(hit_velocity)
         bar = 4.0 * self.song.signature_numerator / self.song.signature_denominator
+        attribute = 'velocity' if view == VELOCITY else 'velocity_deviation'
+        # A note that's sounding keeps its value until it ends, then gets its new one:
+        # changing a note while it plays can make Live cut it (heard as a click).
+        position = clip.playing_position if clip.is_playing else None
+        later = {}
+        values = {}
         for n in notes:
-            n.velocity = accented_velocity(base, accent_place(n.start_time - start, bar), mode, strength, self._random,
-                                           self.accent_max)
+            place = accent_place(n.start_time - start, bar)
+            if view == VELOCITY:
+                value = accented_velocity(base, place, mode, strength, self._random, self.accent_max)
+            else:
+                # As the melodic sequencer's Mutation + page pad: none at weight 0, the most at 1.
+                value = -float(round(MAX_MUTATION * strength * ACCENT_WEIGHTS[mode][place] * self._random.uniform(0.6, 1.0)))
+            values[n.start_time] = value
+            if position is not None and n.start_time <= position < n.start_time + n.duration:
+                later[n.start_time] = n.start_time + n.duration - position
+            else:
+                setattr(n, attribute, value)
         clip.apply_note_modifications(notes)
-        self._accent_bases[note] = (clip, base, tuple(sorted((n.start_time, n.velocity) for n in notes)))
+        for start_time, beats_left in later.items():
+            self._apply_later(clip, note, start_time, attribute, values[start_time],
+                              beats_left * 60.0 / self.song.tempo + ACCENT_LATER_MARGIN)
+        if view == VELOCITY:
+            self._accent_bases[note] = (clip, base, tuple(sorted(values.items())))
         self._refresh_notes()
-        self._show_message('Paunchpad: %s velocities: %s accents, +-%d%% (hit %d)%s' % (
-            name, mode, round(self.accent_max * strength * 100), hit_velocity,
-            '' if double else ' - tap again within 0.6 s for down-beat accents'))
-        logger.info('Paunchpad velocity accents: %s, %s, base %d, strength %.2f, %d notes', name, mode, base, strength, len(notes))
+        again = '' if double else ' - tap again within 0.6 s for down-beat accents'
+        if view == VELOCITY:
+            what = 'velocities: %s accents, +-%d%%' % (mode, round(self.accent_max * strength * 100))
+        else:
+            ranges = [-v for v in values.values()]
+            what = 'velocity ranges: %s accents, %d-%d' % (mode, min(ranges), max(ranges))
+        self._show_message('Paunchpad: %s %s (hit %d)%s' % (name, what, hit_velocity, again))
+        logger.info('Paunchpad %s accents: %s, %s, strength %.2f, %d notes', attribute, name, mode, strength, len(notes))
+
+    def _apply_later(self, clip, pitch, start_time, attribute, value, seconds):
+        def apply():
+            if not liveobj_valid(clip):
+                return
+            notes = clip.get_notes_extended(pitch, 1, start_time - TIME_EPSILON, 2 * TIME_EPSILON)
+            if len(notes):
+                for n in notes:
+                    setattr(n, attribute, value)
+                clip.apply_note_modifications(notes)
+        self._tasks.add(task.sequence(task.wait(seconds), task.run(apply)))
 
     def _sound_name(self, note):
         rack = self._drum_rack
