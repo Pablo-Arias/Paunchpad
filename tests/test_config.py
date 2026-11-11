@@ -90,18 +90,18 @@ tap(cs, 'cc', 93)
 
 # Numbers in Config.py: VELOCITY_ACCENT_PERCENT (drum velocity accents)
 import Paunchpad.Config as Config
-check('Config.py: VELOCITY_ACCENT_PERCENT = 17, used by the drum and melodic sequencers', Config.VELOCITY_ACCENT_PERCENT == 17
-      and all(abs(d.accent_max - 0.17) < 1e-9 for d in cs._melodic_sequencers.values())
-      and all(abs(d.accent_max - 0.17) < 1e-9 for d in cs._drum_sequencers.values()))
+check('Config.py: VELOCITY_ACCENT_PERCENT = 25, used by the drum and melodic sequencers', Config.VELOCITY_ACCENT_PERCENT == 25
+      and all(abs(d.accent_max - 0.25) < 1e-9 for d in cs._melodic_sequencers.values())
+      and all(abs(d.accent_max - 0.25) < 1e-9 for d in cs._drum_sequencers.values()))
 Config.VELOCITY_ACCENT_PERCENT = 5
 cs.disconnect(); cs, song, c = H.make()
 check('...set to 5: notes move 5% at most', all(abs(d.accent_max - 0.05) < 1e-9 for d in cs._drum_sequencers.values()))
 Config.VELOCITY_ACCENT_PERCENT = 500
 warnings_before = len(Collect.records)
 cs.disconnect(); cs, song, c = H.make()
-check('...out of range (500): explained in Log.txt, 17 used', all(abs(d.accent_max - 0.17) < 1e-9 for d in cs._drum_sequencers.values())
+check('...out of range (500): explained in Log.txt, 25 used', all(abs(d.accent_max - 0.25) < 1e-9 for d in cs._drum_sequencers.values())
       and any('VELOCITY_ACCENT_PERCENT' in r for r in Collect.records[warnings_before:]), Collect.records[warnings_before:][:1])
-Config.VELOCITY_ACCENT_PERCENT = 17
+Config.VELOCITY_ACCENT_PERCENT = 25
 cs.disconnect()
 
 print('\npassed %d/%d' % (sum(results), len(results)))

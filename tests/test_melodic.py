@@ -476,7 +476,7 @@ check('Velocity + page pad from the Steps view: the view and the page shown stay
 press(cs, 'cc', 60); tap(cs, 'cc', 59); release(cs, 'cc', 60)
 check('Clear + Velocity: the view stays too', mel._view == view_before, mel._view)
 # Velocity + page pad: accents, as the drum sequencer's (+-10% here, the harder the hit the deeper)
-check('Velocity accents: 17% by default (Config.py)', abs(mel.accent_max - 0.17) < 1e-9, mel.accent_max)
+check('Velocity accents: 25% by default (Config.py)', abs(mel.accent_max - 0.25) < 1e-9, mel.accent_max)
 mel.accent_max = 0.1                                # the checks below are worked out for 10%
 press(cs, 'cc', 59); press(cs, 'note', pad(7, 0), 127); release(cs, 'note', pad(7, 0)); release(cs, 'cc', 59)
 def pv(times): return [n.velocity for t, p_, n in page_notes() if t in times]

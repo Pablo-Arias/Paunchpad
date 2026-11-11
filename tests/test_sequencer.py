@@ -800,7 +800,7 @@ others_before = sorted((n.pitch, n.start_time, n.velocity) for n in vclip._notes
 def vel(t): return [n.velocity for n in vclip._notes if n.pitch == 36 and abs(n.start_time - t) < 1e-6][0]
 ANDS, BEATS, OTHERS = (0.5, 1.5, 2.5, 3.5), (1.0, 2.0, 3.0), (0.25, 0.75, 1.25, 1.75, 2.25, 2.75, 3.25, 3.75)
 def all_vel(): return [vel(i * 0.25) for i in range(16)]
-check('the accent depth is 17% by default (Config.py)', abs(seq.accent_max - 0.17) < 1e-9, seq.accent_max)
+check('the accent depth is 25% by default (Config.py)', abs(seq.accent_max - 0.25) < 1e-9, seq.accent_max)
 seq.accent_max = 0.1                                # the checks below are worked out for 10%
 tap(cs, 'cc', 79)                                              # the Steps view
 press(cs, 'cc', 59); press(cs, 'note', pad(7, 0), 127); release(cs, 'note', pad(7, 0))

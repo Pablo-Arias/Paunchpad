@@ -82,7 +82,7 @@ This list is updated as the project moves forward.
 | Patterns view: select/launch · Shift + pattern selects without launching · Clear/Duplicate patterns | 🧪 |
 | Pattern Settings view: sync rate (1/4 … 1/32T) and pattern end point | 🧪 |
 | Velocity view: per sound and per step, 8-level slider (16 … 127) on the lower-right, below the sound controls, lit in the track colour | 🧪 |
-| Velocity accents: hold Velocity + tap a drum pad = new velocities for that sound, accents on the off-beats; tap twice within 0.6 s = on the down-beats; the harder the hit, the deeper (at most ±17%, `Config.py`) | 🧪 |
+| Velocity accents: hold Velocity + tap a drum pad = new velocities for that sound, accents on the off-beats; tap twice within 0.6 s = on the down-beats; the harder the hit, the deeper (at most ±25%, `Config.py`) | 🧪 |
 | Mutation view: per sound and per step, 8 levels of random velocity (Live 12 velocity range: level 1 = none, level 8 = up to 100 softer) | 🧪 |
 | Micro Steps view: per sound and per step, 6 positions inside the step (as on the LPP MK3) on the first 6 slider pads | 🧪 |
 | Shift + Micro Steps: every sound's sends (to the Drum Rack return chains) back to 0, latches cleared | 🧪 |
@@ -107,7 +107,7 @@ This list is updated as the project moves forward.
 | Changing the looped pages while the clip plays switches at the end of the page that's playing (not after the whole old loop) | 🧪 |
 | Shift + loop pad = randomise that page: random notes from the rows shown (Live's scale), one per step at most; hit harder for more notes | ✅ |
 | Right column as in the drum sequencer (LPP MK3): 1 Patterns (the selected track's first 8 slots: select/launch, Shift = select only, Clear/Duplicate), 2 Steps, 3 Pattern Settings (32 steps = loop end, rate row 1/4 … 1/32T keeping the step count), 4 Velocity, 5 Probability, 6 Mutation, 7 Micro Steps (6 positions per step; Clear + Micro Steps = back on the grid) | 🧪 |
-| Velocity / Probability / Mutation views: one 7-level slider per step (a chord's notes together), the page row at the bottom as in the Steps view · hold Velocity + page pad = velocity accents ±17% (twice: down-beats) · hold Probability + page pad = new chances, higher the harder the hit (twice: down-beats kept at 100%) · hold Mutation + page pad = velocity ranges on the off-beats (twice: down-beats) · none of these change the view · Clear + the view button = reset the page · notes that may not play pulse in the Steps view | 🧪 |
+| Velocity / Probability / Mutation views: one 7-level slider per step (a chord's notes together), the page row at the bottom as in the Steps view · hold Velocity + page pad = velocity accents ±25% (twice: down-beats) · hold Probability + page pad = new chances, higher the harder the hit (twice: down-beats kept at 100%) · hold Mutation + page pad = velocity ranges on the off-beats (twice: down-beats) · none of these change the view · Clear + the view button = reset the page · notes that may not play pulse in the Steps view | 🧪 |
 | Green playhead column (white over notes), view follows the playhead · Play launches/stops the clip | 🧪 |
 | Pattern Settings: choose the root note (piano keyboard, rows 6–7) and the scale (row 8: 35 scales, modes first, 8 at a time: Left / Right turn the page, Shift = the next 8; tap the selected scale again = chromatic). Sets Live's key/scale and shows it in Live's status bar | 🧪 |
 | Changing the key or scale there moves the notes of the clips playing on every melodic sequencer's track to the new key (root: nearest interval; scale: by scale step) | 🧪 |
@@ -211,7 +211,7 @@ START_TRACKS = {'drum A': 1, 'drum B': 2, 'melodic A': 3, 'melodic B': 4, 'melod
   ```
 - **Automation Arm:** `KEEP_AUTOMATION_ARM_OFF = True` keeps Live's Automation Arm off (Paunchpad switches it off and says so), so while Live records, only Paunchpad's own recorder writes automation: the drum sequencer's sound controls and throws you touch (Shift + Record). The LFOs, the mouse and anything else moving at the same time are never recorded. `False` gives Live's Automation Arm back.
 - **Melodic sequencers' key:** `SHARED_KEY = True`: one key (Live's) for all; `False`: each its own root and scale. Also switchable in Pattern Settings (see *Scales*).
-- **Velocity accents** (drum: Velocity + drum pad; melodic: Velocity + page pad): `VELOCITY_ACCENT_PERCENT = 17`, the most a note's velocity moves up or down, in % of the usual velocity, on the hardest hit.
+- **Velocity accents** (drum: Velocity + drum pad; melodic: Velocity + page pad): `VELOCITY_ACCENT_PERCENT = 25`, the most a note's velocity moves up or down, in % of the usual velocity, on the hardest hit.
   A value out of range (swing 0–60 dB, ceiling −70 to +6 dB, 0–100 %) is logged as `Paunchpad config` and the default is used.
 - Pressing Note mode's button again opens its settings, whichever button it's on. Modes on a Shift slot light their button in their colour while on (Note mode purple, Custom mode blue, sequencers white).
 
@@ -341,18 +341,18 @@ The slider shows and sets the value of the **selected sound's note on the select
 
 #### Velocity accents (Velocity + drum pad)
 
-Adds life to a sound: **hold Velocity** (right column, button 4) and **tap a drum pad**. Every note of that sound in the pattern gets a new velocity: up on the accents, down on the weakest places, never more than **±17%** from the sound's usual velocity.
+Adds life to a sound: **hold Velocity** (right column, button 4) and **tap a drum pad**. Every note of that sound in the pattern gets a new velocity: up on the accents, down on the weakest places, never more than **±25%** from the sound's usual velocity.
 
 | Gesture | Accents on | Up | Down |
 |---|---|---|---|
 | Velocity + tap a pad | **Off-beats**: the "and" between beats (0.5, 1.5, 2.5, 3.5 in a 4/4 bar) | the off-beats | the beats the most, the other 16ths a little |
 | Velocity + tap the same pad **twice within 0.6 s** | **Down-beats**: every beat, the bar's first beat the most | beat 1 of the bar, then the other beats | the other 16ths, then the off-beats a little |
 
-- **How hard you hit = how deep.** The same curve as the melodic sequencer's randomise (`RANDOM_CURVE`): a soft hit (velocity 40) moves notes by ±2% at most, a medium one (90) by about ±8%, the hardest (127) by up to **±17%**.
-- **The depth is yours:** `VELOCITY_ACCENT_PERCENT = 17` in `Config.py` (0 to 100; a value out of range is logged and 10 is used).
+- **How hard you hit = how deep.** The same curve as the melodic sequencer's randomise (`RANDOM_CURVE`): a soft hit (velocity 40) moves notes by ±3% at most, a medium one (90) by about ±12%, the hardest (127) by up to **±25%**.
+- **The depth is yours:** `VELOCITY_ACCENT_PERCENT = 25` in `Config.py` (0 to 100; a value out of range is logged and 25 is used).
 - **Tap after tap, no drift:** the sound keeps its usual velocity (the median of its notes at the first tap) as long as its notes are as the last tap left them, so every tap re-draws the accents around the same level. Edit the velocities by hand, and the next tap starts from their new median.
 - **Accents plus randomness:** 60% of each note's move follows its place's weight (`ACCENT_WEIGHTS` in `Sequencer.py`: 1 = all the way up, 0 = all the way down, × a random 0.6–1); the other 40% (`ACCENT_RANDOM`) is the note's own random part, up or down. So notes on the same kind of beat come out different (four off-beat hi-hats: 104, 110, 97, 108 rather than all 108), the accents still stand out on average, and nothing goes beyond the ± depth.
-- Live's status bar says what happened: `Bass Drum velocities: off-beat accents, +-17% (hit 127) - tap again within 0.6 s for down-beat accents`. A sound with no notes in the pattern says so.
+- Live's status bar says what happened: `Bass Drum velocities: off-beat accents, +-25% (hit 127) - tap again within 0.6 s for down-beat accents`. A sound with no notes in the pattern says so.
 - **The view doesn't change:** holding Velocity for the accents keeps the view you're in (Steps, say). A tap on Velocity on its own opens the Velocity view (when you let go), to see and fine-tune each note. The same goes for Probability, Mutation and Micro Steps: they open on release.
 
 #### Recording automation
@@ -472,7 +472,7 @@ The same values as the drum sequencer's views, for melodic notes: **velocity**, 
 
 | Gesture | Does | Twice within 0.6 s |
 |---|---|---|
-| Velocity + page pad | **Velocity accents**, exactly as the drum sequencer's: accents up, weakest places down, **±17%** at most (`VELOCITY_ACCENT_PERCENT` in `Config.py`), the harder you hit the deeper. The page's usual velocity (median) is kept between taps, so they don't drift | Accents on the down-beats (the bar's first beat the most) instead of the off-beats |
+| Velocity + page pad | **Velocity accents**, exactly as the drum sequencer's: accents up, weakest places down, **±25%** at most (`VELOCITY_ACCENT_PERCENT` in `Config.py`), the harder you hit the deeper. The page's usual velocity (median) is kept between taps, so they don't drift | Accents on the down-beats (the bar's first beat the most) instead of the off-beats |
 | Probability + page pad | New chances for the page's notes: **the harder you hit, the higher the chances** (soft ≈ 10–40%, medium ≈ 40–70%, hard ≈ 75–100%, at random) | The down-beats keep a 100% chance: the groove stays, the rest thins |
 | Mutation + page pad | Velocity ranges on the accents: the most on the off-beats (up to 100 on a hard hit), little on the beats, the harder you hit the deeper | The most on the down-beats instead |
 | **Clear + Velocity / Probability / Mutation** | Resets that value on the page shown: velocity 100, chance 100%, no range (the view stays) | |

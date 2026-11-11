@@ -52,7 +52,7 @@ DOUBLE_TAP_TIME = 0.4
 # -100% (weight 0) to +100% (weight 1) of that, times a random 0.6-1, for
 # 1 - ACCENT_RANDOM of the move; the rest is each note's own random part (up or
 # down), so notes on the same kind of beat come out different.
-ACCENT_MAX = 0.17
+ACCENT_MAX = 0.25
 ACCENT_RANDOM = 0.4
 # A second tap on the same pad within this many seconds: down-beat accents.
 ACCENT_DOUBLE_TAP_TIME = 0.6

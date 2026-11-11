@@ -57,7 +57,7 @@ LFO_SWING_PERCENT = 15    # % of the control's value, below and above
 # Velocity + page pad): the most a note's velocity moves, up (accents) or down
 # (the weakest places), in % of the usual velocity, when the pad is hit as hard
 # as possible (softer hits, less).
-VELOCITY_ACCENT_PERCENT = 17
+VELOCITY_ACCENT_PERCENT = 25
 
 # Melodic sequencers: True = they all share one key (Live's): changing the root
 # or scale in one moves every melodic sequencer's playing clip. False = each has
