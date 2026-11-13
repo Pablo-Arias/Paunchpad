@@ -183,26 +183,38 @@ So for a live set, put the two drum tracks (MIDI tracks with a Drum Rack) first 
 
 ### Choosing what each button opens (`Config.py`)
 
-Any mode can go on any top-row button, as a press or with Shift. Edit `Config.py` (plain text): one line per button and one per **Shift +** button. Then reload the script (Control Surface → None → Paunchpad):
+Any mode can go on any top-row button, as a press or with Shift. Edit `Config.py` (plain text): one line per button and one per **Shift +** button. Then reload the script (Control Surface → None → Paunchpad).
+
+**As shipped: one button per track.** The seven top-row buttons other than Session each open the sequencer of one track, and that sequencer stays on its track:
+
+| ◀ | ▶ | Session | Note | Chord | Custom | Sequencer | Projects |
+|---|---|---|---|---|---|---|---|
+| drum A · track 1 | drum B · track 2 | the clips | melodic A · track 4 | melodic B · track 5 | melodic C · track 6 | melodic D · track 7 | melodic E · track 8 |
 
 ```python
 BUTTONS = {
-    'Note':              'drum A',
+    'Left':              'drum A',
+    'Right':             'drum B',
+    'Note':              'melodic A',
     'Shift + Note':      'note mode',
-    'Chord':             'drum B',
+    'Chord':             'melodic B',
     'Shift + Chord':     None,
-    'Custom':            'melodic A',
+    'Custom':            'melodic C',
     'Shift + Custom':    'custom mode',
-    'Sequencer':         'melodic B',
+    'Sequencer':         'melodic D',
     'Shift + Sequencer': 'lfo mode',
-    'Projects':          'melodic C',
+    'Projects':          'melodic E',
     'Shift + Projects':  None,
 }
-START_TRACKS = {'drum A': 1, 'drum B': 2, 'melodic A': 3, 'melodic B': 4, 'melodic C': 5}
+START_TRACKS = {'drum A': 1, 'drum B': 2, 'melodic A': 4, 'melodic B': 5, 'melodic C': 6, 'melodic D': 7, 'melodic E': 8}
+SEQUENCERS_FOLLOW_SELECTION = False
 ```
 
+- **◀ ▶ as mode buttons:** with a mode on `'Left'` / `'Right'`, everything the arrows did moves to **Shift + ◀ ▶**: moving the session box (and the overview's pages), the previous / next device, the melodic sequencer's pages and scale pages, the drum sequencer's drum pads, Note mode. The drum sequencer's pages of long loops (Shift + ◀ ▶ before) go to **Shift + ▲ ▼**. `'Shift + Left'` / `'Shift + Right'` take no mode. Leave `'Left'` / `'Right'` out of `BUTTONS` and the arrows work as arrows, as before (the classic layout: Note = drum A, Chord = drum B, Custom / Sequencer / Projects = melodic A / B / C; it's `TopRow.CLASSIC_TOP_ROW`).
+- **SEQUENCERS_FOLLOW_SELECTION:** `False` (shipped) keeps each sequencer on its `START_TRACKS` track: selecting another track in Live doesn't move it (a melodic sequencer still follows the clip slot you select on its own track). `True`: selecting a track while a sequencer is shown moves the sequencer there, and that's saved in the Set (see *Track lock*).
+
 - **Modes:** `'drum A'`, `'drum B'` (drum sequencers), `'melodic A'`, `'melodic B'`, `'melodic C'` (melodic sequencers), `'note mode'`, `'custom mode'`, `'lfo mode'`, or `None`. Any other name after `drum` or `melodic` (`'drum C'`, `'melodic bass'`) creates an extra sequencer, with its own track, pattern and view.
-- **START_TRACKS:** the track each sequencer starts on (1 = first). Selecting a track while a sequencer is shown still moves it, and that's saved in the Set. A drum sequencer not listed starts on Track 1; a melodic one on the selected track.
+- **START_TRACKS:** the track of each sequencer (1 = first). With `SEQUENCERS_FOLLOW_SELECTION = True`, selecting a track while a sequencer is shown moves it, and that's saved in the Set. A drum sequencer not listed starts on Track 1; a melodic one on the selected track.
 - Each mode goes on one button only; Session always shows the clips. A sequencer's saved track goes with its **name** (the first five keep the lock names used before `Config.py`, so existing Sets keep working).
 - Mistakes are skipped, not fatal: Live's `Log.txt` explains them (search for `Paunchpad config`). If `Config.py` can't be read at all, the default layout above applies (`TopRow.DEFAULT_TOP_ROW`). The earlier format, `TOP_ROW = {'Note': ('drum A', 'note mode'), …}` with (press, Shift + press) per button, still works.
 - **LFO mode's swings** (at full depth; half depth swings half as far):
@@ -253,7 +265,7 @@ Button names follow the labels printed on the Launchpad Pro MK3.
 |---|---|
 | Pads | Launch clips (a playing clip flashes fast in its own colour) |
 | Scene buttons (right column) | Launch scenes |
-| ↑ ↓ ← → | Move the session box |
+| ↑ ↓ ← → (shipped layout: ↑ ↓, Shift + ← →) | Move the session box |
 | **Session** (press) | Back to the clips: leaves Volume/Pan/Sends/Device (Arm/Mute/Solo/Stop stay), and leaves the sequencer |
 | **Session** (hold) | Overview: pads jump the session box, arrows move by 8 |
 | Shift + pad | On a sequencer's track: a new pattern in that clip (see *Generated patterns*); elsewhere: select the clip slot |
@@ -278,9 +290,9 @@ As on Novation's own Launchpad X / Pro MK3 faders:
 - **Micro values, for finer settings:** press the pad the fader is already on again, and it steps through 4 values between that pad and the one below, a little higher each press (¼, ½, ¾, full, then back to ¼). The pad is shown dimmed while it holds a micro value. For pan, micro values go from the centre outwards, and the two centre pads have none. The bottom pad has none either.
 - Stepped (quantized) parameters jump straight to the pad's value.
 
-### Drum sequencers (Note, Chord)
+### Drum sequencers (◀, ▶ as shipped; Note, Chord in the classic layout)
 
-Press **Note** (drum sequencer A) or **Chord** (drum sequencer B) to enter, **Session** to leave. Both work the same way, each on its own **locked track**: Track 1 for Note and Track 2 for Chord, until you select another MIDI track while that sequencer is shown (see [Track lock](#track-lock)). Everything below applies to both.
+Press **◀** (drum sequencer A) or **▶** (drum sequencer B) to enter, **Session** to leave (classic layout: **Note** and **Chord**). Where this guide says ← → for the drum sequencer, the melodic sequencer or Session mode, it's **Shift + ← →** with the shipped layout (the arrows open sequencers). Both work the same way, each on its own **locked track**: Track 1 for Note and Track 2 for Chord, until you select another MIDI track while that sequencer is shown (see [Track lock](#track-lock)). Everything below applies to both.
 
 ```
 ┌──────────────── steps 1–32 (top 4 rows) ────────────────┐ Patterns
@@ -310,8 +322,8 @@ Press **Note** (drum sequencer A) or **Chord** (drum sequencer B) to enter, **Se
 | Print to Clip + pad | Mute / unmute that sound |
 | Duplicate + step, then other steps | Copy the step (keep Duplicate held to paste several times) |
 | ↑ ↓ | Previous / next bank of 16 drum pads |
-| ← → | Shift the drum pads by 4 notes (one row) |
-| Shift + ← → | Previous / next page (loops longer than 32 steps) |
+| ← → (shipped layout: Shift + ← →) | Shift the drum pads by 4 notes (one row) |
+| Shift + ← → (shipped layout: Shift + ↑ ↓) | Previous / next page (loops longer than 32 steps) |
 | Blue pad (−) / red pad (+), bottom-right | Lower / raise one of the selected sound's first 4 blue-hand parameters (P1–P4 in the diagram). Tap = small nudge, hold = keeps moving. The harder you hit, the faster: soft ≈ 25 s for the full range, medium (velocity 90) ≈ 2.6 s, hard 1 s. A tap moves 0.1% (soft) to 3% (hard). Holding sweeps smoothly (about 66 updates a second). On/off and switch-type parameters step one value at a time. The pad turns white while held |
 | Throw pads (row 3 of the lower-right) | **Hold** to send the **selected sound** to Drum Rack return chain 1, 2, 3 or 4 (and so to the Set return it's routed to): the harder you hit, the more: velocity 40 ≈ 35%, 80 ≈ 65%, 127 = full. **Release** puts the send back where it was. **Shift + pad** latches the send on (the pad flashes quickly, every 125 ms); **tap it again**, with or without Shift, to turn it off. Lit in each return chain's colour, white while held; unlit when the rack has no such return chain. See [Throw pads](#throw-pads) for the setup |
 | Orange pads (bottom row, lower-right) | The first is the **hit pad**: it plays the **selected sound**, with Record on or off (white while held). The other three are **Note Repeat switches** (Live's Note Repeat, as the Repeat button on Push): tap one to latch repeat on at 1/8T, 1/16 or 1/32 (lit white), tap another to change the rate, tap the lit one again to turn it off. While latched, holding the hit pad (or a drum pad with Record on) rolls the sound in time with Live's tempo, keeping the velocity of your first hit; off, they play single hits straight away. The latch stays when you leave the sequencer (Note Repeat is off while it's hidden). Repeat is switched on before you play because a note only repeats if Note Repeat is already on when it reaches Live, and it gets there before the script hears the press. Not in Velocity/Probability/Mutation, where that row is the slider |
@@ -800,7 +812,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 
 ## Testing
 
-`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **996 checks** in nine files:
+`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **1005 checks** in nine files:
 
 | File | Covers | Checks |
 |---|---|---|
@@ -808,7 +820,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 | `test_sequencer.py` | Drum sequencer: steps, pages, patterns, Pattern Settings, Velocity / Probability / Mutation / Micro Steps views, sound controls, note repeat, throw pads, mute, record mode, the hidden arm and other armed tracks, recording automation (touch, throws, Clear, hand moves, Duplicate, rainbow) | 308 |
 | `test_melodic.py` | Melodic sequencer: notes and lengths, pages (follow / pin, double-tap, loop any page, switching at the end of the playing page), Duplicate / Clear / Shift (randomise) + page, Pattern Settings (loop, rate, root, scale), octaves, Shift not left stuck, notes on root rows in a pastel colour | 214 |
 | `test_live_setup.py` | The five sequencers together: one track each, track locks (saved in the Set, moving tracks), selecting a track to relock, following the playing clip, a key change moving the playing clips' notes (and back, without drifting an octave), the shared key kept across clips with their own key | 88 |
-| `test_config.py` | `Config.py`: both formats (one line per button, and (press, Shift) pairs), modes moved between buttons and Shift slots, a new sequencer, start tracks, a button left empty, mistakes skipped and logged, a broken config, the shipped defaults, Config.py read again on each reload | 21 |
+| `test_config.py` | `Config.py`: both formats (one line per button, and (press, Shift) pairs), modes moved between buttons and Shift slots, a new sequencer, start tracks, a button left empty, mistakes skipped and logged, a broken config, the shipped layout (one button per track, ◀ ▶ as mode buttons, the arrows' jobs on Shift + ◀ ▶, sequencers fixed on their tracks), no mode on Shift + ◀ ▶, Config.py read again on each reload | 30 |
 | `test_lfo.py` | LFO mode: linking (hold Quantise), depth and rate views (tap Quantise), the swing around the control (in dB with a ceiling for volumes and sends, 15 % for others), LFO pads using their Custom pad's control, a Custom pad on the same control moving the centre, Duplicate + Quantise copying Custom mode's links, hand moves, Shift = off, rows / columns / arrows / Duplicate in both views, Custom mode's colours, pads following the wave, the 8 shapes on the bottom row (random per LFO), Shift + bottom row, running in other modes, saving | 72 |
 | `test_custom.py` | Custom mode: slider pads, rows and columns, Up / Down, Shift / Clear / Duplicate, links to Live controls (volume, device, Drum Rack chain sends), track colours, RGB lighting, saving in the Set, the bottom row, entering from fader modes, Shift + Note from Custom mode, Up/Down on the selected row | 78 |
 | `test_generator.py` | Generated patterns: pad names to roles, every role and length, four on the floor most often, several characters, harder = more notes and louder, ghosts, no two snares / claps / rims on a step, cycles drifting, bass on the root, the degrees used, halves repeating only sometimes; on the Launchpad: Shift + drum pad, `None`, Shift + page pad, Shift + clip pad on drum, bass and other tracks; kicks across two drum tracks, no arpeggios, Scale mode off, the bass register, bass lines light on the beats, 'wild', drum clips on Drum Rack tracks without a sequencer, a drum sequencer on a synth track, one kick in the Set, kit size, shift register density, sparse rimshots, hypnotic bass mix, busy basses on hard hits, rare crashes, MIDI tracks without a sequencer (name, `TRACK_GENERATORS`, a 'random' sequencer left alone), minor keys staying minor, key changes moving every melody (never the drums) | 80 |

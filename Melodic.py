@@ -389,6 +389,7 @@ class MelodicSequencerComponent(Component):
         self._velocity_bases = {}         # page -> (clip, usual velocity, its notes after the last tap)
         self.accent_max = ACCENT_MAX      # set by the script from Config.py
         self.generator = 'random'         # Shift + page pad: 'bass', 'melody' or 'random' (Config.py)
+        self.follow_selection = True      # False: stays on its start track (Config.SEQUENCERS_FOLLOW_SELECTION)
         self.creativity = 0.5             # 0 = the usual patterns ... 1 = the unusual ones (Config.py)
         self._pending_loop_end = None     # (clip, loop end to set once the playhead wraps)
         self._pending_jump = None         # (clip, page end, jump in beats)
@@ -439,6 +440,8 @@ class MelodicSequencerComponent(Component):
         self._last_highlighted = highlighted
         if not liveobj_valid(track):
             return
+        if not self.follow_selection and liveobj_valid(self._track) and track != self._track:
+            return      # fixed on its track: only a slot of its own track is followed
         if not track.has_midi_input:
             if track != self._rejected_track:
                 self._rejected_track = track
@@ -462,7 +465,7 @@ class MelodicSequencerComponent(Component):
         selected one)."""
         if not liveobj_valid(self._track) or self._track not in list(self.song.tracks):
             self._track = None
-            saved = saved_lock(self.song, self._lock_key)
+            saved = saved_lock(self.song, self._lock_key) if self.follow_selection else None
             default = saved if saved is not None and saved.has_midi_input else self._default_track()
             if default is not None:
                 # First time: the track saved in the Set, or its default track, shown in Live.
@@ -487,13 +490,23 @@ class MelodicSequencerComponent(Component):
         self._show_message('Paunchpad melodic sequencer: track "%s"' % self._track.name)
         self._update_target()
 
+    def set_follow_selection(self, follow):
+        """False: the sequencer stays on its start track (Config.py), whatever track
+        the Set saved for it or gets selected."""
+        self.follow_selection = follow
+        if not follow:
+            start = self._default_track()
+            if start is not None and start != self._track:
+                self._track, self._locked_slot = start, None
+                self._update_target()
+
     def locked_track(self):
         """The sequencer's track, even before it has been opened (after loading,
         a sequencer only looks its track up when first shown): the saved lock, or
         its default track."""
         if liveobj_valid(self._track) and self._track in list(self.song.tracks):
             return self._track
-        saved = saved_lock(self.song, self._lock_key)
+        saved = saved_lock(self.song, self._lock_key) if self.follow_selection else None
         return saved if saved is not None and saved.has_midi_input else self._default_track()
 
     def _default_track(self):

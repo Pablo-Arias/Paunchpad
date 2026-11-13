@@ -376,6 +376,7 @@ class DrumSequencerComponent(Component):
         self._held_since = {}         # step -> when its pad was pressed
         self._random = random.Random()
         self.generator = None             # 'smart': Shift + drum pad writes a pattern for that sound (Config.py)
+        self.follow_selection = True      # False: stays on its start track (Config.SEQUENCERS_FOLLOW_SELECTION)
         self.creativity = 0.5             # 0 = the usual patterns ... 1 = the unusual ones (Config.py)
         self.accent_max = ACCENT_MAX      # set by the script from Config.py
         self._last_accent = None      # (view, note, time): for a double tap
@@ -505,8 +506,9 @@ class DrumSequencerComponent(Component):
     @listens('selected_track')
     def __on_selected_track_changed(self):
         # Selecting a track while the drum sequencer is shown locks it to that track.
-        # Selections made elsewhere (session, melodic sequencer) are ignored.
-        if not self.is_enabled():
+        # Selections made elsewhere (session, melodic sequencer) are ignored. Fixed
+        # (SEQUENCERS_FOLLOW_SELECTION = False): it stays on its start track.
+        if not self.is_enabled() or not self.follow_selection:
             return
         track = self.song.view.selected_track
         if not liveobj_valid(track) or track == self._track:
@@ -532,7 +534,7 @@ class DrumSequencerComponent(Component):
     def _update_target_track(self):
         tracks = list(self.song.tracks)
         if not (liveobj_valid(self._locked_track) and self._locked_track in tracks):
-            saved = saved_lock(self.song, self._lock_key)
+            saved = saved_lock(self.song, self._lock_key) if self.follow_selection else None
             self._locked_track = saved if saved is not None and saved.has_midi_input else None
         if self._locked_track is not None:
             track = self._locked_track
@@ -1282,12 +1284,24 @@ class DrumSequencerComponent(Component):
 
     # --- Generated patterns (Generator.py) --------------------------------
 
+    def set_follow_selection(self, follow):
+        """False: the sequencer stays on its start track (Config.py), whatever track
+        the Set saved for it or gets selected."""
+        self.follow_selection = follow
+        if not follow:
+            tracks = list(self.song.tracks)
+            start = tracks[self._target_track_index] if len(tracks) > self._target_track_index else None
+            if start is not None and start != self._track:
+                self._locked_track = start
+                self._update_target_track()
+                self._select_initial_pattern()
+
     def locked_track(self):
         """The sequencer's track, even before it has been opened: the saved lock, or its start track."""
         tracks = list(self.song.tracks)
         if liveobj_valid(self._track) and self._track in tracks:
             return self._track
-        saved = saved_lock(self.song, self._lock_key)
+        saved = saved_lock(self.song, self._lock_key) if self.follow_selection else None
         if saved is not None and saved.has_midi_input:
             return saved
         return tracks[self._target_track_index] if len(tracks) > self._target_track_index else None

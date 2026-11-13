@@ -112,11 +112,18 @@ class Paunchpad(ControlSurface):
         for problem in problems:
             logger.warning('Paunchpad config: %s (skipped)', problem)
         self._sequencer_modes = tuple(a.mode for a in self._assignments if a.kind in KINDS)
+        # ◀ ▶ opening modes (Config.py): what they did moves to Shift + ◀ ▶ everywhere.
+        self._arrows_freed = any(a.element in ('left_button', 'right_button') for a in self._assignments)
         # Main modes that use the whole grid, so they exclude the grid faders.
         self._grid_main_modes = self._sequencer_modes + ('custom_controls', 'lfo_controls', 'note_mode')
         self._shift_mode_buttons = dict(
             (a.mode, (a.element, SHIFT_MODE_COLORS.get(a.mode, Rgb.WHITE.midi_value)))
             for a in self._assignments if a.shifted)
+
+    def _arrow(self, name):
+        """The element for 'left' / 'right': the arrow itself, or Shift + the arrow when
+        Config.py puts modes on the arrows."""
+        return '%s_button%s' % (name, '_with_shift' if self._arrows_freed else '')
 
     @contextmanager
     def _component_guard(self):
@@ -246,8 +253,8 @@ class Paunchpad(ControlSurface):
             layer=Layer(
                 up_button='up_button',
                 down_button='down_button',
-                left_button='left_button',
-                right_button='right_button'))
+                left_button=self._arrow('left'),
+                right_button=self._arrow('right')))
         self._session_navigation.set_enabled(True)
 
     def _create_session_overview(self):
@@ -320,8 +327,8 @@ class Paunchpad(ControlSurface):
              AddLayerMode(self._session_navigation, Layer(
                  page_up_button='up_button',
                  page_down_button='down_button',
-                 page_left_button='left_button',
-                 page_right_button='right_button'))),
+                 page_left_button=self._arrow('left'),
+                 page_right_button=self._arrow('right')))),
             behaviour=MomentaryBehaviour())
         self._session_modes.selected_mode = 'launch'
 
@@ -375,7 +382,7 @@ class Paunchpad(ControlSurface):
             'device',
             (track_select,
              AddLayerMode(self._background, Layer(up_button='up_button', down_button='down_button')),
-             AddLayerMode(self._device_navigation, Layer(prev_button='left_button', next_button='right_button')),
+             AddLayerMode(self._device_navigation, Layer(prev_button=self._arrow('left'), next_button=self._arrow('right'))),
              AddLayerMode(self._device_parameters, Layer(
                  parameter_controls='device_faders', bank_select_buttons='scene_launch_buttons'))),
             behaviour=back_to_track_select)
@@ -420,18 +427,20 @@ class Paunchpad(ControlSurface):
                 view_buttons='scene_launch_buttons',
                 up_button='up_button',
                 down_button='down_button',
-                left_button='left_button',
-                right_button='right_button',
+                left_button=self._arrow('left'),
+                right_button=self._arrow('right'),
                 clear_button='clear_button',
                 duplicate_button='duplicate_button',
                 shift_button='shift_button',
                 play_button='play_button',
                 record_button='record_button',
                 automation_button='record_button_with_shift',
-                prev_page_button='left_button_with_shift',
-                next_page_button='right_button_with_shift'))
+                # Pages of long loops: Shift + ◀ ▶, or Shift + ▲ ▼ when the arrows open modes.
+                prev_page_button='up_button_with_shift' if self._arrows_freed else 'left_button_with_shift',
+                next_page_button='down_button_with_shift' if self._arrows_freed else 'right_button_with_shift'))
         sequencer.accent_max = self._config_number('VELOCITY_ACCENT_PERCENT', ACCENT_MAX * 100, 0.0, 100.0) / 100.0
         sequencer.generator = self._generator_for(mode, 'drum')
+        sequencer.set_follow_selection(self._config_flag('SEQUENCERS_FOLLOW_SELECTION', True))
         logger.info('Paunchpad generator: %s -> %r', mode, sequencer.generator)
         sequencer.creativity = self._config_number('CREATIVITY', 0.5, 0.0, 1.0)
         return sequencer
@@ -451,14 +460,15 @@ class Paunchpad(ControlSurface):
                 down_button='down_button',
                 octave_up_button='up_button_with_shift',
                 octave_down_button='down_button_with_shift',
-                left_button='left_button',
-                right_button='right_button',
+                left_button=self._arrow('left'),
+                right_button=self._arrow('right'),
                 clear_button='clear_button',
                 duplicate_button='duplicate_button',
                 shift_button='shift_button',
                 play_button='play_button'))
         sequencer.accent_max = self._config_number('VELOCITY_ACCENT_PERCENT', ACCENT_MAX * 100, 0.0, 100.0) / 100.0
         sequencer.generator = self._generator_for(mode, 'melodic')
+        sequencer.set_follow_selection(self._config_flag('SEQUENCERS_FOLLOW_SELECTION', True))
         logger.info('Paunchpad generator: %s -> %r, creativity %.2f', mode, sequencer.generator,
                     self._config_number('CREATIVITY', 0.5, 0.0, 1.0))
         sequencer.creativity = self._config_number('CREATIVITY', 0.5, 0.0, 1.0)
@@ -642,8 +652,8 @@ class Paunchpad(ControlSurface):
                 matrix='clip_launch_matrix',
                 up_button='up_button',
                 down_button='down_button',
-                left_button='left_button',
-                right_button='right_button'))
+                left_button=self._arrow('left'),
+                right_button=self._arrow('right')))
 
     def _transpose_melodic_clips(self, old_root, old_scale, new_root, new_scale, only=None):
         """The key was changed in a melodic sequencer: move the notes to the new key.

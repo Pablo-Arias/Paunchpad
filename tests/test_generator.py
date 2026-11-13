@@ -372,12 +372,10 @@ p7 = [n.pitch for n in s7.clip._notes] if s7.has_clip else []
 check('"7 Ins 1": a melody from C3 up, in Live\'s key', p6 and min(p6) >= 60 and all((x - song.root_note) % 12 in key for x in p6), sorted(set(p6)))
 check('"8 Acid Bass": a bass line from C1 (name says bass)', p7 and min(p7) >= 36 and max(p7) < 60, sorted(set(p7)))
 import Paunchpad.Paunchpad as _PP
-cfg = _sys.modules['Paunchpad.Config']
+cfg = _sys.modules['Paunchpad'].CONFIG_MODULE_FOR_TESTS     # the test copy of Config.py
 cfg.TRACK_GENERATORS = {7: 'bass', '8 Acid Bass': None}
-_sys.modules['Paunchpad'].CONFIG_MODULE_FOR_TESTS = cfg
 check('TRACK_GENERATORS by number and name: 7 = bass, "8 Acid Bass" = None (select only)',
       cs._track_generator(T6) == 'bass' and cs._track_generator(T7) is None)
-_sys.modules['Paunchpad'].CONFIG_MODULE_FOR_TESTS = None
 cfg.TRACK_GENERATORS = {}
 mel_rand = cs._melodic_sequencers['sequencer']
 old_gen = mel_rand.generator

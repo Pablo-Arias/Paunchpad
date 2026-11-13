@@ -7,6 +7,8 @@ import re
 
 # Top-row button names (as printed on the Launchpad) -> element names.
 BUTTON_ELEMENTS = {
+    'left': 'left_button',          # ◀ ▶: their arrow functions move to Shift + ◀ ▶
+    'right': 'right_button',
     'note': 'note_mode_button',
     'chord': 'chord_mode_button',
     'custom': 'custom_mode_button',
@@ -24,13 +26,25 @@ KINDS = ('drum', 'melodic')
 SPECIAL_MODES = ('note mode', 'custom mode', 'lfo mode')
 # Used if Config.py can't be read (the same as the Config.py that ships).
 DEFAULT_TOP_ROW = {
+    'Left': ('drum A', None),
+    'Right': ('drum B', None),
+    'Note': ('melodic A', 'note mode'),
+    'Chord': ('melodic B', None),
+    'Custom': ('melodic C', 'custom mode'),
+    'Sequencer': ('melodic D', 'lfo mode'),
+    'Projects': ('melodic E', None),
+}
+DEFAULT_START_TRACKS = {'drum A': 1, 'drum B': 2, 'melodic A': 4, 'melodic B': 5, 'melodic C': 6,
+                        'melodic D': 7, 'melodic E': 8}
+# The layout before the arrows took modes (the offline tests use it).
+CLASSIC_TOP_ROW = {
     'Note': ('drum A', 'note mode'),
     'Chord': ('drum B', None),
     'Custom': ('melodic A', 'custom mode'),
     'Sequencer': ('melodic B', 'lfo mode'),
     'Projects': ('melodic C', None),
 }
-DEFAULT_START_TRACKS = {'drum A': 1, 'drum B': 2, 'melodic A': 3, 'melodic B': 4, 'melodic C': 5}
+CLASSIC_START_TRACKS = {'drum A': 1, 'drum B': 2, 'melodic A': 3, 'melodic B': 4, 'melodic C': 5}
 
 
 class ModeAssignment(object):
@@ -66,8 +80,12 @@ def buttons_to_top_row(buttons):
         if shifted:
             name = name[len('shift'):].strip().lstrip('+').strip()
         if name not in BUTTON_ELEMENTS:
-            problems.append('unknown button %r (use Note, Chord, Custom, Sequencer, Projects, or Shift + one of them)'
-                            % key)
+            problems.append('unknown button %r (use Left, Right, Note, Chord, Custom, Sequencer, Projects, or Shift + '
+                            'one of them)' % key)
+            continue
+        if shifted and name in ('left', 'right'):
+            if mode is not None:
+                problems.append('%r: Shift + Left / Right keep the arrows\' own functions, no mode can go there' % key)
             continue
         press, shift = top_row.get(name, (None, None))
         top_row[name] = (press, mode) if shifted else (mode, shift)
@@ -96,6 +114,9 @@ def read_top_row(top_row, start_tracks):
             continue
         for shifted, label in zip((False, True), modes):
             if label is None:
+                continue
+            if shifted and element in ('left_button', 'right_button'):
+                problems.append('Shift + %s keeps the arrow\'s own function, no mode can go there' % button)
                 continue
             key = ' '.join(str(label).lower().split())
             kind = key if key in SPECIAL_MODES else key.split(' ')[0]
