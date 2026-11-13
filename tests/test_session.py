@@ -21,6 +21,13 @@ check('programmer sysex sent', (240,0,32,41,2,14,14,1,247) in c.sent)
 check('pad 81 (T0,S0 clip) lit', led.get('note', 81).get(0, 0) > 0, led.get('note', 81))
 check('pad 71 (T0,S1 clip) lit', led.get('note', 71).get(0, 0) > 0, led.get('note', 71))
 check('pad 51 (T0,S3 empty) dark', led.get('note', 51).get(0, 0) == 0, led.get('note', 51))
+# A playing clip flashes fast in its own colour (not the stock green); stopped: steady again.
+_clip = T[0].clip_slots[0].clip
+_colour = led.get('note', 81).get(0)
+_clip.is_playing = True; _clip.playing_status = 1; _clip.notify('playing_status'); H.tick(cs, 2)
+check('playing clip: flashes in its own colour (off in between)', led.get('note', 81) .get(1) == _colour and led.get('note', 81).get(0) == 0, led.get('note', 81))
+_clip.is_playing = False; _clip.playing_status = 0; _clip.notify('playing_status'); H.tick(cs, 2)
+check('...stopped: steady in its colour again', led.get('note', 81).get(0) == _colour, led.get('note', 81))
 check('mode buttons lit (1..8)', all(led.get('cc', i).get(0, 0) > 0 for i in range(1, 9)), [led.get('cc', i) for i in range(1, 9)])
 check('track select lit', all(led.get('cc', i) for i in range(101, 109)), [led.get('cc', i) for i in (101, 102)])
 check('down/right lit, up/left dark at origin', [led.get('cc', i).get(0, 0) > 0 for i in (80, 70, 91, 92)] == [False, True, False, True], [led.get('cc', i) for i in (80,70,91,92)])

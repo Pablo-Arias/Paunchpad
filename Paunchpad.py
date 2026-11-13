@@ -2,7 +2,7 @@ from __future__ import absolute_import, print_function, unicode_literals
 import logging
 from contextlib import contextmanager
 from functools import partial
-from ableton.v2.base import const, inject, listens, liveobj_valid, task
+from ableton.v2.base import const, find_if, inject, listens, liveobj_valid, task
 from ableton.v2.control_surface import ControlSurface, Layer
 from ableton.v2.control_surface.components import (
     BackgroundComponent, SessionOverviewComponent, SessionRecordingComponent, SessionRingComponent,
@@ -17,7 +17,7 @@ from novation.session_navigation import SessionNavigationComponent
 from novation.simple_device import SimpleDeviceParameterComponent
 from novation.simple_device_navigation import SimpleDeviceNavigationComponent
 from Launchpad_Pro_MK3.channel_strip import ChannelStripComponent
-from Launchpad_Pro_MK3.session import SessionComponent
+from .Session import SessionComponent
 from Launchpad_Pro_MK3.transport import TransportComponent
 
 from .Elements import Elements, SESSION_HEIGHT, SESSION_WIDTH
@@ -31,6 +31,20 @@ from .Skin import make_skin
 from .TopRow import KINDS, read_top_row
 
 logger = logging.getLogger(__name__)
+
+
+def _config():
+    """Config.py, read again on every load. `from . import Config` would hand back
+    the copy the package keeps as an attribute since Live started (the package's
+    __init__ only drops the modules from sys.modules), so changes to Config.py
+    were ignored until Live was restarted."""
+    import importlib, sys
+    override = getattr(sys.modules.get(__package__), 'CONFIG_MODULE_FOR_TESTS', None)
+    if override is not None:
+        return override         # the offline tests change settings in memory
+    name = __package__ + '.Config'
+    sys.modules.pop(name, None)
+    return importlib.import_module(name)
 
 
 def _files_modified():
@@ -74,7 +88,8 @@ class Paunchpad(ControlSurface):
     def _read_config(self):
         """Config.py: which mode each top-row button opens. Mistakes are skipped
         and explained in Log.txt; if the file can't be read, the defaults apply."""
-        from . import TopRow
+        import importlib
+        TopRow = importlib.import_module(__package__ + '.TopRow')   # not `from . import` (see _config)
         import sys
         # The offline tests set this on the package to try other layouts.
         override = getattr(sys.modules.get(__package__), 'CONFIG_FOR_TESTS', None)
@@ -82,7 +97,7 @@ class Paunchpad(ControlSurface):
             if override is not None:
                 top_row, start_tracks = override
             else:
-                from . import Config
+                Config = _config()
                 top_row, start_tracks = getattr(Config, 'BUTTONS', None), getattr(Config, 'START_TRACKS', {})
                 if top_row is None:
                     top_row = Config.TOP_ROW      # the earlier (press, Shift + press) format
@@ -217,6 +232,10 @@ class Paunchpad(ControlSurface):
                 managed_quantize_button='quantize_button',
                 managed_double_button='duplicate_button_with_shift'))
         self._session.set_rgb_mode(CLIP_COLOR_TABLE, RGB_COLOR_TABLE)
+        # Shift + pad also writes a new pattern into the clip (see _generate_in_slot).
+        for scene in range(SESSION_HEIGHT):
+            for track in range(SESSION_WIDTH):
+                self._session.scene(scene).clip_slot(track).on_generate = self._generate_in_slot
         self._session.set_enabled(True)
 
     def _create_session_navigation(self):
@@ -412,6 +431,9 @@ class Paunchpad(ControlSurface):
                 prev_page_button='left_button_with_shift',
                 next_page_button='right_button_with_shift'))
         sequencer.accent_max = self._config_number('VELOCITY_ACCENT_PERCENT', ACCENT_MAX * 100, 0.0, 100.0) / 100.0
+        sequencer.generator = self._generator_for(mode, 'drum')
+        logger.info('Paunchpad generator: %s -> %r', mode, sequencer.generator)
+        sequencer.creativity = self._config_number('CREATIVITY', 0.5, 0.0, 1.0)
         return sequencer
 
     def _create_melodic_sequencer(self, mode, track_index):
@@ -436,7 +458,114 @@ class Paunchpad(ControlSurface):
                 shift_button='shift_button',
                 play_button='play_button'))
         sequencer.accent_max = self._config_number('VELOCITY_ACCENT_PERCENT', ACCENT_MAX * 100, 0.0, 100.0) / 100.0
+        sequencer.generator = self._generator_for(mode, 'melodic')
+        logger.info('Paunchpad generator: %s -> %r, creativity %.2f', mode, sequencer.generator,
+                    self._config_number('CREATIVITY', 0.5, 0.0, 1.0))
+        sequencer.creativity = self._config_number('CREATIVITY', 0.5, 0.0, 1.0)
         return sequencer
+
+    def _generator_for(self, mode, kind):
+        """Config.GENERATORS: what Shift + pad writes for a sequencer. Drum
+        sequencers: 'smart' or None (Shift + drum pad does nothing more than
+        select). Melodic sequencers: 'bass', 'melody', 'wild' or 'random' (None too).
+        Without the setting, everything is as before it existed."""
+        default = None if kind == 'drum' else 'random'
+        allowed = ('smart',) if kind == 'drum' else ('bass', 'melody', 'wild', 'random')
+        try:
+            Config = _config()
+            generators = getattr(Config, 'GENERATORS', {})
+        except Exception:
+            return default
+        if not isinstance(generators, dict):
+            logger.warning('Paunchpad config: GENERATORS must be a list in { }, like the one Paunchpad ships with (skipped)')
+            return default
+        from .TopRow import _mode_name
+        label = next((a.label for a in self._assignments if a.mode == mode), mode)
+        for key, value in generators.items():
+            if _mode_name(' '.join(str(key).lower().split())) != mode:
+                continue
+            if value is None:
+                return default
+            name = ' '.join(str(value).lower().split())
+            if name not in allowed:
+                logger.warning('Paunchpad config: GENERATORS: %r is not a generator for %s (use %s or None) (skipped)',
+                               value, label, ', '.join(repr(a) for a in allowed))
+                return default
+            return name
+        return default
+
+    def _generate_in_slot(self, slot, velocity):
+        """Session mode, Shift + clip pad: the sequencer on that clip's track writes
+        a new pattern into it (a drum pattern, a bass line or a melody, as set in
+        Config.GENERATORS). Tracks without such a sequencer: the slot is selected,
+        as before."""
+        track = getattr(slot, 'canonical_parent', None)
+        if not liveobj_valid(track):
+            logger.info('Paunchpad generator: Shift + clip pad, but the slot has no track')
+            return False
+        tried, owned = [], False
+        for mode, sequencer in list(self._drum_sequencers.items()) + list(self._melodic_sequencers.items()):
+            try:
+                locked = sequencer.locked_track()
+                tried.append('%s on %s (%r)' % (mode, locked.name if liveobj_valid(locked) else '-', sequencer.generator))
+                if locked == track:
+                    owned = owned or sequencer in self._melodic_sequencers.values()
+                    if sequencer.generate_clip(slot, velocity):
+                        return True
+                    logger.info('Paunchpad generator: %s is on "%s" but wrote nothing (generator %r)',
+                                mode, track.name, sequencer.generator)
+            except Exception as e:      # never let a generator break the session grid
+                logger.warning('Paunchpad generator: could not write a pattern (%s)', e, exc_info=True)
+        # No sequencer on that track, but a Drum Rack: a drum sequencer writes the pattern anyway.
+        if find_if(lambda d: d.can_have_drum_pads, track.devices) is not None:
+            for sequencer in self._drum_sequencers.values():
+                if sequencer.generator == 'smart':
+                    try:
+                        if sequencer.generate_clip(slot, velocity, track=track):
+                            return True
+                    except Exception as e:
+                        logger.warning('Paunchpad generator: could not write a pattern (%s)', e, exc_info=True)
+                    break
+        elif track.has_midi_input and self._melodic_sequencers and not owned:
+            # Another MIDI track: a bass line or a melody, in Live's key (see _track_generator).
+            style = self._track_generator(track)
+            if style is not None:
+                try:
+                    if next(iter(self._melodic_sequencers.values())).generate_clip_elsewhere(slot, velocity, style):
+                        return True
+                except Exception as e:
+                    logger.warning('Paunchpad generator: could not write a pattern (%s)', e, exc_info=True)
+        logger.info('Paunchpad generator: Shift + clip pad on "%s" (velocity %d): no sequencer there; sequencers: %s',
+                    track.name, velocity, ', '.join(tried))
+        return False
+
+    def _track_generator(self, track):
+        """What Shift + clip pad writes on a MIDI track with no sequencer:
+        Config.TRACK_GENERATORS by track number (1 = the first) or name, else
+        'bass' if the name says so (bass, sub, acid, 303), else 'melody'."""
+        tracks = list(self.song.tracks)
+        number = tracks.index(track) + 1 if track in tracks else None
+        try:
+            settings = getattr(_config(), 'TRACK_GENERATORS', {}) or {}
+        except Exception:
+            settings = {}
+        if isinstance(settings, dict):
+            for key, value in settings.items():
+                if key == number or (isinstance(key, str) and key.strip().lower() == track.name.strip().lower()):
+                    if value is None:
+                        return None
+                    name = ' '.join(str(value).lower().split())
+                    if name in ('bass', 'melody', 'wild'):
+                        return name
+                    logger.warning('Paunchpad config: TRACK_GENERATORS: %r for %r is not bass, melody, wild or None '
+                                   '(skipped)', value, key)
+        else:
+            logger.warning('Paunchpad config: TRACK_GENERATORS must be a list in { } (skipped)')
+        import re
+        words = re.findall(r'[a-z0-9]+', track.name.lower())
+        if any(w in ('bass', 'sub', 'acid', '303', 'tb303') or w.startswith('bass') for w in words) or 'bass' in track.name.lower():
+            return 'bass'
+        return 'melody'
 
     def _create_custom_mode(self):
         self._custom = CustomModeComponent(
@@ -483,7 +612,7 @@ class Paunchpad(ControlSurface):
     def _config_flag(self, name, default):
         """True / False from Config.py; anything else is explained in Log.txt and the default is used."""
         try:
-            from . import Config
+            Config = _config()
             value = getattr(Config, name, default)
         except Exception:
             return default
@@ -496,7 +625,7 @@ class Paunchpad(ControlSurface):
         """A number from Config.py (LFO swings and ceiling, velocity accents);
         mistakes are explained in Log.txt and the default is used."""
         try:
-            from . import Config
+            Config = _config()
             value = getattr(Config, name, default)
         except Exception:
             return default
@@ -517,22 +646,59 @@ class Paunchpad(ControlSurface):
                 right_button='right_button'))
 
     def _transpose_melodic_clips(self, old_root, old_scale, new_root, new_scale, only=None):
-        """The key was changed in a melodic sequencer: move the notes of the clip
-        playing on each melodic sequencer's track to the new key (only that
-        sequencer's, when each has its own key)."""
-        clips = []
-        for sequencer in [only] if only is not None else self._melodic_sequencers.values():
-            track = sequencer.locked_track()   # also for sequencers not opened yet
+        """The key was changed in a melodic sequencer: move the notes to the new key.
+        Shared key: the clip playing on every MIDI track without a Drum Rack (the
+        melodic sequencers' tracks, and the others: a melody generated in Session
+        mode moves too), plus the clip each melodic sequencer shows when its track
+        plays nothing (Live stopped). Own key: only that sequencer's clip."""
+        clips, names = [], []
+
+        def add(clip, track):
+            if liveobj_valid(clip) and clip.is_midi_clip and clip not in clips:
+                clips.append(clip)
+                names.append(track.name)
+
+        def playing_clip(track):
             index = track.playing_slot_index if liveobj_valid(track) else -1
             slots = list(track.clip_slots) if liveobj_valid(track) else []
-            if 0 <= index < len(slots) and slots[index].has_clip and slots[index].clip.is_midi_clip:
-                if slots[index].clip not in clips:
-                    clips.append(slots[index].clip)
-        moved = sum(transpose_clip_key(clip, old_root, old_scale, new_root, new_scale) for clip in clips)
-        logger.info('Paunchpad key: root %s -> %s, scale %s -> %s: %d playing clip(s), %d notes moved',
-                    old_root, new_root, list(old_scale), list(new_scale), len(clips), moved)
-        if clips:
-            self.show_message('Paunchpad: %d playing clip(s) moved to the new key (%d notes)' % (len(clips), moved))
+            return slots[index].clip if 0 <= index < len(slots) and slots[index].has_clip else None
+
+        sequencers = [only] if only is not None else list(self._melodic_sequencers.values())
+        for sequencer in sequencers:
+            track = sequencer.locked_track()   # also for sequencers not opened yet
+            if not liveobj_valid(track):
+                continue
+            clip = playing_clip(track)
+            add(clip if clip is not None else sequencer._clip, track)
+        if only is None:
+            for track in self.song.tracks:
+                if (liveobj_valid(track) and track.has_midi_input
+                        and find_if(lambda d: d.can_have_drum_pads, track.devices) is None):
+                    add(playing_clip(track), track)
+        anchor = self._key_anchor(old_root)
+        moved = sum(transpose_clip_key(clip, old_root, old_scale, new_root, new_scale, anchor) for clip in clips)
+        logger.info('Paunchpad key: root %s -> %s, scale %s -> %s: %d clip(s) (%s), %d notes moved',
+                    old_root, new_root, list(old_scale), list(new_scale), len(clips), ', '.join(names), moved)
+        # The sequencer shows this with the new key, in one message.
+        return '%d clip(s) moved (%d notes): %s' % (len(clips), moved, ', '.join(names)) if clips else None
+
+    KEY_ANCHOR_DATA = 'paunchpad_key_anchor'
+
+    def _key_anchor(self, root):
+        """The root every transposition is measured from (see root_offset): the key
+        of the first change, saved in the Live Set so it holds after a reload."""
+        song = self.song
+        try:
+            saved = song.get_data(self.KEY_ANCHOR_DATA, None)
+        except (AttributeError, RuntimeError):
+            saved = None
+        if isinstance(saved, int) and 0 <= saved < 12:
+            return saved
+        try:
+            song.set_data(self.KEY_ANCHOR_DATA, int(root) % 12)
+        except (AttributeError, RuntimeError) as e:
+            logger.info('Paunchpad key: could not save the key anchor (%s)', e)
+        return int(root) % 12
 
     def _create_main_modes(self):
         # Top row mode buttons: Session, then the modes Config.py puts on each

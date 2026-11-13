@@ -93,6 +93,15 @@ import Paunchpad.Config as Config
 check('Config.py: VELOCITY_ACCENT_PERCENT = 25, used by the drum and melodic sequencers', Config.VELOCITY_ACCENT_PERCENT == 25
       and all(abs(d.accent_max - 0.25) < 1e-9 for d in cs._melodic_sequencers.values())
       and all(abs(d.accent_max - 0.25) < 1e-9 for d in cs._drum_sequencers.values()))
+# Each load reads Config.py again (Live keeps the package, and with it the old
+# Config, between reloads): a change in memory only is gone after a reload.
+import Paunchpad.Paunchpad as PP
+Config.VELOCITY_ACCENT_PERCENT = 5
+check('Config.py is read again on each load (not the copy kept since Live started)',
+      PP._config().VELOCITY_ACCENT_PERCENT == 25 and PP._config() is not Config)
+import sys as _sys
+Config = _sys.modules['Paunchpad.Config']
+_sys.modules['Paunchpad'].CONFIG_MODULE_FOR_TESTS = Config   # the checks below change the settings in memory
 Config.VELOCITY_ACCENT_PERCENT = 5
 cs.disconnect(); cs, song, c = H.make()
 check('...set to 5: notes move 5% at most', all(abs(d.accent_max - 0.05) < 1e-9 for d in cs._drum_sequencers.values()))
@@ -103,6 +112,7 @@ check('...out of range (500): explained in Log.txt, 25 used', all(abs(d.accent_m
       and any('VELOCITY_ACCENT_PERCENT' in r for r in Collect.records[warnings_before:]), Collect.records[warnings_before:][:1])
 Config.VELOCITY_ACCENT_PERCENT = 25
 cs.disconnect()
+_sys.modules['Paunchpad'].CONFIG_MODULE_FOR_TESTS = None
 
 print('\npassed %d/%d' % (sum(results), len(results)))
 print('log warnings/errors:', len(Collect.records))

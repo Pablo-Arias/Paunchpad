@@ -77,6 +77,19 @@ def brightened(color):
     return find_nearest_color(RGB_COLOR_TABLE, (channels[0] << 16) | (channels[1] << 8) | channels[2])
 
 
+@lru_cache(maxsize=None)
+def whitened(color, amount=0.55):
+    """Nearest palette colour to `color` at full brightness mixed `amount` of the
+    way to white: a pastel of it (white if the palette has nothing closer)."""
+    rgb = dict(RGB_COLOR_TABLE).get(color)
+    if not rgb:
+        return color
+    channels = [(rgb >> shift) & 0xFF for shift in (16, 8, 0)]
+    scale = 255.0 / max(max(channels), 1)
+    channels = [int(c * scale + (255 - c * scale) * amount) for c in channels]
+    return find_nearest_color(RGB_COLOR_TABLE, (channels[0] << 16) | (channels[1] << 8) | channels[2])
+
+
 class ButtonFaderElement(CompoundElement):
     """
     A vertical column of pads acting as a fader in programmer mode, where the

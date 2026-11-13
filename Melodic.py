@@ -12,7 +12,11 @@ from ableton.v2.control_surface.control import ButtonControl, control_list, cont
 from novation.colors import Rgb
 from novation.util import get_midi_color_value_for_track
 
-from .Faders import brightened, dimmed
+from .Faders import brightened, dimmed, whitened
+# Not `from . import Generator`: that hands back the copy the package keeps as an
+# attribute since Live started, so a changed Generator.py was ignored until a restart.
+import importlib as _importlib
+Generator = _importlib.import_module(__package__ + '.Generator')
 from .TrackLocks import save_lock, saved_lock
 from .Sequencer import (
     ACCENT_DOUBLE_TAP_TIME, ACCENT_MAX, ACCENT_WEIGHTS, DEFAULT_SYNC_RATE, DOUBLE_TAP_TIME, LONG_NOTE_HOLD, MAX_MUTATION,
@@ -29,13 +33,23 @@ NOTE_ROWS = 7                 # rows 0-6: pitches, top row = highest
 LOOP_ROW = 7                  # bottom row: loop selector, one pad per page
 STEPS_PER_PAGE = WIDTH
 NEW_CLIP_LENGTH = 4.0         # beats: a new clip is one bar
+GENERATED_CLIP_LENGTH = 8.0   # beats: a clip made by Shift + clip pad (session) is two bars
+SMART_STYLES = ('bass', 'melody', 'wild')
+# A bass line written while the rows shown start at or above this note (C2) goes
+# down to the root from BASS_ROOT_FROM (C1) up, and the rows follow it there.
+BASS_HIGHEST_START = 48
+BASS_ROOT_FROM = 36
 DEFAULT_VELOCITY = 100
 DEFAULT_ROOT_OCTAVE_NOTE = 60  # the bottom row starts on the root note from C3 up
 CHROMATIC = tuple(range(12))
 # Live has no listener for the highlighted clip slot: follow it through the
 # detail clip listener, plus a light poll for empty slots.
 SLOT_POLL_INTERVAL = 0.2
-# Shift + loop pad: fill that page with random notes from the rows shown, one
+# Shift + loop pad: a new page. What it writes is set per sequencer in Config.py
+# (GENERATORS): 'bass' or 'melody' = a techno bass line / melody from Generator.py
+# (rhythm characters, the root on the strong steps, velocities, chances; hit
+# harder for more notes); 'random' = the earlier behaviour:
+# fill that page with random notes from the rows shown, one
 # per step at most, on random steps. The velocity sets how many: the fraction of
 # steps is ((velocity - 1) / 126) ** RANDOM_CURVE (in Sequencer.py), at least one
 # note: velocity 40 -> 1 note, 64 -> 2, 80 -> 3, 90 -> 4, 100 -> 5, 110 -> 6, 127 -> all 8.
@@ -229,11 +243,20 @@ class KeySettings(object):
             logger.info('Paunchpad key: could not save the shared key (%s)', e)
 
 
-def remap_pitch(pitch, old_root, old_scale, new_root, new_scale):
+def root_offset(root, anchor):
+    """Where a root sits, in semitones from `anchor` (the key the clips started
+    in): the nearest one, -5 to +6. Each root has one place, so going back to a
+    key puts the notes back where they were, whatever the keys in between."""
+    return (root - anchor + 5) % 12 - 5
+
+
+def remap_pitch(pitch, old_root, old_scale, new_root, new_scale, anchor=None):
     """A pitch moved to a new key: by scale step when the scale changes (the 3rd
     stays the 3rd), by the nearest interval when the root changes (at most 6
-    semitones). Notes outside the old scale keep their distance from the scale
-    note below them."""
+    semitones). With `anchor`, the root moves to its place around the anchor
+    (see root_offset) instead: going round the keys never drifts an octave
+    (G -> C -> D -> G by the nearest intervals is +5, +2, +5: an octave up).
+    Notes outside the old scale keep their distance from the scale note below them."""
     octave, semitones = divmod(pitch - old_root, 12)
     below = max(i for i, step in enumerate(old_scale) if step <= semitones)
     extra = semitones - old_scale[below]
@@ -243,18 +266,21 @@ def remap_pitch(pitch, old_root, old_scale, new_root, new_scale):
         degree = int(round(below * len(new_scale) / float(len(old_scale))))
         if degree >= len(new_scale):
             octave, degree = octave + 1, degree - len(new_scale)
-    root_shift = (new_root - old_root + 6) % 12 - 6
+    if anchor is None:
+        root_shift = (new_root - old_root + 6) % 12 - 6
+    else:
+        root_shift = root_offset(new_root, anchor) - root_offset(old_root, anchor)
     return old_root + root_shift + 12 * octave + new_scale[degree] + extra
 
 
-def transpose_clip_key(clip, old_root, old_scale, new_root, new_scale):
+def transpose_clip_key(clip, old_root, old_scale, new_root, new_scale, anchor=None):
     """Move every note of a MIDI clip to the new key; returns how many moved."""
     start = min(clip.start_marker, clip.loop_start, 0.0)
     end = max(clip.end_marker, clip.loop_end)
     notes = clip.get_notes_extended(0, 128, start, end - start + 1.0)
     moved = 0
     for note in notes:
-        pitch = clamp(remap_pitch(note.pitch, old_root, old_scale, new_root, new_scale), 0, 127)
+        pitch = clamp(remap_pitch(note.pitch, old_root, old_scale, new_root, new_scale, anchor), 0, 127)
         if pitch != note.pitch:
             note.pitch = pitch
             moved += 1
@@ -362,6 +388,8 @@ class MelodicSequencerComponent(Component):
         self._scale_page = 0              # Pattern Settings: which 8 scales the scale row shows
         self._velocity_bases = {}         # page -> (clip, usual velocity, its notes after the last tap)
         self.accent_max = ACCENT_MAX      # set by the script from Config.py
+        self.generator = 'random'         # Shift + page pad: 'bass', 'melody' or 'random' (Config.py)
+        self.creativity = 0.5             # 0 = the usual patterns ... 1 = the unusual ones (Config.py)
         self._pending_loop_end = None     # (clip, loop end to set once the playhead wraps)
         self._pending_jump = None         # (clip, page end, jump in beats)
         self._last_position = None
@@ -950,9 +978,13 @@ class MelodicSequencerComponent(Component):
                     self._copy_page(self._duplicate_page_source, page)
             return
         if self.shift_button.is_pressed:
-            # Shift + loop pad: random notes on that page (any page of the clip).
+            # Shift + loop pad: a new page (any page of the clip): a bass line or a
+            # melody, or random notes (Config.py).
             if row_page < self._clip_pages() or not liveobj_valid(self._clip):
-                self._randomize_page(page, velocity)
+                if self.generator in SMART_STYLES:
+                    self._generate_page(page, velocity)
+                else:
+                    self._randomize_page(page, velocity)
             return
         now = self._clock()
         last_tap, self._last_loop_tap = self._last_loop_tap, None
@@ -1122,9 +1154,114 @@ class MelodicSequencerComponent(Component):
         clip.add_new_notes(tuple(notes))
         if clip.end_marker < start + length:
             clip.end_marker = start + length
+        logger.info('Paunchpad randomise: page %d (beats %.2f-%.2f of the clip, loop %.2f-%.2f), %d notes, hit %d',
+                    page + 1, start, start + length, clip.loop_start, clip.loop_end, count, velocity)
         self._show_message('Paunchpad: page %d randomised, %d of %d steps (velocity %d)'
                            % (self._pages_before_loop() + page + 1, count, STEPS_PER_PAGE, velocity))
         self._refresh_notes()
+
+    def _steps_per_bar(self):
+        bar = 4.0 * self.song.signature_numerator / self.song.signature_denominator
+        return max(1, int(round(bar / self.step_length)))
+
+    def _write_generated(self, clip, start, n_steps, first_step, velocity, style=None, pitches=None, root=None,
+                         step_length=None):
+        """Replace `n_steps` steps of `clip` from `start` (beats) with a generated
+        bass line or melody on the rows shown (or on `pitches`, in `style`, for a
+        clip on a track without a sequencer). Returns its description."""
+        style = style or self.generator
+        pitches = pitches if pitches is not None else self._generator_pitches()
+        if not pitches:
+            return None
+        root = self._root_note() if root is None else root
+        step_length = step_length or self.step_length
+        bar = 4.0 * self.song.signature_numerator / self.song.signature_denominator
+        notes, what = Generator.generate_melodic(
+            style, pitches, root, n_steps, hit_strength(velocity), self.creativity, self._random,
+            first_step=first_step, steps_per_bar=max(1, int(round(bar / step_length))))
+        length = n_steps * step_length
+        clip.remove_notes_extended(0, 128, start, length)
+        clip.add_new_notes(tuple(Live.Clip.MidiNoteSpecification(
+            pitch=n.pitch, start_time=start + n.step * step_length, duration=n.length * step_length,
+            velocity=n.velocity, mute=False, probability=n.probability, velocity_deviation=n.deviation)
+            for n in notes))
+        if clip.end_marker < start + length:
+            clip.end_marker = start + length
+        logger.info('Paunchpad generator: %s, %d notes, beats %.2f-%.2f of the clip (loop %.2f-%.2f), hit %d, creativity %.2f',
+                    what, len(notes), start, start + length, clip.loop_start, clip.loop_end, velocity, self.creativity)
+        return '%s, %s, root %s' % (what, Generator.describe(notes, [p for p in pitches if (p - root) % 12 == 0]),
+                                    NOTE_NAMES[root % 12])
+
+    def _generator_pitches(self):
+        """The notes a bass line or melody uses: the rows shown, always in key. With
+        Scale mode off the rows are chromatic, so take seven notes of the key's
+        scale (minor if it has none) from the bottom row up instead."""
+        rows = [p for p in self._row_pitches() if 0 <= p < 128]
+        if rows and self.generator == 'bass' and rows[0] >= BASS_HIGHEST_START:
+            # A bass in the bass register, whatever octave the grid was showing.
+            notes, root = self._scale_notes(), self._root_note()
+            low = next((n for n in notes if n >= BASS_ROOT_FROM and (n - root) % 12 == 0), None)
+            if low is not None:
+                self._row_offset = notes.index(low)
+                rows = [p for p in self._row_pitches() if 0 <= p < 128]
+        if not rows or self._scale_on():
+            return rows
+        root = self._root_note()
+        intervals = set(self._song_scale() or ()) or set((0, 2, 3, 5, 7, 8, 10))
+        notes = [p for p in range(rows[0], 128) if (p - root) % 12 in intervals]
+        return notes[:NOTE_ROWS]
+
+    def _generate_page(self, page, velocity):
+        """Shift + loop pad with a 'bass' or 'melody' generator: replace the page's
+        notes with a generated phrase; velocity sets how many notes and how loud."""
+        if not self._ensure_clip():
+            return
+        start, _ = self._page_time_range(page)
+        what = self._write_generated(self._clip, start, STEPS_PER_PAGE, page * STEPS_PER_PAGE, velocity)
+        if what:
+            self._show_message('Paunchpad: page %d: %s (hit %d)' % (self._pages_before_loop() + page + 1, what, velocity))
+        self._refresh_notes()
+
+    def generate_clip(self, slot, velocity):
+        """Shift + clip pad in session mode: a new bass line or melody over the
+        clip's whole loop (an empty slot gets a two-bar clip). True if done."""
+        if self.generator not in SMART_STYLES or not liveobj_valid(slot):
+            return False
+        if not slot.has_clip:
+            slot.create_clip(GENERATED_CLIP_LENGTH)
+        clip = slot.clip
+        if not liveobj_valid(clip) or not clip.is_midi_clip:
+            return False
+        n_steps = max(1, int(round((clip.loop_end - clip.loop_start) / self.step_length)))
+        what = self._write_generated(clip, clip.loop_start, n_steps, 0, velocity)
+        if what:
+            self._show_message('Paunchpad: new clip on "%s": %s (hit %d)' % (slot.canonical_parent.name, what, velocity))
+        if clip == self._clip:
+            self._refresh_notes()
+        return bool(what)
+
+    def generate_clip_elsewhere(self, slot, velocity, style):
+        """Shift + clip pad on a MIDI track with no sequencer: a bass line ('bass',
+        from the root at C1 up) or a melody ('melody' / 'wild', from C3 up) in
+        Live's key, over the clip's loop (an empty slot gets a two-bar clip)."""
+        if style not in SMART_STYLES or not liveobj_valid(slot):
+            return False
+        song = self.song
+        root = getattr(song, 'root_note', 0) % 12
+        intervals = set(song_scale(song) or ()) or set((0, 2, 3, 5, 7, 8, 10))
+        start = (BASS_ROOT_FROM if style == 'bass' else DEFAULT_ROOT_OCTAVE_NOTE) + root
+        pitches = [p for p in range(start, 128) if (p - root) % 12 in intervals][:NOTE_ROWS]
+        if not slot.has_clip:
+            slot.create_clip(GENERATED_CLIP_LENGTH)
+        clip = slot.clip
+        if not liveobj_valid(clip) or not clip.is_midi_clip:
+            return False
+        step_length = SYNC_RATES[DEFAULT_SYNC_RATE]
+        n_steps = max(1, int(round((clip.loop_end - clip.loop_start) / step_length)))
+        what = self._write_generated(clip, clip.loop_start, n_steps, 0, velocity, style, pitches, root, step_length)
+        if what:
+            self._show_message('Paunchpad: new clip on "%s": %s (hit %d)' % (slot.canonical_parent.name, what, velocity))
+        return bool(what)
 
     def _clear_page(self, page):
         start, length = self._page_time_range(page)
@@ -1260,16 +1397,17 @@ class MelodicSequencerComponent(Component):
             self.song.root_note = root
         else:
             self._set_own_key(root, *self._key()[1:])
-        self._announce_scale()
         if root != old_root:
             self._key_changed(old_root, scale, root, scale)
+        self._announce_scale()
 
     def _key_changed(self, old_root, old_scale, new_root, new_scale):
-        # Shared key: every melodic sequencer's playing clip moves; own key: this one's.
+        # Shared key: the melodies of every non-drum track move; own key: this sequencer's clip.
+        # What moved is shown with the new key (see _announce_scale), in one message.
         if self._key_shared():
-            self._on_key_changed(old_root, old_scale, new_root, new_scale)
+            self._moved = self._on_key_changed(old_root, old_scale, new_root, new_scale)
         else:
-            self._on_key_changed(old_root, old_scale, new_root, new_scale, only=self)
+            self._moved = self._on_key_changed(old_root, old_scale, new_root, new_scale, only=self)
 
     def _toggle_key_sharing(self):
         shared = self._key_settings.toggle()
@@ -1320,10 +1458,12 @@ class MelodicSequencerComponent(Component):
         root = NOTE_NAMES[self._root_note()]
         index = self._current_scale_index()
         name = self._scale_name(index) if index is not None else self._key()[1]
+        moved, self._moved = getattr(self, '_moved', None), None
+        extra = '  -  %s' % moved if moved else ''
         if self._scale_on():
-            self._show_message('Paunchpad: root %s  -  scale %s' % (root, name))
+            self._show_message('Paunchpad: root %s  -  scale %s%s' % (root, name, extra))
         else:
-            self._show_message('Paunchpad: root %s  -  Scale mode off (chromatic)' % root)
+            self._show_message('Paunchpad: root %s  -  Scale mode off (chromatic)%s' % (root, extra))
 
     # Up/Down: an octave. Shift + Up/Down (combo elements): one note of the scale.
     # While a note is held, they move that note (and the grid, so it stays under the finger).
@@ -1566,10 +1706,23 @@ class MelodicSequencerComponent(Component):
         if step == self._playhead_step:
             return PLAYHEAD_NOTE if note else PLAYHEAD_COLUMN
         note_color, root_color = self._note_and_root_colors(track_color)
+        on_root = (pitch - root) % 12 == 0
         if note:
-            # A note that may not play (probability below 100%) pulses.
+            # A note on a root row: a pastel of the note colour, so it stands out from
+            # the dim root cells. A note that may not play (probability below 100%) pulses.
+            if on_root:
+                note_color = self._root_note_color(note_color)
             return self._pulsing(note_color) if note[2].probability < 1.0 - 1e-6 else note_color
-        return root_color if (pitch - root) % 12 == 0 else BLACK
+        return root_color if on_root else BLACK
+
+    @staticmethod
+    def _root_note_color(note_color):
+        """A note on a root row: a pastel of the note colour. Grey and white tracks,
+        whose pastel is the note colour itself: aqua."""
+        pastel = whitened(note_color)
+        if pastel == note_color or note_color in (WHITE, DIM):
+            return Rgb.AQUA.midi_value
+        return pastel
 
     def _pulsing(self, color):
         # One object per colour: a new one each time would resend (and restart) the pulse.

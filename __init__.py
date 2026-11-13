@@ -10,8 +10,14 @@ import sys
 
 def _unload_modules():
     prefix = __name__ + '.'
+    package = sys.modules.get(__name__)
     for name in [name for name in sys.modules if name.startswith(prefix)]:
         del sys.modules[name]
+        # ...and the package's attribute for it: `from . import X` returns that
+        # one, the copy from the first load, without importing the file again.
+        attribute = name[len(prefix):]
+        if package is not None and '.' not in attribute and hasattr(package, attribute):
+            delattr(package, attribute)
 
 
 def create_instance(c_instance):

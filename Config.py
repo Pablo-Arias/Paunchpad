@@ -59,6 +59,42 @@ LFO_SWING_PERCENT = 15    # % of the control's value, below and above
 # as possible (softer hits, less).
 VELOCITY_ACCENT_PERCENT = 25
 
+# Shift + pad writes a new pattern, and how hard you hit sets how many notes
+# and how loud. What it writes, for each sequencer:
+#   drum sequencers:     'smart'   Shift + drum pad: a pattern for that sound, to its name's
+#                                  taste (kick, snare, clap, rimshot, hi-hats, toms, congas...),
+#                                  with velocities, ghost notes and chances, never on a step
+#                                  another sound of its family has (the other hi-hat, snare...)
+#                        None      Shift + drum pad only selects the sound (as before)
+#   melodic sequencers:  'bass'    Shift + page pad: a techno bass line on the rows shown
+#                        'melody'  Shift + page pad: a melody (motifs, arpeggios, stabs...)
+#                        'wild'    Shift + page pad: the melody's rhythms, but any note of the
+#                                  rows shown, at random (no pull back to the root)
+#                        'random'  Shift + page pad: random notes (as before)
+# In Session mode, Shift + a clip's pad writes a whole new clip the same way, on
+# the tracks these sequencers are on (drums: a kick, a snare or clap, hi-hats and
+# more). On other tracks, and with 'random' or None, it selects the clip slot.
+GENERATORS = {
+    'drum A': 'smart',
+    'drum B': 'smart',
+    'melodic A': 'bass',
+    'melodic B': 'melody',
+    'melodic C': 'wild',
+}
+# Tracks with no sequencer on them: Shift + a clip's pad in Session mode writes
+# a bass line or a melody there too, in Live's key: 'bass' if the track's name
+# says so (bass, sub, acid, 303), else 'melody'. To choose, give the track's
+# number (1 = the first) or name: 'bass', 'melody', 'wild', or None (Shift + pad
+# only selects the slot there). Drum Rack tracks always get drums.
+TRACK_GENERATORS = {
+    # 7: 'bass',
+    # '8Grand': 'wild',
+}
+
+# 0 = the usual patterns (four on the floor, backbeats, the root note) ... 1 = the
+# unusual ones come up as often, and notes land in stranger places.
+CREATIVITY = 0.8
+
 # Melodic sequencers: True = they all share one key (Live's): changing the root
 # or scale in one moves every melodic sequencer's playing clip. False = each has
 # its own root and scale (saved on its track). Also switchable on the Launchpad:
