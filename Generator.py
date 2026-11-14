@@ -28,6 +28,33 @@ ANCHOR = 9                    # a step with this weight is always taken first
 # Live shows chances in eighths in the Probability view: use those values.
 GHOST_CHANCES = (0.375, 0.5, 0.625)
 LIKELY_CHANCES = (0.75, 0.875)
+# Kept predictable: most ghost notes play every time (the others at 75% / 87.5%),
+# and only a few notes in unusual places come and go (at creativity 0.8: 12%).
+GHOST_ALWAYS = 0.75
+UNUSUAL_CHANCE = (0.04, 0.1)          # share of unusual notes with a chance: + creativity x the second
+# Drums: how far CREATIVITY spreads the characters and places (1 = all of it).
+# Lower = each sound sticks to its usual characters, so presses vary less.
+DRUM_CREATIVITY_SCALE = 0.5
+# Drums: a hard hit leans to the busy characters (sixteenths, rolling...), a
+# soft one to the sparse ones; 0 = no lean.
+DENSITY_LEAN = 2.5
+# Drums: a hard hit also writes more notes in the character it got: its note and
+# ghost counts go up to (1 + HARD_HIT_EXTRA) x their top at 127 (on a curve, so
+# soft and medium hits barely change).
+HARD_HIT_EXTRA = 0.6
+HARD_HIT_SKIP = ('rim', 'crash')      # accents: as sparse at 127 as before
+
+
+def _ghost_chance(rng, chances=None):
+    """A ghost note's chance to play: mostly every time."""
+    if rng.random() < GHOST_ALWAYS:
+        return 1.0
+    likely = [c for c in (chances or LIKELY_CHANCES) if 0.7 <= c < 1.0] or list(LIKELY_CHANCES)
+    return rng.choice(likely)
+
+
+def _unusual(rng, creativity):
+    return rng.random() < UNUSUAL_CHANCE[0] + UNUSUAL_CHANCE[1] * creativity
 
 
 def _map(text):
@@ -137,14 +164,18 @@ CHARACTERS = {
         _c('answer', 1.5, '0000 0000 0343 5364', (1, 3)),
         _c('one shot', 1.5, '0003 0040 0006 0050', (1, 2)),
     ),
+    # Techno first: the off-beat ("tss" on the and), the off-beat with a 16th
+    # after it ("tss-k"), driving 16ths accented on the off-beat, 8ths; the
+    # syncopated, Euclidean and cycle ones only now and then.
     'closed_hat': (
-        _c('off-beat', 3.0, '0090 0090 0090 0090', (4, 4), '0103 0103 0103 0105', (0, 4)),
-        _c('sixteenths', 2.5, '6595 6595 6595 6595', (10, 16)),
+        _c('off-beat', 5.0, '0090 0090 0090 0090', (4, 4), '0003 0003 0003 0005', (0, 3)),
+        _c('off-beat pickup', 3.0, '0097 0097 0097 0098', (5, 8), '0100 0100 0100 0100', (0, 1)),
+        _c('sixteenths', 3.0, '6595 6595 6595 6595', (12, 16)),
         _c('eighths', 1.5, '9090 9090 9090 9090', (8, 8), '0101 0102 0101 0103', (0, 3)),
-        _c('gallop', 1.5, '7096 7096 7096 7096', (8, 12)),
-        _c('syncopated', 2.0, '0064 0060 0056 0067', (3, 6), '0100 0101 0100 0000', (0, 2)),
-        _c('euclidean', 1.5, kind='euclid', hits=(5, 11)),
-        _c('cycle', 1.5, kind='cycle', periods=(5, 3, 3)),
+        _c('gallop', 1.0, '7096 7096 7096 7096', (8, 12)),
+        _c('syncopated', 0.5, '0064 0060 0056 0067', (3, 6), '0100 0101 0100 0000', (0, 2)),
+        _c('euclidean', 0.4, kind='euclid', hits=(5, 11)),
+        _c('cycle', 0.7, kind='cycle', periods=(5, 3, 3)),
     ),
     'open_hat': (
         _c('off-beat', 3.0, '0060 0070 0060 0080', (1, 4)),
@@ -217,10 +248,28 @@ def _choose(rng, items, weights):
     return items[-1]
 
 
-def _choose_character(characters, creativity, rng):
-    """Common characters come up more often; the more creative, the more even."""
+def _choose_character(characters, creativity, rng, strength=None, steps_per_bar=BAR):
+    """Common characters come up more often; the more creative, the more even.
+    `strength`: the harder, the likelier the busy characters (DENSITY_LEAN)."""
     flat = 1.0 - 0.75 * creativity
-    return _choose(rng, characters, [c['weight'] ** flat for c in characters])
+    weights = [c['weight'] ** flat for c in characters]
+    if strength is not None and DENSITY_LEAN:
+        densities = [_busiest(c, steps_per_bar) for c in characters]
+        mean = sum(densities) / float(len(densities))
+        weights = [w * (d / mean) ** (DENSITY_LEAN * (strength - 0.5)) for w, d in zip(weights, densities)]
+    return _choose(rng, characters, weights)
+
+
+def _busiest(character, steps_per_bar=BAR):
+    """Notes a bar a character gives at its busiest (main + ghosts), at least 1."""
+    kind = character.get('kind')
+    if kind == 'cycle':
+        return max(1.0, steps_per_bar / float(min(character['periods'])))
+    if kind in ('euclid', 'fill'):
+        return float(max(1, character['hits'][1]))
+    if kind == 'first':
+        return 1.0
+    return float(max(1, character['count'][1] + character['ghosts'][1]))
 
 
 def _draw(weights, count, creativity, rng):
@@ -400,16 +449,23 @@ def generate_drums(role, n_steps, strength, creativity, rng, blocked=(), steps_p
     """A pattern for one drum sound. `blocked`: steps taken by other sounds of
     its family. Returns (notes, description); the notes have no pitch."""
     characters = CHARACTERS.get(role) or CHARACTERS['perc']
+    creativity = creativity * DRUM_CREATIVITY_SCALE
     # A character whose places are mostly free: with the snare on the backbeat,
     # the clap gets another character rather than a backbeat's leftovers.
     character, best = None, -1.0
     for _ in range(6):
-        candidate = _choose_character(characters, creativity, rng)
+        candidate = _choose_character(characters, creativity, rng, strength, steps_per_bar)
         share = _free_share(candidate, n_steps, steps_per_bar, blocked)
         if share > best:
             character, best = candidate, share
         if share >= 0.6:
             break
+    boost = 1.0 + (0.0 if role in HARD_HIT_SKIP else HARD_HIT_EXTRA * strength ** 2)
+    if boost > 1.0 and not character.get('kind'):
+        character = dict(character, count=(character['count'][0], character['count'][1] * boost),
+                         ghosts=(character['ghosts'][0], character['ghosts'][1] * boost))
+    elif boost > 1.0 and character.get('kind') in ('euclid', 'fill'):
+        character = dict(character, hits=(character['hits'][0], character['hits'][1] * boost))
     main, ghosts = _rhythm(character, n_steps, 0, steps_per_bar, strength, creativity, rng, blocked)
     if not main and not ghosts and character.get('kind') != 'first':
         # Its places are taken (a second kick under four on the floor...): fill the gaps.
@@ -433,15 +489,15 @@ def generate_drums(role, n_steps, strength, creativity, rng, blocked=(), steps_p
             velocity = base * _lerp(0.7, 1.05, (step - main[0]) / float(max(1, main[-1] - main[0]))) + rng.uniform(-4, 4)
         elif character.get('kind') == 'first':
             probability = CRASH_CHANCE
-        elif weight < 6 and rng.random() < 0.2 + 0.4 * creativity:
-            probability = rng.choice(LIKELY_CHANCES)      # the unusual places come and go
+        elif weight < 6 and _unusual(rng, creativity / DRUM_CREATIVITY_SCALE):
+            probability = rng.choice(LIKELY_CHANCES)      # a few unusual places come and go
         if family in ('hat', 'shaker', 'cymbal', 'perc') and position % 2 == 1:
             deviation = -float(round(_lerp(6, 24, strength)))      # weak 16ths: a loose hand
         notes.append(Note(step, None, 1, float(_clamp(round(velocity), 1, 127)), probability, deviation))
     low, high = (character.get('ghost_level', None),) * 2 if character.get('ghost_level') else GHOST_LEVEL
     for step in ghosts:
         velocity = base * rng.uniform(low, high)
-        probability = rng.choice(character.get('ghost_chances', GHOST_CHANCES))
+        probability = _ghost_chance(rng, character.get('ghost_chances'))
         notes.append(Note(step, None, 1, float(_clamp(round(velocity), 1, 127)), probability, -10.0))
     notes.sort()
     return notes, '%s "%s"' % (ROLE_NAMES.get(role, role), character['name'])
@@ -456,7 +512,8 @@ FAMILY_ORDER = ('kick', 'snare', 'hat', 'shaker', 'cymbal', 'crash', 'perc')
 KIT_CORE = ('kick', 'snare', 'clap', 'closed_hat')
 KIT_CORE_STRENGTH = 0.8
 KIT_EXTRA_STRENGTH = 0.4
-KIT_MAX_EXTRAS = 2            # sounds beyond kick, snare or clap, hi-hat (and maybe the open hat)
+KIT_SIZE = (2, 4)             # sounds in a new drum clip (Shift + clip pad): soft press, hard press
+KIT_HAT_FIRST = 0.6           # after the kick: the hi-hat before the snare / clap this often
 KIT_CRASH_CHANCE = 0.1        # how often a whole kit gets a crash (it's left out of the other extras)
 CRASH_CHANCE = 0.25           # a crash note's chance to play (Live's Chance), each time round the loop
 
@@ -468,8 +525,11 @@ def kit_strength(role, strength):
 
 def choose_kit(roles, strength, creativity, rng):
     """Which sounds a whole new drum pattern uses, in the order to write them:
-    a kick, a snare or clap, a hi-hat, and more sounds the harder the press.
-    `roles`: {pitch: role} of the rack's pads."""
+    few, so what came in is easy to hear: KIT_SIZE sounds (2 for a soft press,
+    up to 4 for a hard one). First a kick, then a hi-hat or a snare / clap (the
+    hi-hat more often), then the other one, then one extra (an open hat, a
+    percussion, rarely a crash). Without a kick (another track has it), the
+    others move up. `roles`: {pitch: role} of the rack's pads."""
     by_role = {}
     for pitch in sorted(roles):
         by_role.setdefault(roles[pitch], []).append(pitch)
@@ -478,17 +538,26 @@ def choose_kit(roles, strength, creativity, rng):
         pads = [p for name in names for p in by_role.get(name, [])]
         return [rng.choice(pads)] if pads else []
 
-    kit = one('kick') + one('clap', 'snare') + one('closed_hat')
-    if rng.random() < 0.2 + 0.35 * strength:
-        kit += one('open_hat')
-    rest = [p for p in sorted(roles) if p not in kit and roles[p] not in ('kick', 'open_hat', 'crash')]
+    low, high = KIT_SIZE
+    size = int(_clamp(round(_lerp(low, high, strength) + rng.uniform(-0.8, 0.3) + 0.3 * (creativity - 0.5)), low, high))
+    hat, snare = one('closed_hat'), one('clap', 'snare')
+    pair = [hat, snare] if rng.random() < KIT_HAT_FIRST else [snare, hat]
+    kit = []
+    for group in [one('kick')] + pair:
+        if len(kit) < size:
+            kit += group
+    taken = set(roles[p] for p in kit)
+    rest = [p for p in sorted(roles) if p not in kit and roles[p] not in ('kick', 'crash')
+            and not (roles[p] in ('clap', 'snare', 'rim') and taken & set(('clap', 'snare')))]
     rng.shuffle(rest)
-    crash = one('crash') if rng.random() < KIT_CRASH_CHANCE else []
-    extra = int(_clamp(round(_lerp(0, KIT_MAX_EXTRAS, strength) + rng.uniform(-0.6, 0.4) + 0.5 * (creativity - 0.5)),
-                       0, KIT_MAX_EXTRAS))
-    if not kit:
-        extra = max(extra, 3)
-    kit += crash + rest[:max(0, extra - len(crash))]      # a crash takes one of the extra places
+    # The open hat first among the extras, half the time; a crash now and then.
+    opens = [p for p in rest if roles[p] == 'open_hat']
+    if opens and rng.random() < 0.5:
+        rest.remove(opens[0])
+        rest.insert(0, opens[0])
+    if rng.random() < KIT_CRASH_CHANCE:
+        rest = one('crash') + rest
+    kit += rest[:max(0, size - len(kit))]
     return sorted(kit, key=lambda p: (FAMILY_ORDER.index(drum_family(roles[p])), p))
 
 
@@ -766,7 +835,7 @@ def _melodic_cell(style, character, palette, home, root, n_steps, first_step, st
             accent = 0.8 if (first_step + step) % 8 in (0, 3, 6) else -0.4
         velocity = float(_clamp(round(base * (1.0 + depth * accent) + rng.uniform(-4, 4)), 1, 127))
         probability = 1.0
-        if fixed is None and strength_class == 'weak' and pitch != home and rng.random() < 0.1 + 0.3 * creativity:
+        if fixed is None and strength_class == 'weak' and pitch != home and _unusual(rng, creativity):
             probability = rng.choice(LIKELY_CHANCES)
         notes.append(Note(step, pitch, lengths[step], velocity, probability, 0.0))
         if character.get('chords'):
@@ -782,7 +851,7 @@ def _melodic_cell(style, character, palette, home, root, n_steps, first_step, st
         if step in by_step:
             continue
         notes.append(Note(step, pitch, 1, float(_clamp(round(base * rng.uniform(0.45, 0.6)), 1, 127)),
-                          rng.choice(GHOST_CHANCES), -10.0))
+                          _ghost_chance(rng), -10.0))
     notes.sort()
     return _no_overlap(notes, n_steps)
 
@@ -891,3 +960,61 @@ def describe(notes, home_pitches=()):
     if ghosts:
         text += ', %d ghost%s' % (ghosts, '' if ghosts == 1 else 's')
     return text
+
+
+# --- Clip lengths (Shift + clip pad in Session mode) ------------------------------
+# Held: the longer the press, the longer the clip, one step every HOLD_STEP
+# seconds. Pressed twice quickly: a length that is no power of two bars, so the
+# clip drifts against the 4/4 bar and lines up again after a few bars (3 beats:
+# every 3 bars). The second press, short: any length from the tables below; held
+# a little (HOLD_STEP): one under a bar; held longer: one over a bar.
+HOLD_STEP = 0.5               # seconds per length step
+HOLD_BARS = (0.5, 1, 2, 4, 8, 16, 32, 64)
+DOUBLE_TAP_TIME = 0.3         # seconds from the first release to the second press
+# (length in beats, weight). Drums keep to whole beats while the kit has a kick,
+# so it stays four on the floor; without one, half beats too.
+ODD_LENGTHS = {
+    'drum': ((3, 35), (6, 20), (5, 15), (7, 15), (12, 15)),
+    'drum without kick': ((3, 30), (6, 15), (5, 12), (7, 12), (12, 12), (3.5, 8), (2.5, 6), (1.5, 5)),
+    'melodic': ((3, 25), (7, 15), (6, 15), (3.5, 12), (5, 10), (2.5, 8), (12, 15)),
+}
+
+
+def hold_bars(seconds):
+    """Bars for a press held `seconds`."""
+    return HOLD_BARS[int(min(max(seconds, 0.0) / HOLD_STEP, len(HOLD_BARS) - 1))]
+
+
+def odd_set(seconds):
+    """Which odd lengths a second press held `seconds` draws from: 'any',
+    'short' (under a bar) or 'long' (over a bar)."""
+    return 'any' if seconds < HOLD_STEP else 'short' if seconds < 2 * HOLD_STEP else 'long'
+
+
+def odd_length(kind, seconds, rng, bar=4.0):
+    """A length in beats for a double press (kind: a key of ODD_LENGTHS)."""
+    which = odd_set(seconds)
+    choices = [(beats, weight) for beats, weight in ODD_LENGTHS[kind]
+               if which == 'any' or (beats < bar) == (which == 'short')]
+    choices = choices or list(ODD_LENGTHS[kind])
+    pick = rng.random() * sum(w for _, w in choices)
+    for beats, weight in choices:
+        pick -= weight
+        if pick < 0:
+            return float(beats)
+    return float(choices[-1][0])
+
+
+def clip_length(request, kind, has_clip, rng, bar=4.0):
+    """Beats for a new or rewritten clip, or None to keep the clip's length.
+    request: None (the clip's own length, as before), ('hold', seconds) or
+    ('odd', seconds of the second press). A short press keeps an existing
+    clip's length; on an empty slot it gives half a bar."""
+    if request is None:
+        return None
+    how, seconds = request
+    if how == 'odd':
+        return odd_length(kind, seconds, rng, bar)
+    if has_clip and seconds < HOLD_STEP:
+        return None
+    return hold_bars(seconds) * bar

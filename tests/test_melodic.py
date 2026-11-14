@@ -34,7 +34,12 @@ NOTE, ROOT = mel._note_and_root_colors(mel._track_color())
 check('root row (bottom note row) in the track colour', [cell(6, cc) for cc in range(8)] == [ROOT] * 8, (ROOT, [cell(6, cc) for cc in range(8)]))
 check('track colour too dark to dim (%d): root = track colour, notes brightened' % mel._track_color(),
       ROOT == mel._track_color() and NOTE == brightened(ROOT) and NOTE != ROOT, (NOTE, ROOT))
-check('bright track colour (5): root = dimmed, notes = track colour', mel._note_and_root_colors(5) == (5, dimmed(5)) and dimmed(5) != 5)
+from Paunchpad.Melodic import ROOT_ROW_BRIGHTNESS
+check('bright track colour (5): root = dimmed to 20%, notes = track colour',
+      mel._note_and_root_colors(5) == (5, dimmed(5, ROOT_ROW_BRIGHTNESS)) and dimmed(5, ROOT_ROW_BRIGHTNESS) not in (5, dimmed(5)),
+      mel._note_and_root_colors(5))
+check('...a note on its root row: white', mel._root_note_color(5) == 3, mel._root_note_color(5))
+check('...on a white track: aqua', mel._root_note_color(3) == mel._root_note_color(brightened(3)) != 3)
 check('other rows unlit', all(cell(r, cc) == 0 for r in range(6) for cc in range(8)))
 check('loop row: 1 bar at 1/16 = 2 pages (shown white, other dim)', [cell(7, cc) for cc in range(8)] == [3, 1] + [0] * 6, [cell(7, cc) for cc in range(8)])
 check('right column: Steps selected; Patterns, Settings, Velocity, Probability, Mutation, Micro Steps available; 8 off', [led.get('cc', cc).get(0) for cc in (89, 79, 69, 59, 49, 39, 29, 19)] == [1, 3, 1, 1, 1, 1, 1, 0],
@@ -48,7 +53,7 @@ def notes(): return sorted((n.start_time, n.pitch, n.duration) for n in clip._no
 check('...with C3 on step 1', notes() == [(0.0, 60, 0.25)], notes())
 track_color = NOTE
 ROOT_NOTE = mel._root_note_color(NOTE)
-check('a note on the root row: a pastel of the note colour, steady (not the note or root colour)',
+check('a note on the root row: white, steady (not the note or root colour)',
       cell(6, 0) == ROOT_NOTE and ROOT_NOTE not in (NOTE, ROOT) and not led.get('note', pad(6, 0)).get(1), (cell(6, 0), NOTE, ROOT))
 check('...the empty root cells stay dim', all(cell(6, cc) == ROOT for cc in range(1, 8)))
 tap(cs, 'note', pad(6, 0))

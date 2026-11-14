@@ -24,7 +24,7 @@ from .Sequencer import (
     NUM_PATTERNS, OUT_OF_RANGE_NOTES, PATTERNS, PATTERN_SETTINGS, PROBABILITY, PROBABILITY_COLOR, RANDOM_CURVE,
     RATE_COLOR, STEPS, SYNC_RATE_NAMES, SYNC_RATES, TIME_EPSILON, VELOCITY, accent_place, accented_velocity,
     color_for_live_color,
-    hit_strength, pulse, set_clip_loop_end)
+    hit_strength, pulse, release_modifiers, resize_generated_clip, set_clip_loop_end)
 
 logger = logging.getLogger(__name__)
 
@@ -129,6 +129,12 @@ SCALES = (
     ((0, 1, 5, 6, 7, 11), 'Messiaen 5'), ((0, 2, 4, 5, 6, 8, 10, 11), 'Messiaen 6'),
     ((0, 1, 2, 3, 5, 6, 7, 8, 9, 11), 'Messiaen 7'))
 SCALES_PER_PAGE = WIDTH
+# Root rows: their empty cells in the track colour at ROOT_ROW_BRIGHTNESS (the
+# Launchpad shows dark palette colours brighter than they are, so keep it low),
+# and a note on them in ROOT_NOTE_COLOR, so it can't be mistaken for the row.
+ROOT_ROW_BRIGHTNESS = 0.2
+ROOT_NOTE_COLOR = Rgb.WHITE.midi_value
+ROOT_NOTE_COLOR_ON_WHITE = Rgb.AQUA.midi_value     # white and grey tracks, whose notes are white already
 ROOT_KEY = Rgb.BLUE_HALF.midi_value
 ROOT_SELECTED = Rgb.BLUE.midi_value
 SCALE_COLOR = Rgb.MINT_HALF.midi_value
@@ -287,15 +293,6 @@ def transpose_clip_key(clip, old_root, old_scale, new_root, new_scale, anchor=No
     if moved:
         clip.apply_note_modifications(notes)
     return moved
-
-
-def release_modifiers(*buttons):
-    """Release modifier buttons still marked as held. A component switched away
-    from (or to) while a modifier is down never hears it go up: Shift + Custom from
-    the melodic sequencer left its Shift "held", so page taps kept randomising."""
-    for button in buttons:
-        if button.is_pressed:
-            button._release_button()
 
 
 def random_note_count(velocity):
@@ -1235,13 +1232,15 @@ class MelodicSequencerComponent(Component):
             self._show_message('Paunchpad: page %d: %s (hit %d)' % (self._pages_before_loop() + page + 1, what, velocity))
         self._refresh_notes()
 
-    def generate_clip(self, slot, velocity):
+    def generate_clip(self, slot, velocity, request=None):
         """Shift + clip pad in session mode: a new bass line or melody over the
-        clip's whole loop (an empty slot gets a two-bar clip). True if done."""
+        clip's whole loop (an empty slot gets a two-bar clip). `request`: the
+        clip's length from how the pad was pressed (see Generator.clip_length).
+        True if done."""
         if self.generator not in SMART_STYLES or not liveobj_valid(slot):
             return False
-        if not slot.has_clip:
-            slot.create_clip(GENERATED_CLIP_LENGTH)
+        if not self._prepare_generated_clip(slot, request):
+            return False
         clip = slot.clip
         if not liveobj_valid(clip) or not clip.is_midi_clip:
             return False
@@ -1253,7 +1252,21 @@ class MelodicSequencerComponent(Component):
             self._refresh_notes()
         return bool(what)
 
-    def generate_clip_elsewhere(self, slot, velocity, style):
+    def _prepare_generated_clip(self, slot, request):
+        """Create the slot's clip, or give it the length asked for. False if the
+        slot holds an audio clip."""
+        if slot.has_clip and (not liveobj_valid(slot.clip) or not slot.clip.is_midi_clip):
+            return False
+        song = self.song
+        length = Generator.clip_length(request, 'melodic', slot.has_clip, self._random,
+                                       4.0 * song.signature_numerator / song.signature_denominator)
+        if not slot.has_clip:
+            slot.create_clip(length or GENERATED_CLIP_LENGTH)
+        elif length:
+            resize_generated_clip(slot.clip, length, 'generated clip, %g beats' % length)
+        return True
+
+    def generate_clip_elsewhere(self, slot, velocity, style, request=None):
         """Shift + clip pad on a MIDI track with no sequencer: a bass line ('bass',
         from the root at C1 up) or a melody ('melody' / 'wild', from C3 up) in
         Live's key, over the clip's loop (an empty slot gets a two-bar clip)."""
@@ -1264,8 +1277,8 @@ class MelodicSequencerComponent(Component):
         intervals = set(song_scale(song) or ()) or set((0, 2, 3, 5, 7, 8, 10))
         start = (BASS_ROOT_FROM if style == 'bass' else DEFAULT_ROOT_OCTAVE_NOTE) + root
         pitches = [p for p in range(start, 128) if (p - root) % 12 in intervals][:NOTE_ROWS]
-        if not slot.has_clip:
-            slot.create_clip(GENERATED_CLIP_LENGTH)
+        if not self._prepare_generated_clip(slot, request):
+            return False
         clip = slot.clip
         if not liveobj_valid(clip) or not clip.is_midi_clip:
             return False
@@ -1721,7 +1734,7 @@ class MelodicSequencerComponent(Component):
         note_color, root_color = self._note_and_root_colors(track_color)
         on_root = (pitch - root) % 12 == 0
         if note:
-            # A note on a root row: a pastel of the note colour, so it stands out from
+            # A note on a root row: white (ROOT_NOTE_COLOR), so it stands out from
             # the dim root cells. A note that may not play (probability below 100%) pulses.
             if on_root:
                 note_color = self._root_note_color(note_color)
@@ -1730,12 +1743,11 @@ class MelodicSequencerComponent(Component):
 
     @staticmethod
     def _root_note_color(note_color):
-        """A note on a root row: a pastel of the note colour. Grey and white tracks,
-        whose pastel is the note colour itself: aqua."""
-        pastel = whitened(note_color)
-        if pastel == note_color or note_color in (WHITE, DIM):
-            return Rgb.AQUA.midi_value
-        return pastel
+        """A note on a root row: ROOT_NOTE_COLOR (white). Notes already that
+        colour or grey (white and grey tracks): ROOT_NOTE_COLOR_ON_WHITE (aqua)."""
+        if note_color in (ROOT_NOTE_COLOR, WHITE, DIM) or whitened(note_color) == note_color:
+            return ROOT_NOTE_COLOR_ON_WHITE
+        return ROOT_NOTE_COLOR
 
     def _pulsing(self, color):
         # One object per colour: a new one each time would resend (and restart) the pulse.
@@ -1968,7 +1980,9 @@ class MelodicSequencerComponent(Component):
     def _note_and_root_colors(track_color):
         """Notes in the track colour, empty root-note cells in it dimmed. A track
         colour too dark to dim is used for the root, and notes are brightened."""
-        root_color = dimmed(track_color)
+        root_color = dimmed(track_color, ROOT_ROW_BRIGHTNESS)
+        if root_color == track_color:
+            root_color = dimmed(track_color)
         if root_color != track_color:
             return track_color, root_color
         return brightened(track_color), track_color

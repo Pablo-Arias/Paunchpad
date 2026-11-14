@@ -37,7 +37,8 @@ for role in set(names.values()):
             ok &= len(set(n.step for n in notes)) == len(notes)
 check('every role, strength and length: notes inside the loop, one per step, valid values', ok)
 kicks = [G.generate_drums('kick', 16, 0.5, 0.0, random.Random(s))[0] for s in range(40)]
-on_beats = sum(all(n.step in (0, 4, 8, 12) for n in k if n.probability == 1.0) for k in kicks)
+# (ghost kicks, soft, mostly play every time now: count the loud ones)
+on_beats = sum(all(n.step in (0, 4, 8, 12) for n in k if n.velocity >= 0.75 * max(x.velocity for x in k)) for k in kicks)
 check('kick, creativity 0: four on the floor the most common', on_beats >= 18, on_beats)
 characters = set(G.generate_drums('snare', 16, 0.5, 0.5, random.Random(s))[1] for s in range(60))
 check('snare: several characters come up, not only the backbeat', len(characters) >= 5, sorted(characters))
@@ -47,8 +48,12 @@ check('a harder hit gives more notes', hard > soft * 1.3, (soft, hard))
 vel_soft = sum(n.velocity for s in range(30) for n in G.generate_drums('kick', 16, 0.0, 0.5, random.Random(s))[0] if n.probability == 1)
 vel_hard = sum(n.velocity for s in range(30) for n in G.generate_drums('kick', 16, 1.0, 0.5, random.Random(s))[0] if n.probability == 1)
 check('...and louder', vel_hard > vel_soft, (vel_soft, vel_hard))
-ghosts = sum(1 for s in range(40) for n in G.generate_drums('snare', 16, 0.8, 0.5, random.Random(s))[0] if n.probability < 0.7)
-check('snares get ghost notes (chance below 100%)', ghosts > 10, ghosts)
+snares = [G.generate_drums('snare', 16, 0.8, 0.5, random.Random(s))[0] for s in range(40)]
+ghosts = [n for k in snares for n in k if n.deviation == -10.0]
+check('snares get ghost notes (soft)', len(ghosts) > 10 and all(n.velocity < 80 for n in ghosts), len(ghosts))
+check('...most of them play every time (predictable)', sum(1 for n in ghosts if n.probability == 1.0) > 0.6 * len(ghosts),
+      (sum(1 for n in ghosts if n.probability == 1.0), len(ghosts)))
+check('...and none below 75%', all(n.probability >= 0.75 for n in ghosts))
 clash = 0
 for s in range(60):
     r = random.Random(s)
@@ -64,21 +69,42 @@ check('cycles (polymeter) drift against the bar over a long loop',
       drift and any(len(set(x.step % 16 for x in n)) > len(n) // 4 for n in drift), len(drift))
 rim_bar = sum(len(G.generate_drums('rim', 32, 1.0, 0.8, random.Random(s_))[0]) for s_ in range(400)) / 800.0
 conga_bar = sum(len(G.generate_drums('conga', 32, 1.0, 0.8, random.Random(s_))[0]) for s_ in range(400)) / 800.0
+def bar_stats(role, hit, n=300):
+    out = [G.generate_drums(role, 32, ((hit - 1) / 126.0) ** 2, 0.8, random.Random(s_))[0] for s_ in range(n)]
+    notes = [x for k in out for x in k]
+    return len(notes) / (2.0 * n), sum(1 for x in notes if x.probability < 0.999) / float(max(1, len(notes)))
+for role_ in ('kick', 'snare', 'closed_hat', 'conga'):
+    soft_, _ = bar_stats(role_, 60)
+    hard_, chance_ = bar_stats(role_, 127)
+    check('%s: a hit at 127 gives 1.5x+ the notes of a hit at 60' % role_, hard_ >= 1.5 * soft_, (round(soft_, 1), round(hard_, 1)))
+    check('...and under 16% of its notes have a chance', chance_ < 0.16, round(chance_, 3))
 check('rimshot: an accent, few notes (under 4.5 a bar at 127, fewer than congas)', rim_bar < 4.5 and rim_bar < conga_bar,
       (round(rim_bar, 1), round(conga_bar, 1)))
 check('euclid(3, 8) = the tresillo', G.euclid(3, 8) == [0, 3, 6], G.euclid(3, 8))
 kit = G.choose_kit({36: 'kick', 37: 'kick', 38: 'snare', 39: 'clap', 42: 'closed_hat', 46: 'open_hat', 50: 'tom'},
-                   0.5, 0.5, random.Random(3))
+                   1.0, 0.5, random.Random(3))
 roles = [{36: 'kick', 37: 'kick', 38: 'snare', 39: 'clap', 42: 'closed_hat', 46: 'open_hat', 50: 'tom'}[p] for p in kit]
-check('a whole kit: one kick, a snare or clap, a hi-hat; kick written first',
+check('a whole kit (hard hit): one kick, a snare or clap, a hi-hat; kick written first',
       roles.count('kick') == 1 and roles[0] == 'kick' and ('snare' in roles or 'clap' in roles) and 'closed_hat' in roles, roles)
 
-# A whole kit stays a groove: at most kick, snare/clap, hi-hat, open hat + 2 more; a hard hit = more, not everything
+# A whole kit stays narrow, so what came in is easy to hear: 2 sounds for a soft hit, up to 4 for a hard one
 ROLES = {36: 'kick', 37: 'kick', 38: 'snare', 39: 'clap', 41: 'rim', 45: 'closed_hat', 46: 'open_hat', 48: 'tom',
          44: 'tom', 49: 'crash', 51: 'ride', 42: 'shaker'}
 sizes = dict((hit, [len(G.choose_kit(ROLES, ((hit - 1) / 126.0) ** 2, 0.8, random.Random(s_))) for s_ in range(200)])
-             for hit in (60, 127))
-check('kit: never more than 6 sounds, even at 127', max(sizes[127]) <= 4 + G.KIT_MAX_EXTRAS, max(sizes[127]))
+             for hit in (30, 60, 127))
+check('kit: 2 to 4 sounds, never more, even at 127', min(min(v) for v in sizes.values()) >= 2 and max(sizes[127]) <= 4,
+      dict((k, (min(v), max(v))) for k, v in sizes.items()))
+check('...a soft hit (30): 2 sounds', set(sizes[30]) == {2}, sorted(set(sizes[30])))
+check('...a hit at 127: mostly 4, sometimes 3', 0.6 < sizes[127].count(4) / 200.0 < 0.95 and 3 in sizes[127],
+      sizes[127].count(4) / 200.0)
+soft = [[ROLES[p_] for p_ in G.choose_kit(ROLES, 0.0, 0.8, random.Random(s_))] for s_ in range(200)]
+check('...2 sounds: the kick and a hi-hat or a snare / clap', all(k[0] == 'kick' and k[1] in ('closed_hat', 'snare', 'clap')
+      for k in soft), soft[:3])
+nokick = dict((p_, r) for p_, r in ROLES.items() if r != 'kick')
+check('...no kick in the kit: still 2 to 4 sounds', all(2 <= len(G.choose_kit(nokick, h, 0.8, random.Random(s_))) <= 4
+      for s_ in range(100) for h in (0.0, 1.0)))
+check('...never a snare and a clap together', not any({'snare', 'clap'} <= set(ROLES[p_] for p_ in G.choose_kit(ROLES, 1.0, 0.8, random.Random(s_)))
+      for s_ in range(300)))
 check('...fewer sounds for a softer hit', sum(sizes[60]) < sum(sizes[127]), (sum(sizes[60]) / 200.0, sum(sizes[127]) / 200.0))
 crashes = sum(any(ROLES[p_] == 'crash' for p_ in G.choose_kit(ROLES, 1.0, 0.8, random.Random(s_))) for s_ in range(1000))
 check('kit: a crash only now and then (about 1 kit in 10, even at 127)', 50 < crashes < 160, crashes)
@@ -182,23 +208,86 @@ tap(cs, 'cc', 93)
 seq._random = random.Random(9)
 slot = T0.clip_slots[3]
 check('session: T1 slot 4 empty', not slot.has_clip)
-press(cs, 'cc', 90); press(cs, 'note', pad(3, 0), 100); release(cs, 'note', pad(3, 0)); release(cs, 'cc', 90)
+H.shift_clip_pad(cs, pad(3, 0), 100, hold=0.6)     # held 0.6 s: one bar
 check('Shift + empty clip pad on the drum track: a new drum clip', slot.has_clip and len(slot.clip._notes) > 4, messages[-1:])
+check('...one bar long (held 0.6 s)', slot.has_clip and slot.clip.loop_end - slot.clip.loop_start == 4.0, slot.has_clip and slot.clip.loop_end)
 pitches = set(n.pitch for n in slot.clip._notes) if slot.has_clip else set()
 check('...with a kick, a snare or clap, a hi-hat', 36 in pitches and pitches & {38, 39} and 40 in pitches, sorted(pitches))
 check('...the slot is selected too, and nothing launched', song.view.highlighted_clip_slot is slot and not slot.clip.is_playing)
 check('...in the status bar', messages[-1].startswith('Paunchpad: new drum clip on'), messages[-1:])
 mel._random = random.Random(3)
 mslot = T2.clip_slots[5]
-press(cs, 'cc', 90); press(cs, 'note', (8 - 5) * 10 + 3, 100); release(cs, 'note', (8 - 5) * 10 + 3); release(cs, 'cc', 90)
-check('Shift + empty clip pad on the bass track: a two-bar bass clip',
-      mslot.has_clip and mslot.clip.loop_end == 8.0 and mslot.clip._notes, messages[-1:])
+H.shift_clip_pad(cs, (8 - 5) * 10 + 3, 100)
+check('Shift + empty clip pad on the bass track, short press: a half-bar bass clip',
+      mslot.has_clip and mslot.clip.loop_end == 2.0 and mslot.clip._notes, messages[-1:])
 other = song.tracks[7].clip_slots[1]
 notes_before_list = [(n.start_time, n.pitch) for n in other.clip._notes] if other.has_clip else None
-press(cs, 'cc', 90); tap(cs, 'note', 71 + 7); release(cs, 'cc', 90)
+H.shift_clip_pad(cs, 71 + 7)
 check('Shift + pad on a MIDI track without a sequencer: selects the slot and writes a melody there',
       song.view.highlighted_clip_slot is other and other.has_clip and other.clip._notes
       and [(n.start_time, n.pitch) for n in other.clip._notes] != notes_before_list, song.view.highlighted_clip_slot)
+
+# Session: how long Shift + clip pad is held sets the clip's length; a double press, an odd one
+from Paunchpad import Session as S
+from novation.colors import Rgb
+def loop(slot):
+    return slot.clip.loop_end - slot.clip.loop_start if slot.has_clip else None
+check('hold lengths: 1/2, 1, 2, 4 ... 64 bars, one step every 0.5 s',
+      [G.hold_bars(t) for t in (0, 0.49, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 9)] == [0.5, 0.5, 1, 2, 4, 8, 16, 32, 64, 64])
+dslot = T0.clip_slots[3]                  # the drum clip written above (one bar)
+H.shift_clip_pad(cs, pad(3, 0), 100)
+check('short press on an existing clip: keeps its length (1 bar)', loop(dslot) == 4.0, loop(dslot))
+H.shift_clip_pad(cs, pad(3, 0), 100, hold=1.2)
+check('held 1.2 s: 2 bars', loop(dslot) == 8.0, loop(dslot))
+H.shift_clip_pad(cs, pad(3, 0), 100, hold=4.0)
+check('held 4 s: 64 bars', loop(dslot) == 256.0, loop(dslot))
+check('...notes all the way (past the 32 bars the pages show)', max(n.start_time for n in dslot.clip._notes) > 200,
+      max(n.start_time for n in dslot.clip._notes))
+H.shift_clip_pad(cs, pad(3, 0), 100, hold=0.6)
+check('held 0.6 s: back to 1 bar', loop(dslot) == 4.0, loop(dslot))
+check('...notes only inside the bar', all(n.start_time < 4.0 for n in dslot.clip._notes))
+
+# The pad's colour while held, and the status bar
+led = H.Led(c)
+press(cs, 'cc', 90); press(cs, 'note', pad(3, 0), 100)
+H.CLOCK[0] += 1.1; H.tick(cs, 2)
+check('held 1.1 s: the pad is orange (2 bars)', led.get('note', pad(3, 0)).get(0) == Rgb.ORANGE.midi_value, led.get('note', pad(3, 0)))
+check('...and the status bar says so', messages[-1] == 'Paunchpad: new pattern, 2 bars', messages[-1:])
+release(cs, 'note', pad(3, 0)); H.tick(cs, 5); release(cs, 'cc', 90)
+check('...its own colour again once written', led.get('note', pad(3, 0)).get(0) != Rgb.ORANGE.midi_value, led.get('note', pad(3, 0)))
+
+# Double press: one pattern only, of an odd length
+calls = []
+slot_component = cs._session.scene(3).clip_slot(0)
+real = slot_component.on_generate
+slot_component.on_generate = lambda *a: calls.append(a[2]) or real(*a)
+seq._random = random.Random(4)
+H.shift_clip_pad(cs, pad(3, 0), 100, second=0.0)
+check('double press: one pattern written, not two', len(calls) == 1 and calls[0][0] == 'odd', calls)
+check('...a drum length in whole beats, no power of two bars', loop(dslot) in (3.0, 5.0, 6.0, 7.0, 12.0), loop(dslot))
+lengths = set()
+for s_ in range(40):
+    seq._random = random.Random(s_)
+    H.shift_clip_pad(cs, pad(3, 0), 100, second=0.0)
+    lengths.add(loop(dslot))
+check('double presses on the drum track (kick in the kit): whole beats, several lengths',
+      lengths <= {3.0, 5.0, 6.0, 7.0, 12.0} and len(lengths) >= 3, sorted(lengths))
+H.shift_clip_pad(cs, pad(3, 0), 100, second=0.7)
+check('second press held 0.7 s: under a bar', loop(dslot) < 4.0, loop(dslot))
+H.shift_clip_pad(cs, pad(3, 0), 100, second=1.5)
+check('second press held 1.5 s: over a bar', loop(dslot) > 4.0, loop(dslot))
+slot_component.on_generate = real
+mel_lengths = set()
+for s_ in range(60):
+    mel._random = random.Random(s_)
+    H.shift_clip_pad(cs, (8 - 5) * 10 + 3, 100, second=0.0)
+    mel_lengths.add(loop(mslot))
+check('double presses on the bass track: half beats too (2.5, 3.5)',
+      mel_lengths <= {2.5, 3.0, 3.5, 5.0, 6.0, 7.0, 12.0} and mel_lengths & {2.5, 3.5}, sorted(mel_lengths))
+check('...and the notes fit the loop', all(n.start_time + n.duration <= loop(mslot) + 1e-6 for n in mslot.clip._notes))
+rng = random.Random(0)
+picks = [G.odd_length('drum without kick', 0, rng) for _ in range(2000)]
+check('no kick in the kit: whole beats still most often (75%+)', sum(1 for p in picks if p == int(p)) > 0.75 * len(picks))
 
 # Two drum tracks: a kick on track 2 keeps off the kick steps of track 1 (same scene, or playing)
 T1 = song.tracks[1]

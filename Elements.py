@@ -3,7 +3,7 @@ from ableton.v2.control_surface import MIDI_CC_TYPE, MIDI_NOTE_TYPE, Prioritized
 from ableton.v2.control_surface.elements import ButtonElement, ButtonMatrixElement, ComboElement
 from novation.colors import Rgb
 
-from .Faders import ButtonFaderElement, VOLUME_STEPS, PAN_STEPS, LINEAR_STEPS
+from .Faders import ButtonFaderElement, DEVICE_SOFTEST_SWEEP_TIME, VOLUME_STEPS, PAN_STEPS, LINEAR_STEPS
 
 SESSION_WIDTH = 8
 SESSION_HEIGHT = 8
@@ -120,4 +120,5 @@ class Elements(object):
         self.volume_faders = fader_row('Volume', steps=VOLUME_STEPS, color=Rgb.GREEN.midi_value)
         self.pan_faders = fader_row('Pan', steps=PAN_STEPS, bipolar=True)
         self.send_faders = fader_row('Send', steps=LINEAR_STEPS)
-        self.device_faders = fader_row('Device', steps=LINEAR_STEPS, color=Rgb.DARK_BLUE.midi_value)
+        self.device_faders = fader_row('Device', steps=LINEAR_STEPS, color=Rgb.DARK_BLUE.midi_value,
+                                       softest_sweep=DEVICE_SOFTEST_SWEEP_TIME)

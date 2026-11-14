@@ -10,7 +10,7 @@ from ableton.v2.base import clamp, depends, find_if, listens, listens_group, liv
 from ableton.v2.control_surface import Component
 from ableton.v2.control_surface.control import ButtonControl, PlayableControl, control_list, control_matrix
 from ableton.v2.control_surface.elements import Color
-from novation.colors import CLIP_COLOR_TABLE, RGB_COLOR_TABLE, Pulse, Rgb
+from novation.colors import Blink, CLIP_COLOR_TABLE, RGB_COLOR_TABLE, Pulse, Rgb
 from novation.util import find_nearest_color, get_midi_color_value_for_track
 
 # Not `from . import Generator`: that hands back the copy the package keeps as an
@@ -26,6 +26,7 @@ logger = logging.getLogger(__name__)
 WIDTH = 8
 NUM_STEPS = 32  # steps per page, as on the LPP MK3
 MAX_PAGES = 16
+MAX_GENERATED_BEATS = 64 * 4.0   # Shift + clip pad held long: up to 64 bars (more than the pages show)
 NUM_PATTERNS = 8
 STEP_ROWS = (0, 1, 2, 3)
 SETTINGS_ROWS = (4, 5)
@@ -139,6 +140,11 @@ MICRO_AVAILABLE_COLOR = Rgb.YELLOW_HALF.midi_value    # the other positions
 # Muted sounds: dim red pad, bright red while pressed or played by the pattern
 # (never green), and their steps red.
 MUTED_PAD = Rgb.RED_HALF.midi_value
+# A drum pad whose sound sends to an effect (a send to a Drum Rack return chain
+# above its minimum) blinks yellow; the selected sound blinks yellow / white.
+SENDING_PAD = Rgb.YELLOW.midi_value
+SENDING_BLINK = Blink(color1=Rgb.BLACK, color2=Rgb.YELLOW)
+SENDING_SELECTED_BLINK = Blink(color1=Rgb.WHITE, color2=Rgb.YELLOW)
 MUTED_ACTIVE = Rgb.RED.midi_value
 MUTED_STEP = Rgb.RED.midi_value
 REPEAT_COLOR = Rgb.ORANGE.midi_value
@@ -184,6 +190,15 @@ def pulse(value):
 
 SYNC_RATE_NAMES = ('1/4', '1/4T', '1/8', '1/8T', '1/16', '1/16T', '1/32', '1/32T')
 RATE_COLOR = Rgb.LIGHT_BLUE.midi_value  # Pattern Settings rate row (distinct from the peach steps)
+
+
+def resize_generated_clip(clip, length, reason=''):
+    """A clip about to get a new pattern, `length` beats long from its loop start:
+    all its notes go (also those past the new loop end, which would come back
+    if the loop were made longer again)."""
+    start, end = min(clip.start_marker, clip.loop_start), max(clip.end_marker, clip.loop_end)
+    clip.remove_notes_extended(0, 128, start, end - start)
+    set_clip_loop_end(clip, clip.loop_start + length, reason)
 
 
 def set_clip_loop_end(clip, end, reason=''):
@@ -302,6 +317,16 @@ class VelocityPlayableControl(PlayableControl):
             super(VelocityPlayableControl.State, self)._on_value(value, *a, **k)
 
 
+def release_modifiers(*buttons):
+    """Release modifier buttons still marked as held. A component switched away
+    from (or to) while a modifier is down never hears it go up: Shift + Custom from
+    the melodic sequencer left its Shift "held", so page taps kept randomising;
+    in the drum sequencer, Clear + pad wrote a new pattern (Shift + pad)."""
+    for button in buttons:
+        if button.is_pressed:
+            button._release_button()
+
+
 class DrumSequencerComponent(Component):
     """
     A Launchpad Pro MK3 style drum step sequencer editing MIDI clips of one
@@ -362,6 +387,7 @@ class DrumSequencerComponent(Component):
         self._track = None
         self._clip = None
         self._drum_rack = None
+        self._sending = frozenset()   # notes of the sounds with a send up (lit yellow)
         self._view = STEPS
         self._base_note = DEFAULT_BASE_NOTE
         self._selected_note = DEFAULT_BASE_NOTE
@@ -410,6 +436,7 @@ class DrumSequencerComponent(Component):
 
     def on_enabled_changed(self):
         super(DrumSequencerComponent, self).on_enabled_changed()
+        release_modifiers(self.shift_button, self.clear_button, self.duplicate_button)
         if self.is_enabled():
             self._show_locked_track()
             self._select_initial_pattern()
@@ -573,6 +600,7 @@ class DrumSequencerComponent(Component):
         self._drum_rack = find_if(lambda d: d.can_have_drum_pads, devices)
         self.__on_drum_chains_changed.replace_subjects(self._drum_rack.drum_pads if self._drum_rack else [])
         self.__on_drum_pad_mute_changed.replace_subjects(self._drum_rack.drum_pads if self._drum_rack else [])
+        self._watch_sends()
         self.__on_rack_selected_pad_changed.subject = self._drum_rack.view if self._drum_rack else None
         self._update_leds()
 
@@ -593,7 +621,35 @@ class DrumSequencerComponent(Component):
 
     @listens_group('chains')
     def __on_drum_chains_changed(self, _):
+        self._watch_sends()
         self._update_leds()
+
+    # --- Sounds sending to an effect (lit yellow) ---------------------------
+
+    def _pad_sends(self, pad):
+        return [send for chain in (pad.chains if liveobj_valid(pad) else ()) if liveobj_valid(chain)
+                for send in chain.mixer_device.sends if liveobj_valid(send)]
+
+    def _watch_sends(self):
+        rack = self._drum_rack
+        pads = [p for p in (rack.drum_pads if rack is not None else ()) if liveobj_valid(p)]
+        self.__on_send_value_changed.replace_subjects([send for pad in pads for send in self._pad_sends(pad)])
+        self._sending = self._sending_notes()
+
+    def _sending_notes(self):
+        rack = self._drum_rack
+        if rack is None:
+            return frozenset()
+        return frozenset(pad.note for pad in rack.drum_pads if liveobj_valid(pad)
+                         and any(send.value > send.min + 1e-4 for send in self._pad_sends(pad)))
+
+    @listens_group('value')
+    def __on_send_value_changed(self, _):
+        # Sends move smoothly (throws, automation): redraw only when a sound starts or stops sending.
+        sending = self._sending_notes()
+        if sending != self._sending:
+            self._sending = sending
+            self._update_leds()
 
     @listens_group('mute')
     def __on_drum_pad_mute_changed(self, _):
@@ -1053,8 +1109,14 @@ class DrumSequencerComponent(Component):
             return
         if self.clear_button.is_pressed:
             # Clear + drum pad: all of that sound's notes, and all of its automation.
+            # Nothing else: in record mode the press used to record a note right
+            # back, and a held pad would add itself to the steps pressed with it.
+            logger.info('Paunchpad: Clear + drum pad %d: its notes and automation deleted', note)
             self._remove_pitch_everywhere(note)
             self._clear_sound_automation(note)
+            if note != self._selected_note:
+                self._select_note(note, playing=self._record_mode)
+            return
         self._held_notes.append(note)
         if self._record_mode:
             self._record_note(note, velocity)
@@ -1328,7 +1390,7 @@ class DrumSequencerComponent(Component):
         track = clip.canonical_parent.canonical_parent if names is not None else None
         family = Generator.drum_family(role)
         start = clip.loop_start
-        n_steps = clamp(int(round((clip.loop_end - start) / step_length)), 1, NUM_STEPS * MAX_PAGES)
+        n_steps = clamp(int(round((clip.loop_end - start) / step_length)), 1, int(round(MAX_GENERATED_BEATS / step_length)))
         length = n_steps * step_length
         relatives = set(n for n, r in roles.items() if n != note and Generator.drum_family(r) == family)
         blocked = set(
@@ -1370,11 +1432,12 @@ class DrumSequencerComponent(Component):
         else:
             self._show_message('Paunchpad: %s: %s found no free step (its family has them all)' % (self._sound_name(note), what))
 
-    def generate_clip(self, slot, velocity, track=None):
+    def generate_clip(self, slot, velocity, track=None, request=None):
         """Shift + clip pad in session mode: a whole new drum pattern in that clip
         (an empty slot gets a 32-step clip): a kick, a snare or clap, hi-hats, and
         more sounds the harder the hit. `track`: a Drum Rack track with no drum
-        sequencer on it (else the sequencer's own). True if done."""
+        sequencer on it (else the sequencer's own). `request`: the clip's length
+        from how the pad was pressed (see Generator.clip_length). True if done."""
         if self.generator != 'smart' or not liveobj_valid(slot):
             return False
         names = None
@@ -1397,18 +1460,26 @@ class DrumSequencerComponent(Component):
         if not roles:
             logger.info('Paunchpad generator: no Drum Rack sounds on "%s"', track.name)
             return False
-        if not slot.has_clip:
-            slot.create_clip(NUM_STEPS * step_length)
-        clip = slot.clip
-        if not liveobj_valid(clip) or not clip.is_midi_clip:
+        if slot.has_clip and (not liveobj_valid(slot.clip) or not slot.clip.is_midi_clip):
             return False
-        clip.remove_notes_extended(0, 128, clip.loop_start, clip.loop_end - clip.loop_start)
         # One kick in the Set: if another drum track already has one playing (its playing clip,
         # or its clip on this scene), this kit leaves the kick out.
         kick_on = next((other for other in drum_tracks(self.song, but=track)
                         if any(times for _, times in drum_hits(other, 'kick', slots.index(slot)))), None)
         choices = dict((n, r) for n, r in roles.items() if r != 'kick') if kick_on is not None else roles
         kit = Generator.choose_kit(choices, hit_strength(velocity), self.creativity, self._random)
+        # The length: whole beats while the kit has a kick (four on the floor).
+        kind = 'drum' if any(roles.get(n) == 'kick' for n in kit) else 'drum without kick'
+        length = Generator.clip_length(request, kind, slot.has_clip, self._random,
+                                         4.0 * self.song.signature_numerator / self.song.signature_denominator)
+        if not slot.has_clip:
+            slot.create_clip(length or NUM_STEPS * step_length)
+        elif length:
+            resize_generated_clip(slot.clip, length, 'generated drum clip, %g beats' % length)
+        clip = slot.clip
+        if not liveobj_valid(clip) or not clip.is_midi_clip:
+            return False
+        clip.remove_notes_extended(0, 128, clip.loop_start, clip.loop_end - clip.loop_start)
         parts, total = [], 0
         for note in kit:
             # Each sound of a kit a little less busy than on its own, the extras much less.
@@ -2060,6 +2131,8 @@ class DrumSequencerComponent(Component):
             return PRESSED_PAD
         if note in self._sounding_notes:
             return SOUNDING_PAD
+        if note in self._sending:
+            return SENDING_SELECTED_BLINK if note == self._selected_note else SENDING_BLINK
         if note == self._selected_note:
             return WHITE
         rack = self._drum_rack

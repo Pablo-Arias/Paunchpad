@@ -234,6 +234,11 @@ press(cs, 'note', 21, 127, settle=False); release(cs, 'note', 81); release(cs, '
 check('a new press retargets the glide', abs(vol.value - 0.25) < 1e-6, vol.value)
 check('sweep time: softest > medium > hardest',
       Faders.sweep_time_for_velocity(1) > Faders.sweep_time_for_velocity(64) > Faders.sweep_time_for_velocity(127))
+dfader = cs._elements.device_faders.nested_control_elements()[0]
+dsweep = lambda v: Faders.sweep_time_for_velocity(v, dfader._softest_sweep)
+check('Device faders: soft hits slower (8 s at the softest, ~0.7 s at 64), hard hits as fast',
+      abs(dsweep(1) - 8.0) < 1e-9 and 0.6 < dsweep(64) < 0.8 and abs(dsweep(127) - Faders.sweep_time_for_velocity(127)) < 1e-9
+      and dsweep(32) > 2 * Faders.sweep_time_for_velocity(32), [round(dsweep(v), 2) for v in (1, 32, 64, 100, 127)])
 
 tap(cs, 'note', 51)
 check('first press on a pad -> its full value', abs(vol.value - 0.62) < 1e-6, vol.value)
