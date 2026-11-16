@@ -23,6 +23,9 @@ OFF = 0
 VELOCITY_SENSITIVE = True
 SOFTEST_SWEEP_TIME = 2.5
 HARDEST_SWEEP_TIME = 0.06
+# Device mode's faders: soft hits much slower (8 s for a full sweep at the
+# softest, ~0.7 s at 64), hard hits as fast as the others.
+DEVICE_SOFTEST_SWEEP_TIME = 8.0
 GLIDE_TIMER_MS = 15
 
 # Micro values, as on the Launchpad X / Pro MK3: pressing the pad the fader is
@@ -33,9 +36,10 @@ MICRO_STEPS = 4
 PARTIAL_BRIGHTNESS = 0.3
 
 
-def sweep_time_for_velocity(velocity):
+def sweep_time_for_velocity(velocity, softest=None):
+    softest = SOFTEST_SWEEP_TIME if softest is None else softest
     amount = (clamp(velocity, 1, 127) - 1) / 126.0
-    return SOFTEST_SWEEP_TIME * (HARDEST_SWEEP_TIME / SOFTEST_SWEEP_TIME) ** amount
+    return softest * (HARDEST_SWEEP_TIME / softest) ** amount
 
 
 def _color_for_parameter(parameter):
@@ -55,12 +59,13 @@ def _color_for_parameter(parameter):
 
 
 @lru_cache(maxsize=None)
-def dimmed(color):
-    """Nearest palette colour to `color` at PARTIAL_BRIGHTNESS."""
+def dimmed(color, brightness=PARTIAL_BRIGHTNESS):
+    """Nearest palette colour to `color` at `brightness` (0-1); the colour itself
+    if that would be black."""
     rgb = dict(RGB_COLOR_TABLE).get(color)
     if not rgb:
         return color
-    channels = [int(((rgb >> shift) & 0xFF) * PARTIAL_BRIGHTNESS) for shift in (16, 8, 0)]
+    channels = [int(((rgb >> shift) & 0xFF) * brightness) for shift in (16, 8, 0)]
     dim = find_nearest_color(RGB_COLOR_TABLE, (channels[0] << 16) | (channels[1] << 8) | channels[2])
     return dim if dim != OFF else color
 
@@ -77,6 +82,19 @@ def brightened(color):
     return find_nearest_color(RGB_COLOR_TABLE, (channels[0] << 16) | (channels[1] << 8) | channels[2])
 
 
+@lru_cache(maxsize=None)
+def whitened(color, amount=0.55):
+    """Nearest palette colour to `color` at full brightness mixed `amount` of the
+    way to white: a pastel of it (white if the palette has nothing closer)."""
+    rgb = dict(RGB_COLOR_TABLE).get(color)
+    if not rgb:
+        return color
+    channels = [(rgb >> shift) & 0xFF for shift in (16, 8, 0)]
+    scale = 255.0 / max(max(channels), 1)
+    channels = [int(c * scale + (255 - c * scale) * amount) for c in channels]
+    return find_nearest_color(RGB_COLOR_TABLE, (channels[0] << 16) | (channels[1] << 8) | channels[2])
+
+
 class ButtonFaderElement(CompoundElement):
     """
     A vertical column of pads acting as a fader in programmer mode, where the
@@ -84,8 +102,9 @@ class ButtonFaderElement(CompoundElement):
     system, so it only reacts (and draws) while a fader mode has grabbed it.
     """
 
-    def __init__(self, buttons, steps=LINEAR_STEPS, bipolar=False, color=None, *a, **k):
+    def __init__(self, buttons, steps=LINEAR_STEPS, bipolar=False, color=None, softest_sweep=None, *a, **k):
         super(ButtonFaderElement, self).__init__(control_elements=buttons, *a, **k)
+        self._softest_sweep = softest_sweep
         self._buttons = list(buttons)
         self._steps = steps
         self._bipolar = bipolar
@@ -180,7 +199,7 @@ class ButtonFaderElement(CompoundElement):
 
     def _glide_to(self, target, velocity):
         self._glide_target = target
-        self._glide_speed = 1.0 / sweep_time_for_velocity(velocity)
+        self._glide_speed = 1.0 / sweep_time_for_velocity(velocity, self._softest_sweep)
         self._glide_time = self._clock()
         if self._glide_timer is None:
             self._glide_timer = Live.Base.Timer(callback=self._on_glide_timer, interval=GLIDE_TIMER_MS, repeat=True)

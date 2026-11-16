@@ -10,9 +10,13 @@ from ableton.v2.base import clamp, depends, find_if, listens, listens_group, liv
 from ableton.v2.control_surface import Component
 from ableton.v2.control_surface.control import ButtonControl, PlayableControl, control_list, control_matrix
 from ableton.v2.control_surface.elements import Color
-from novation.colors import CLIP_COLOR_TABLE, RGB_COLOR_TABLE, Pulse, Rgb
+from novation.colors import Blink, CLIP_COLOR_TABLE, RGB_COLOR_TABLE, Pulse, Rgb
 from novation.util import find_nearest_color, get_midi_color_value_for_track
 
+# Not `from . import Generator`: that hands back the copy the package keeps as an
+# attribute since Live started, so a changed Generator.py was ignored until a restart.
+import importlib as _importlib
+Generator = _importlib.import_module(__package__ + '.Generator')
 from .ParameterControl import SOUND_CONTROL_MAX_SPEED, ParameterRamp
 from .TrackLocks import save_lock, saved_lock
 from .Automation import RAINBOW_FRAME_MS, AutomationRecorder, automation_name, chain_parameters, copy_range, rainbow_rgb
@@ -22,6 +26,7 @@ logger = logging.getLogger(__name__)
 WIDTH = 8
 NUM_STEPS = 32  # steps per page, as on the LPP MK3
 MAX_PAGES = 16
+MAX_GENERATED_BEATS = 64 * 4.0   # Shift + clip pad held long: up to 64 bars (more than the pages show)
 NUM_PATTERNS = 8
 STEP_ROWS = (0, 1, 2, 3)
 SETTINGS_ROWS = (4, 5)
@@ -135,6 +140,11 @@ MICRO_AVAILABLE_COLOR = Rgb.YELLOW_HALF.midi_value    # the other positions
 # Muted sounds: dim red pad, bright red while pressed or played by the pattern
 # (never green), and their steps red.
 MUTED_PAD = Rgb.RED_HALF.midi_value
+# A drum pad whose sound sends to an effect (a send to a Drum Rack return chain
+# above its minimum) blinks yellow; the selected sound blinks yellow / white.
+SENDING_PAD = Rgb.YELLOW.midi_value
+SENDING_BLINK = Blink(color1=Rgb.BLACK, color2=Rgb.YELLOW)
+SENDING_SELECTED_BLINK = Blink(color1=Rgb.WHITE, color2=Rgb.YELLOW)
 MUTED_ACTIVE = Rgb.RED.midi_value
 MUTED_STEP = Rgb.RED.midi_value
 REPEAT_COLOR = Rgb.ORANGE.midi_value
@@ -182,6 +192,15 @@ SYNC_RATE_NAMES = ('1/4', '1/4T', '1/8', '1/8T', '1/16', '1/16T', '1/32', '1/32T
 RATE_COLOR = Rgb.LIGHT_BLUE.midi_value  # Pattern Settings rate row (distinct from the peach steps)
 
 
+def resize_generated_clip(clip, length, reason=''):
+    """A clip about to get a new pattern, `length` beats long from its loop start:
+    all its notes go (also those past the new loop end, which would come back
+    if the loop were made longer again)."""
+    start, end = min(clip.start_marker, clip.loop_start), max(clip.end_marker, clip.loop_end)
+    clip.remove_notes_extended(0, 128, start, end - start)
+    set_clip_loop_end(clip, clip.loop_start + length, reason)
+
+
 def set_clip_loop_end(clip, end, reason=''):
     """Set a clip's loop end (and end marker), in an order Live accepts, and log it."""
     if end > clip.end_marker:
@@ -227,6 +246,65 @@ def accented_velocity(base, place, mode, strength, rnd, accent_max=ACCENT_MAX):
     return float(clamp(int(round(base * (1.0 + change))), 1, 127))
 
 
+def drum_roles(rack):
+    """{note: role} ('kick', 'snare', 'closed_hat'...) of a Drum Rack's pads with a sound, from their names."""
+    if rack is None or not liveobj_valid(rack):
+        return {}
+    return dict((pad.note, Generator.drum_role(pad.name)) for pad in rack.drum_pads
+                if liveobj_valid(pad) and len(pad.chains))
+
+
+# A note counts as a hit to keep off only if it always plays and isn't soft:
+# ghost notes (a chance below 100%, low velocity) and muted notes don't.
+SOLID_HIT_VELOCITY = 60
+
+
+def drum_hits(track, family, slot_index):
+    """Where sounds of `family` ('kick', 'snare', 'hat'...) play on a track with a
+    Drum Rack: [(loop length, set of note times from the loop start, in beats)]
+    for its playing clip and its clip on scene `slot_index`. Ghost notes and
+    muted notes don't count."""
+    if not liveobj_valid(track):
+        return []
+    roles = drum_roles(find_if(lambda d: d.can_have_drum_pads, track.devices))
+    pitches = set(n for n, r in roles.items() if Generator.drum_family(r) == family)
+    if not pitches:
+        return []
+    slots = list(track.clip_slots)
+    clips = []
+    if slot_index is not None and 0 <= slot_index < len(slots) and slots[slot_index].has_clip:
+        clips.append(slots[slot_index].clip)
+    playing = track.playing_slot_index
+    if 0 <= playing < len(slots) and slots[playing].has_clip and slots[playing].clip not in clips:
+        clips.append(slots[playing].clip)
+    hits = []
+    for clip in clips:
+        length = clip.loop_end - clip.loop_start if clip.is_midi_clip else 0
+        if length > 0:
+            hits.append((length, set(round((n.start_time - clip.loop_start) % length, 3)
+                                     for n in clip.get_notes_extended(0, 128, clip.loop_start, length)
+                                     if n.pitch in pitches and not n.mute and n.probability >= 0.99
+                                     and n.velocity >= SOLID_HIT_VELOCITY)))
+    return hits
+
+
+def blocked_steps(hits, offset, n_steps, step_length):
+    """Steps of a clip being written (from `offset` beats after its loop start)
+    that fall on one of `hits` (see drum_hits): their loops repeat under ours."""
+    blocked = set()
+    for length, times in hits:
+        for step in range(n_steps):
+            if round((offset + step * step_length) % length, 3) in times:
+                blocked.add(step)
+    return blocked
+
+
+def drum_tracks(song, but=None):
+    """The Set's tracks with a Drum Rack (except `but`)."""
+    return [t for t in song.tracks if t != but and liveobj_valid(t) and t.has_midi_input
+            and find_if(lambda d: d.can_have_drum_pads, t.devices) is not None]
+
+
 class VelocityPlayableControl(PlayableControl):
     """PlayableControl that remembers the velocity of the last press."""
 
@@ -237,6 +315,16 @@ class VelocityPlayableControl(PlayableControl):
             if value:
                 self.velocity = value
             super(VelocityPlayableControl.State, self)._on_value(value, *a, **k)
+
+
+def release_modifiers(*buttons):
+    """Release modifier buttons still marked as held. A component switched away
+    from (or to) while a modifier is down never hears it go up: Shift + Custom from
+    the melodic sequencer left its Shift "held", so page taps kept randomising;
+    in the drum sequencer, Clear + pad wrote a new pattern (Shift + pad)."""
+    for button in buttons:
+        if button.is_pressed:
+            button._release_button()
 
 
 class DrumSequencerComponent(Component):
@@ -299,6 +387,7 @@ class DrumSequencerComponent(Component):
         self._track = None
         self._clip = None
         self._drum_rack = None
+        self._sending = frozenset()   # notes of the sounds with a send up (lit yellow)
         self._view = STEPS
         self._base_note = DEFAULT_BASE_NOTE
         self._selected_note = DEFAULT_BASE_NOTE
@@ -312,10 +401,14 @@ class DrumSequencerComponent(Component):
         self._held_steps = []
         self._held_since = {}         # step -> when its pad was pressed
         self._random = random.Random()
+        self.generator = None             # 'smart': Shift + drum pad writes a pattern for that sound (Config.py)
+        self.follow_selection = True      # False: stays on its start track (Config.SEQUENCERS_FOLLOW_SELECTION)
+        self.creativity = 0.5             # 0 = the usual patterns ... 1 = the unusual ones (Config.py)
         self.accent_max = ACCENT_MAX      # set by the script from Config.py
         self._last_accent = None      # (view, note, time): for a double tap
         self._view_button_used = False    # a Velocity... button held as a modifier (the view stays)
         self._accent_bases = {}       # note -> (clip, its usual velocity, its velocities after the last tap)
+        self._clear_count = {}        # note -> Clear + pad count (cancels its pending accents)
         self._pressed_steps = {}      # pad (row, col) -> the step it was pressed on
         self._edited_steps = set()
         self._pending_removal = set()
@@ -344,6 +437,7 @@ class DrumSequencerComponent(Component):
 
     def on_enabled_changed(self):
         super(DrumSequencerComponent, self).on_enabled_changed()
+        release_modifiers(self.shift_button, self.clear_button, self.duplicate_button)
         if self.is_enabled():
             self._show_locked_track()
             self._select_initial_pattern()
@@ -440,8 +534,9 @@ class DrumSequencerComponent(Component):
     @listens('selected_track')
     def __on_selected_track_changed(self):
         # Selecting a track while the drum sequencer is shown locks it to that track.
-        # Selections made elsewhere (session, melodic sequencer) are ignored.
-        if not self.is_enabled():
+        # Selections made elsewhere (session, melodic sequencer) are ignored. Fixed
+        # (SEQUENCERS_FOLLOW_SELECTION = False): it stays on its start track.
+        if not self.is_enabled() or not self.follow_selection:
             return
         track = self.song.view.selected_track
         if not liveobj_valid(track) or track == self._track:
@@ -467,7 +562,7 @@ class DrumSequencerComponent(Component):
     def _update_target_track(self):
         tracks = list(self.song.tracks)
         if not (liveobj_valid(self._locked_track) and self._locked_track in tracks):
-            saved = saved_lock(self.song, self._lock_key)
+            saved = saved_lock(self.song, self._lock_key) if self.follow_selection else None
             self._locked_track = saved if saved is not None and saved.has_midi_input else None
         if self._locked_track is not None:
             track = self._locked_track
@@ -506,6 +601,7 @@ class DrumSequencerComponent(Component):
         self._drum_rack = find_if(lambda d: d.can_have_drum_pads, devices)
         self.__on_drum_chains_changed.replace_subjects(self._drum_rack.drum_pads if self._drum_rack else [])
         self.__on_drum_pad_mute_changed.replace_subjects(self._drum_rack.drum_pads if self._drum_rack else [])
+        self._watch_sends()
         self.__on_rack_selected_pad_changed.subject = self._drum_rack.view if self._drum_rack else None
         self._update_leds()
 
@@ -526,7 +622,35 @@ class DrumSequencerComponent(Component):
 
     @listens_group('chains')
     def __on_drum_chains_changed(self, _):
+        self._watch_sends()
         self._update_leds()
+
+    # --- Sounds sending to an effect (lit yellow) ---------------------------
+
+    def _pad_sends(self, pad):
+        return [send for chain in (pad.chains if liveobj_valid(pad) else ()) if liveobj_valid(chain)
+                for send in chain.mixer_device.sends if liveobj_valid(send)]
+
+    def _watch_sends(self):
+        rack = self._drum_rack
+        pads = [p for p in (rack.drum_pads if rack is not None else ()) if liveobj_valid(p)]
+        self.__on_send_value_changed.replace_subjects([send for pad in pads for send in self._pad_sends(pad)])
+        self._sending = self._sending_notes()
+
+    def _sending_notes(self):
+        rack = self._drum_rack
+        if rack is None:
+            return frozenset()
+        return frozenset(pad.note for pad in rack.drum_pads if liveobj_valid(pad)
+                         and any(send.value > send.min + 1e-4 for send in self._pad_sends(pad)))
+
+    @listens_group('value')
+    def __on_send_value_changed(self, _):
+        # Sends move smoothly (throws, automation): redraw only when a sound starts or stops sending.
+        sending = self._sending_notes()
+        if sending != self._sending:
+            self._sending = sending
+            self._update_leds()
 
     @listens_group('mute')
     def __on_drum_pad_mute_changed(self, _):
@@ -711,18 +835,21 @@ class DrumSequencerComponent(Component):
     def _add_notes(self, step, pitches, velocity=None):
         if not pitches or not self._ensure_clip():
             return
+        # Another sound's note on the step only lends its gate length: its velocity,
+        # mutation and chance are that sound's own (after Clear + pad, the steps
+        # tapped again took the kick's accents).
         existing = self._steps.get(step, [])
         template = existing[0] if existing else None
         if velocity is None:
-            velocity = template.velocity if template else DEFAULT_VELOCITY
+            velocity = DEFAULT_VELOCITY
         specs = tuple(
             Live.Clip.MidiNoteSpecification(
                 pitch=pitch,
                 start_time=self._step_time(step),
                 duration=template.duration if template else self.step_length,
                 velocity=velocity,
-                velocity_deviation=template.velocity_deviation if template else 0.0,
-                probability=template.probability if template else 1.0,
+                velocity_deviation=0.0,
+                probability=1.0,
                 mute=False)
             for pitch in pitches)
         self._clip.add_new_notes(specs)
@@ -971,6 +1098,14 @@ class DrumSequencerComponent(Component):
                 self._view_button_used = True
                 self._accent_sound(note, velocity, view)
                 return
+        if self.shift_button.is_pressed:
+            logger.info('Paunchpad generator: Shift + drum pad %d (velocity %d), generator %r', note, velocity, self.generator)
+        if self.shift_button.is_pressed and self.generator == 'smart':
+            # Shift + drum pad: a new pattern for that sound (and it becomes the selected sound).
+            self._generate_sound(note, velocity)
+            if note != self._selected_note:
+                self._select_note(note, playing=self._record_mode)
+            return
         if self._held_steps and self._view == STEPS:
             step = self._held_steps[0]
             self._toggle_notes(step, [note])
@@ -978,8 +1113,16 @@ class DrumSequencerComponent(Component):
             return
         if self.clear_button.is_pressed:
             # Clear + drum pad: all of that sound's notes, and all of its automation.
+            # Nothing else: in record mode the press used to record a note right
+            # back, and a held pad would add itself to the steps pressed with it.
+            logger.info('Paunchpad: Clear + drum pad %d: its notes and automation deleted', note)
             self._remove_pitch_everywhere(note)
             self._clear_sound_automation(note)
+            self._accent_bases.pop(note, None)
+            self._clear_count[note] = self._clear_count.get(note, 0) + 1
+            if note != self._selected_note:
+                self._select_note(note, playing=self._record_mode)
+            return
         self._held_notes.append(note)
         if self._record_mode:
             self._record_note(note, velocity)
@@ -1207,9 +1350,162 @@ class DrumSequencerComponent(Component):
         self._show_message('Paunchpad: %s %s (hit %d)%s' % (name, what, hit_velocity, again))
         logger.info('Paunchpad %s accents: %s, %s, strength %.2f, %d notes', attribute, name, mode, strength, len(notes))
 
+    # --- Generated patterns (Generator.py) --------------------------------
+
+    def set_follow_selection(self, follow):
+        """False: the sequencer stays on its start track (Config.py), whatever track
+        the Set saved for it or gets selected."""
+        self.follow_selection = follow
+        if not follow:
+            tracks = list(self.song.tracks)
+            start = tracks[self._target_track_index] if len(tracks) > self._target_track_index else None
+            if start is not None and start != self._track:
+                self._locked_track = start
+                self._update_target_track()
+                self._select_initial_pattern()
+
+    def locked_track(self):
+        """The sequencer's track, even before it has been opened: the saved lock, or its start track."""
+        tracks = list(self.song.tracks)
+        if liveobj_valid(self._track) and self._track in tracks:
+            return self._track
+        saved = saved_lock(self.song, self._lock_key) if self.follow_selection else None
+        if saved is not None and saved.has_midi_input:
+            return saved
+        return tracks[self._target_track_index] if len(tracks) > self._target_track_index else None
+
+    def _drum_roles(self):
+        """{note: role} ('kick', 'snare', 'closed_hat'...) of the rack's pads with a sound, from their names."""
+        return drum_roles(self._drum_rack)
+
+    def _family_steps_elsewhere(self, family, slot_index, n_steps, step_length, track=None):
+        """Steps (of a clip being written, from its loop start) where a sound of
+        `family` plays on the Set's other drum tracks: in their playing clip and
+        in their clip on the same scene."""
+        mine = track if track is not None else self._track
+        hits = [h for other in drum_tracks(self.song, but=mine) for h in drum_hits(other, family, slot_index)]
+        return blocked_steps(hits, 0.0, n_steps, step_length)
+
+    def _write_generated_sound(self, clip, note, velocity, step_length, roles, slot_index=None, names=None, strength=None):
+        """Replace `note`'s notes in the clip's loop with a generated pattern that
+        stays off the steps of the other sounds of its family (the other hi-hats,
+        snares and claps, kicks...). `names`: {note: pad name}, for a clip on
+        another track than the sequencer's. Returns (description, notes)."""
+        name = (names or {}).get(note) or self._sound_name(note)
+        role = roles.get(note) or Generator.drum_role(name)
+        track = clip.canonical_parent.canonical_parent if names is not None else None
+        family = Generator.drum_family(role)
+        start = clip.loop_start
+        n_steps = clamp(int(round((clip.loop_end - start) / step_length)), 1, int(round(MAX_GENERATED_BEATS / step_length)))
+        length = n_steps * step_length
+        relatives = set(n for n, r in roles.items() if n != note and Generator.drum_family(r) == family)
+        blocked = set(
+            int((n.start_time - start) / step_length + TIME_EPSILON)
+            for n in clip.get_notes_extended(0, 128, start, length) if n.pitch in relatives) if relatives else set()
+        elsewhere = self._family_steps_elsewhere(
+            family, self._pattern_index if slot_index is None else slot_index, n_steps, step_length, track)
+        blocked |= elsewhere
+        bar = 4.0 * self.song.signature_numerator / self.song.signature_denominator
+        notes, what = Generator.generate_drums(
+            role, n_steps, hit_strength(velocity) if strength is None else strength, self.creativity, self._random,
+            blocked=blocked,
+            steps_per_bar=max(1, int(round(bar / step_length))))
+        clip.remove_notes_extended(note, 1, start, length)
+        if notes:
+            clip.add_new_notes(tuple(Live.Clip.MidiNoteSpecification(
+                pitch=note, start_time=start + n.step * step_length, duration=n.length * step_length,
+                velocity=n.velocity, mute=False, probability=n.probability, velocity_deviation=n.deviation)
+                for n in notes))
+        logger.info('Paunchpad generator: %s (%s), %d notes, %d steps of its family taken (%d on other drum tracks), '
+                    'hit %d, creativity %.2f', name, what, len(notes), len(blocked), len(elsewhere),
+                    velocity, self.creativity)
+        return what, notes
+
+    def _generate_sound(self, note, velocity):
+        """Shift + drum pad: a new pattern for that sound, to its name's taste (kick,
+        snare, hi-hat...); the harder the hit, the more notes and the louder."""
+        if not self._ensure_clip():
+            slot = self._pattern_slot()
+            logger.info('Paunchpad generator: no pattern clip to write into (pattern %d, slot %s)',
+                        self._pattern_index + 1, 'missing' if slot is None else 'has a clip' if slot.has_clip else 'empty')
+            self._show_message('Paunchpad: no pattern clip to write into')
+            return
+        what, notes = self._write_generated_sound(self._clip, note, velocity, self.step_length, self._drum_roles())
+        self._accent_bases.pop(note, None)
+        self._refresh_notes()
+        if notes:
+            self._show_message('Paunchpad: %s: %s, %s (hit %d)' % (self._sound_name(note), what, Generator.describe(notes), velocity))
+        else:
+            self._show_message('Paunchpad: %s: %s found no free step (its family has them all)' % (self._sound_name(note), what))
+
+    def generate_clip(self, slot, velocity, track=None, request=None):
+        """Shift + clip pad in session mode: a whole new drum pattern in that clip
+        (an empty slot gets a 32-step clip): a kick, a snare or clap, hi-hats, and
+        more sounds the harder the hit. `track`: a Drum Rack track with no drum
+        sequencer on it (else the sequencer's own). `request`: the clip's length
+        from how the pad was pressed (see Generator.clip_length). True if done."""
+        if self.generator != 'smart' or not liveobj_valid(slot):
+            return False
+        names = None
+        if track is None:
+            if self.locked_track() != self._track:
+                self._update_target_track()       # never opened yet: find its track and Drum Rack
+            track = self._track
+            if not liveobj_valid(track):
+                return False
+        else:
+            rack = find_if(lambda d: d.can_have_drum_pads, track.devices)
+            names = dict((pad.note, pad.name) for pad in rack.drum_pads if liveobj_valid(pad)) if rack else {}
+        slots = list(track.clip_slots)
+        if slot not in slots:
+            return False
+        rates = self._sync_rates if track == self._track else {}
+        step_length = SYNC_RATES[rates.get(slots.index(slot), DEFAULT_SYNC_RATE)]
+        # The sounds first: no Drum Rack (the sequencer moved to a synth track), no new clip.
+        roles = self._drum_roles() if names is None else drum_roles(find_if(lambda d: d.can_have_drum_pads, track.devices))
+        if not roles:
+            logger.info('Paunchpad generator: no Drum Rack sounds on "%s"', track.name)
+            return False
+        if slot.has_clip and (not liveobj_valid(slot.clip) or not slot.clip.is_midi_clip):
+            return False
+        # One kick in the Set: if another drum track already has one playing (its playing clip,
+        # or its clip on this scene), this kit leaves the kick out.
+        kick_on = next((other for other in drum_tracks(self.song, but=track)
+                        if any(times for _, times in drum_hits(other, 'kick', slots.index(slot)))), None)
+        choices = dict((n, r) for n, r in roles.items() if r != 'kick') if kick_on is not None else roles
+        kit = Generator.choose_kit(choices, hit_strength(velocity), self.creativity, self._random)
+        # The length: whole beats while the kit has a kick (four on the floor).
+        kind = 'drum' if any(roles.get(n) == 'kick' for n in kit) else 'drum without kick'
+        length = Generator.clip_length(request, kind, slot.has_clip, self._random,
+                                         4.0 * self.song.signature_numerator / self.song.signature_denominator)
+        if not slot.has_clip:
+            slot.create_clip(length or NUM_STEPS * step_length)
+        elif length:
+            resize_generated_clip(slot.clip, length, 'generated drum clip, %g beats' % length)
+        clip = slot.clip
+        if not liveobj_valid(clip) or not clip.is_midi_clip:
+            return False
+        clip.remove_notes_extended(0, 128, clip.loop_start, clip.loop_end - clip.loop_start)
+        parts, total = [], 0
+        for note in kit:
+            # Each sound of a kit a little less busy than on its own, the extras much less.
+            what, notes = self._write_generated_sound(clip, note, velocity, step_length, roles, slots.index(slot), names,
+                                                      Generator.kit_strength(roles[note], hit_strength(velocity)))
+            if notes:
+                parts.append(what)
+                total += len(notes)
+        self._accent_bases.clear()
+        if clip == self._clip:
+            self._refresh_notes()
+        self._show_message('Paunchpad: new drum clip on "%s": %s - %d notes (hit %d)%s'
+                           % (track.name, ', '.join(parts), total, velocity,
+                              ' - no kick, "%s" has one' % kick_on.name if kick_on is not None else ''))
+        return True
+
     def _apply_later(self, clip, pitch, start_time, attribute, value, seconds):
+        cleared = self._clear_count.get(pitch, 0)
         def apply():
-            if not liveobj_valid(clip):
+            if not liveobj_valid(clip) or self._clear_count.get(pitch, 0) != cleared:
                 return
             notes = clip.get_notes_extended(pitch, 1, start_time - TIME_EPSILON, 2 * TIME_EPSILON)
             if len(notes):
@@ -1842,6 +2138,8 @@ class DrumSequencerComponent(Component):
             return PRESSED_PAD
         if note in self._sounding_notes:
             return SOUNDING_PAD
+        if note in self._sending:
+            return SENDING_SELECTED_BLINK if note == self._selected_note else SENDING_BLINK
         if note == self._selected_note:
             return WHITE
         rack = self._drum_rack

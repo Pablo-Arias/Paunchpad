@@ -411,7 +411,7 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
     <div class="card"><div class="dot" style="background:#e8f9ee">▶</div><h4>Session mode</h4><p>Launch clips and scenes, move the session box, record, and arm, mute or solo tracks: the stock Launchpad Session mode.</p></div>
     <div class="card"><div class="dot" style="background:#e9f7ea">≡</div><h4>Faders</h4><p>Volume, pan, sends and device parameters on the grid. The harder you hit, the faster a fader glides, and a pad pressed twice gives finer steps.</p></div>
     <div class="card"><div class="dot" style="background:#ffe8f0">◼</div><h4>Drum sequencers</h4><p>Two independent step sequencers for Drum Racks: 32 steps, per-step velocity, probability, mutation and micro-timing, velocity accents, note repeat, throw pads and automation recording.</p></div>
-    <div class="card"><div class="dot" style="background:#efebff">♪</div><h4>Melodic sequencers</h4><p>Three independent Push-style sequencers in Live's key or each in its own, with pages, loops, randomise, transpose, velocity, chance, mutation and micro-steps, and key changes that carry the playing clips along.</p></div>
+    <div class="card"><div class="dot" style="background:#efebff">♪</div><h4>Melodic sequencers</h4><p>Five independent Push-style sequencers in Live's key or each in its own, with pages, loops, generated bass lines and melodies, transpose, velocity, chance, mutation and micro-steps, and key changes that carry every playing melody along (never the drums).</p></div>
     <div class="card"><div class="dot" style="background:#f5e8ff">⌨</div><h4>Note mode</h4><p>Play the selected track: chromatic or in-key layouts, overlaps, and a Drum layout for Drum Racks, as on the LPP MK3.</p></div>
     <div class="card"><div class="dot" style="background:#e6f3ff">⧉</div><h4>Custom mode</h4><p>64 slider pads that you link to any control in Live. They light in the colour of the control's track and follow it when you move it with the mouse.</p></div>
     <div class="card"><div class="dot" style="background:#fff3e0">∿</div><h4>LFO mode</h4><p>64 slow LFOs on the same controls: depth and rate on the pads, eight shapes on the bottom row, volumes swinging in dB under a ceiling. Every pad pulses with its wave.</p></div>
@@ -522,39 +522,47 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
 <section class="chapter" id="customise">
   <div class="chapter-num">Chapter 4</div>
   <h2>Make it yours</h2>
-  <p class="intro">Paunchpad is built to be shaped around the way you play. Put any mode on any of the five top-row buttons (Note, Chord, Custom, Sequencer, Projects), as a press or with <kbd>Shift</kbd>. You can also add more sequencers and choose which track each one starts on.</p>
+  <p class="intro">Paunchpad is built to be shaped around the way you play. Put any mode on any of the seven top-row buttons (◀, ▶, Note, Chord, Custom, Sequencer, Projects), as a press or with <kbd>Shift</kbd> (◀ ▶ as a press only: Shift + ◀ ▶ are the arrows). You can also add more sequencers and choose which track each one starts on.</p>
   <h3>How to change the buttons</h3>
   <ol class="steps">
     <li><b>Open <code>Config.py</code></b> in the Paunchpad folder (<code>~/Music/Ableton/User Library/Remote Scripts/Paunchpad/</code>) with any text editor, such as TextEdit or VS Code. In TextEdit, choose <i>Format → Make Plain Text</i> first.</li>
-    <li><b>Choose what each button opens, in <code>BUTTONS</code>.</b> <code>BUTTONS</code> is the list that decides which mode opens when you press one of the five top-row buttons (Note, Chord, Custom, Sequencer, Projects). Each button has <b>two lines</b>: one for pressing it on its own, and one for pressing it while holding <kbd>Shift</kbd>. That gives you ten places to put a mode.
+    <li><b>Choose what each button opens, in <code>BUTTONS</code>.</b> <code>BUTTONS</code> is the list that decides which mode opens when you press one of the seven top-row buttons (◀, ▶, Note, Chord, Custom, Sequencer, Projects). Each button has <b>two lines</b>: one for pressing it on its own, and one for pressing it while holding <kbd>Shift</kbd>. That gives you ten places to put a mode.
       <p style="margin:12px 0 6px">Each line reads <i>button</i> : <i>mode</i>. For example:</p>
 <pre class="config"><span class="s">'Shift + Custom'</span>:    <span class="s">'custom mode'</span>,   <span class="c"># hold Shift and press Custom: Custom mode opens</span></pre>
       <p style="margin:6px 0">To change what a button does, change only the <b>mode on the right</b>, keeping it in quotes, for example <code>'drum B'</code> or <code>'note mode'</code>. Write <code>None</code> (no quotes) for nothing. Leave the button names on the left, the colons and the commas as they are. This is the default list:</p>
 <pre class="config"><span class="k">BUTTONS</span> = {
     <span class="c"># button               mode it opens</span>
-    <span class="s">'Note'</span>:              <span class="s">'drum A'</span>,        <span class="c"># Note: drum sequencer A</span>
-    <span class="s">'Shift + Note'</span>:      <span class="s">'note mode'</span>,     <span class="c"># Shift + Note: Note mode</span>
+    <span class="s">'Left'</span>:             <span class="s">'drum A'</span>,        <span class="c"># ◀: drum sequencer A (track 1)</span>
+    <span class="s">'Right'</span>:            <span class="s">'drum B'</span>,        <span class="c"># ▶: drum sequencer B (track 2)</span>
 
-    <span class="s">'Chord'</span>:             <span class="s">'drum B'</span>,        <span class="c"># Chord: drum sequencer B</span>
-    <span class="s">'Shift + Chord'</span>:     <span class="n">None</span>,
+    <span class="s">'Note'</span>:             <span class="s">'melodic A'</span>,     <span class="c"># Note: melodic sequencer A (track 4)</span>
+    <span class="s">'Shift + Note'</span>:     <span class="s">'note mode'</span>,     <span class="c"># Shift + Note: Note mode</span>
 
-    <span class="s">'Custom'</span>:            <span class="s">'melodic A'</span>,     <span class="c"># Custom: melodic sequencer A</span>
-    <span class="s">'Shift + Custom'</span>:    <span class="s">'custom mode'</span>,   <span class="c"># Shift + Custom: Custom mode</span>
+    <span class="s">'Chord'</span>:            <span class="s">'melodic B'</span>,     <span class="c"># Chord: melodic sequencer B (track 5)</span>
+    <span class="s">'Shift + Chord'</span>:    <span class="n">None</span>,
 
-    <span class="s">'Sequencer'</span>:         <span class="s">'melodic B'</span>,     <span class="c"># Sequencer: melodic sequencer B</span>
-    <span class="s">'Shift + Sequencer'</span>: <span class="s">'lfo mode'</span>,      <span class="c"># Shift + Sequencer: LFO mode</span>
+    <span class="s">'Custom'</span>:           <span class="s">'melodic C'</span>,     <span class="c"># Custom: melodic sequencer C (track 6)</span>
+    <span class="s">'Shift + Custom'</span>:   <span class="s">'custom mode'</span>,   <span class="c"># Shift + Custom: Custom mode</span>
 
-    <span class="s">'Projects'</span>:          <span class="s">'melodic C'</span>,     <span class="c"># Projects: melodic sequencer C</span>
-    <span class="s">'Shift + Projects'</span>:  <span class="n">None</span>,
+    <span class="s">'Sequencer'</span>:        <span class="s">'melodic D'</span>,     <span class="c"># Sequencer: melodic sequencer D (track 7)</span>
+    <span class="s">'Shift + Sequencer'</span>:<span class="s">'lfo mode'</span>,      <span class="c"># Shift + Sequencer: LFO mode</span>
+
+    <span class="s">'Projects'</span>:         <span class="s">'melodic E'</span>,     <span class="c"># Projects: melodic sequencer E (track 8)</span>
+    <span class="s">'Shift + Projects'</span>: <span class="n">None</span>,
 }</pre>
     </li>
-    <li><b>Choose the start tracks</b> in <code>START_TRACKS</code> (1 = the first track in your Set). Selecting another track while a sequencer is shown still moves it, and the choice is saved in your Live Set.
-<pre class="config"><span class="k">START_TRACKS</span> = {<span class="s">'drum A'</span>: 1, <span class="s">'drum B'</span>: 2, <span class="s">'melodic A'</span>: 3, <span class="s">'melodic B'</span>: 4, <span class="s">'melodic C'</span>: 5}</pre>
+    <li><b>Choose each sequencer's track</b> in <code>START_TRACKS</code> (1 = the first track in your Set). With <code>SEQUENCERS_FOLLOW_SELECTION = False</code> (as shipped) each sequencer stays there; with <code>True</code>, selecting another track while a sequencer is shown moves it, and the choice is saved in your Live Set.
+<pre class="config"><span class="k">START_TRACKS</span> = {<span class="s">'drum A'</span>: 1, <span class="s">'drum B'</span>: 2, <span class="s">'melodic A'</span>: 4, <span class="s">'melodic B'</span>: 5, <span class="s">'melodic C'</span>: 6, <span class="s">'melodic D'</span>: 7, <span class="s">'melodic E'</span>: 8}
+<span class="k">SEQUENCERS_FOLLOW_SELECTION</span> = <span class="n">False</span>   <span class="c"># each sequencer stays on its track</span></pre>
     </li>
     <li><b>Tune LFO mode's swings</b> (at full depth; half depth swings half as far): volumes and sends in dB with a ceiling, every other control in % of its value.
 <pre class="config"><span class="k">LFO_DB_SWING</span> = <span class="n">15</span>         <span class="c"># volumes and sends: dB below and above the fader</span>
 <span class="k">LFO_DB_CEILING</span> = <span class="n">-10</span>      <span class="c"># dB, the loudest an LFO makes a volume or send</span>
 <span class="k">LFO_SWING_PERCENT</span> = <span class="n">15</span>    <span class="c"># every other control: % of its value, below and above</span></pre>
+    </li>
+    <li><b>Choose what Shift + pad writes</b> for each sequencer: drums <code>'smart'</code> (a pattern to the sound's taste) or <code>None</code> (only selects); melodic <code>'bass'</code>, <code>'melody'</code>, <code>'wild'</code> (the melody's rhythms, but any note of the rows at random) or <code>'random'</code> (the random notes of before). <code>CREATIVITY</code> goes from 0 (the usual patterns) to 1 (the unusual ones as often).
+<pre class="config"><span class="k">GENERATORS</span> = {<span class="s">'drum A'</span>: <span class="s">'smart'</span>, <span class="s">'drum B'</span>: <span class="s">'smart'</span>, <span class="s">'melodic A'</span>: <span class="s">'bass'</span>, <span class="s">'melodic B'</span>: <span class="s">'melody'</span>, <span class="s">'melodic C'</span>: <span class="s">'wild'</span>}
+<span class="k">CREATIVITY</span> = <span class="n">0.8</span>   <span class="c"># 0 = the usual patterns ... 1 = the unusual ones</span></pre>
     </li>
     <li><b>Set the depth of the velocity accents</b> (drum: Velocity + drum pad; melodic: Velocity + page pad): how far a note's velocity moves up or down, in %, on the hardest hit.
 <pre class="config"><span class="k">VELOCITY_ACCENT_PERCENT</span> = <span class="n">17</span>   <span class="c"># +-17% at most</span></pre>
@@ -609,7 +617,7 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
     <div>
       <div class="legend-title">Around the grid</div>
       <ul class="legend">
-        <li><span class="sw" style="background:#ff5a1f"></span><span><b>Top row:</b> Shift, ◀ ▶, then the mode buttons Session, Note, Chord, Custom, Sequencer and Projects.</span></li>
+        <li><span class="sw" style="background:#ff5a1f"></span><span><b>Top row:</b> Shift, then the mode buttons ◀, ▶, Session, Note, Chord, Custom, Sequencer and Projects (◀ ▶ open sequencers; Shift + ◀ ▶ are the arrows).</span></li>
         <li><span class="sw" style="background:#6d6d78"></span><span><b>Left column:</b> ▲ ▼, then Clear, Duplicate, Quantise, Fixed Length, Play and Record.</span></li>
         <li><span class="sw" style="background:#35d45a"></span><span><b>Right column:</b> scene launch in Session mode, views in the sequencers, rows in Custom mode.</span></li>
         <li><span class="sw" style="background:#2f6bff"></span><span><b>Row below the grid:</b> track select (columns in Custom mode).</span></li>
@@ -618,46 +626,56 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
     </div>
   </div>
   <h3>The mode buttons</h3>
-  <p>Each top-row button opens a mode. Holding <kbd>Shift</kbd> while you press Note, Custom or Sequencer opens a second mode on the same button. <b>Session</b> always takes you back to the clips. This is the <b>default layout</b>: you can put any mode on any button (<a href="#customise">chapter 4</a>).</p>
+  <p><b>One button per track.</b> Each top-row button other than Session opens the sequencer of one track, and that sequencer stays on its track. Holding <kbd>Shift</kbd> while you press Note, Custom or Sequencer opens a second mode on the same button. <b>Session</b> always takes you back to the clips. This is the <b>default layout</b>: you can put any mode on any button (see <a href="#customise">Make it yours</a>).</p>
   <table>
     <tr><th>Button</th><th>Press</th><th>Shift + press</th></tr>
+    <tr><td>◀</td><td class="wrap">Drum sequencer A · track 1</td><td class="wrap">The arrow, as before (session box, pages, drum pads…)</td></tr>
+    <tr><td>▶</td><td class="wrap">Drum sequencer B · track 2</td><td class="wrap">The arrow, as before</td></tr>
     <tr><td>Session</td><td class="wrap">Clips (hold: overview)</td><td class="wrap">–</td></tr>
-    <tr><td>Note</td><td class="wrap">Drum sequencer A</td><td class="wrap"><a href="#note-mode">Note mode</a> (the button turns purple); again: its settings</td></tr>
-    <tr><td>Chord</td><td class="wrap">Drum sequencer B</td><td class="wrap">–</td></tr>
-    <tr><td>Custom</td><td class="wrap">Melodic sequencer A</td><td class="wrap"><a href="#custom-mode">Custom mode</a> (the button turns blue)</td></tr>
-    <tr><td>Sequencer</td><td class="wrap">Melodic sequencer B</td><td class="wrap"><a href="#lfo-mode">LFO mode</a> (the button turns amber)</td></tr>
-    <tr><td>Projects</td><td class="wrap">Melodic sequencer C</td><td class="wrap">–</td></tr>
+    <tr><td>Note</td><td class="wrap">Melodic sequencer A · track 4</td><td class="wrap"><a href="#note-mode">Note mode</a> (the button turns purple); again: its settings</td></tr>
+    <tr><td>Chord</td><td class="wrap">Melodic sequencer B · track 5</td><td class="wrap">–</td></tr>
+    <tr><td>Custom</td><td class="wrap">Melodic sequencer C · track 6</td><td class="wrap"><a href="#custom-mode">Custom mode</a> (the button turns blue)</td></tr>
+    <tr><td>Sequencer</td><td class="wrap">Melodic sequencer D · track 7</td><td class="wrap"><a href="#lfo-mode">LFO mode</a> (the button turns amber)</td></tr>
+    <tr><td>Projects</td><td class="wrap">Melodic sequencer E · track 8</td><td class="wrap">–</td></tr>
   </table>
+  <div class="note"><strong>The arrows on Shift</strong>Since ◀ ▶ open sequencers, everything they did is on <kbd>Shift</kbd> + ◀ ▶: moving the session box, the melodic sequencer's pages, the drum sequencer's drum pads. The drum sequencer's pages of long loops are on <kbd>Shift</kbd> + ▲ ▼. In <b>Device</b> mode, plain ◀ ▶ move between devices, as usual.</div>
 </section>
 
 <!-- ================================================================== -->
 <section class="chapter" id="session">
   <div class="chapter-num">Chapter 6</div>
   <h2>Session mode</h2>
-  <p class="intro">The grid is an 8×8 window onto Live's Session view: each pad is a clip slot, lit in the clip's colour. It's the stock Launchpad Pro MK3 Session mode, rebuilt.</p>
+  <p class="intro">The grid is an 8×8 window onto Live's Session view: each pad is a clip slot, lit in the clip's colour; a playing clip flashes fast in its colour. It's the stock Launchpad Pro MK3 Session mode, rebuilt.</p>
   <div class="figure">
-    <div><div id="lp-session"></div><div class="caption">Clips in their colours, playing clips green, scene buttons on the right.</div></div>
+    <div><div id="lp-session"></div><div class="caption">Clips in their colours (a playing clip flashes in its colour), scene buttons on the right.</div></div>
     <div>
       <div class="legend-title">Controls</div>
       <table>
         <tr><th>Control</th><th>Action</th></tr>
         <tr><td>Pad</td><td class="wrap">Launch the clip</td></tr>
         <tr><td>Scene button</td><td class="wrap">Launch the scene</td></tr>
-        <tr><td>▲ ▼ ◀ ▶</td><td class="wrap">Move the session box</td></tr>
+        <tr><td>▲ ▼ · Shift + ◀ ▶</td><td class="wrap">Move the session box</td></tr>
         <tr><td>Hold Session</td><td class="wrap">Overview: pads jump the box, arrows move by 8</td></tr>
-        <tr><td>Track buttons</td><td class="wrap">Select tracks</td></tr>
+        <tr><td>Track buttons</td><td class="wrap">Select the track and open its sequencer at once (Shift + button: select only)</td></tr>
       </table>
     </div>
   </div>
   <h3>Editing clips and scenes</h3>
   <table>
     <tr><th>Hold</th><th>+ pad</th><th>+ scene button</th></tr>
-    <tr><td>Shift</td><td class="wrap">Select the clip slot</td><td class="wrap">–</td></tr>
+    <tr><td>Shift</td><td class="wrap">On a sequencer's track: a <a href="#generated">new pattern</a> in that clip (an empty slot gets one, not launched: drums = a clear phrase of 2 to 4 sounds, a kick first, then a hi-hat and a snare or clap, more sounds and notes the harder you hit; melodic = a bass line or melody). <b>Hold to set the length</b> (see below). One kick in the Set: if another drum track already has a kick playing, the new kit leaves it out. On another track with a Drum Rack: a drum clip too. Any other MIDI track: a bass line (if its name says bass, sub, acid or 303) or a melody, in Live's key; choose per track with <code>TRACK_GENERATORS</code> in <code>Config.py</code></td><td class="wrap">–</td></tr>
     <tr><td>Clear</td><td class="wrap">Delete the clip</td><td class="wrap">Delete the scene</td></tr>
     <tr><td>Duplicate</td><td class="wrap">Duplicate the clip</td><td class="wrap">Duplicate the scene</td></tr>
     <tr><td>Shift + Duplicate</td><td class="wrap">Double the clip's loop</td><td class="wrap">–</td></tr>
     <tr><td>Quantise</td><td class="wrap">Quantise the clip</td><td class="wrap">–</td></tr>
   </table>
+  <h3>Shift + pad: the clip's length</h3>
+  <p><b>Hold the pad</b> and the length grows every half second; the pad changes colour and Live's status bar names the length. Let go to write the pattern. A short press keeps an existing clip's length (an empty slot gets ½ bar).</p>
+  <table>
+    <tr><th>Held</th><th>&lt; 0.5 s</th><th>0.5 s</th><th>1 s</th><th>1.5 s</th><th>2 s</th><th>2.5 s</th><th>3 s</th><th>3.5 s</th></tr>
+    <tr><td>Length</td><td>½ bar</td><td>1 bar</td><td>2 bars</td><td>4 bars</td><td>8 bars</td><td>16 bars</td><td>32 bars</td><td>64 bars</td></tr>
+  </table>
+  <p><b>Press twice quickly</b> for an odd length that still fits 4/4, picked from the most hypnotic ones (3, 5, 6, 7 or 12 beats for drums, whole beats first; half beats too for bass and melodies). Hold the second press 0.5 s for a length under a bar, 1 s for one over a bar. Only the second press writes, so you hear a single pattern.</p>
   <h3>Track buttons and transport</h3>
   <div class="two">
     <table>
@@ -666,6 +684,7 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
       <tr><td>Mute</td><td class="wrap">Mute</td></tr>
       <tr><td>Solo</td><td class="wrap">Solo</td></tr>
       <tr><td>Stop Clip</td><td class="wrap">Stop the track's clip</td></tr>
+      <tr><td><i>none of these</i></td><td class="wrap">Select the track and open its sequencer (tracks with one: their colour, dimmed; the selected track bright)</td></tr>
     </table>
     <table>
       <tr><th>Button</th><th>Action</th></tr>
@@ -674,7 +693,7 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
       <tr><td>Fixed Length</td><td class="wrap">Hold + track buttons: 1–8 bars</td></tr>
     </table>
   </div>
-  <p>Press a bottom-row button again to go back to track select.</p>
+  <p>Press a bottom-row button again to go back to track select. The track buttons open sequencers in Session mode, in Device mode and in the sequencers, but not in Volume, Pan or Sends, nor in Note, Custom or LFO mode.</p>
   <h3>Shift functions</h3>
   <table>
     <tr><th>Shift +</th><th>Action</th><th>Shift +</th><th>Action</th></tr>
@@ -698,12 +717,12 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
         <li><span class="sw" style="background:#35d45a"></span><span><b>Volume:</b> green. The top pad is 0 dB.</span></li>
         <li><span class="sw" style="background:#ff9f43"></span><span><b>Pan:</b> the track's colour, lit from the centre outwards.</span></li>
         <li><span class="sw" style="background:#ffd60a"></span><span><b>Sends:</b> the return track's colour. Scene buttons choose send A, B, …; <b>Shift</b> + a scene button puts that send to 0 on the 8 tracks shown.</span></li>
-        <li><span class="sw" style="background:#1a3a85"></span><span><b>Device:</b> dark blue. Scene buttons choose the bank, ◀ ▶ the device.</span></li>
+        <li><span class="sw" style="background:#1a3a85"></span><span><b>Device:</b> dark blue. Scene buttons choose the bank, ◀ ▶ the device. Soft hits sweep slower here (up to 8 s), for slow filter moves.</span></li>
       </ul>
     </div>
   </div>
   <div class="cards">
-    <div class="card"><div class="dot" style="background:#e8f9ee">⚡</div><h4>Velocity sensitive</h4><p>A fader glides to the pad you press. Hit hard and it gets there almost at once; hit softly and it moves slowly, up to 2.5 s for the full range. Press another pad mid-glide to redirect it.</p></div>
+    <div class="card"><div class="dot" style="background:#e8f9ee">⚡</div><h4>Velocity sensitive</h4><p>A fader glides to the pad you press. Hit hard and it gets there almost at once; hit softly and it moves slowly, up to 2.5 s for the full range (8 s in Device mode). Press another pad mid-glide to redirect it.</p></div>
     <div class="card"><div class="dot" style="background:#e8f9ee">¼</div><h4>Micro values</h4><p>Press the pad the fader is already on again: it steps through 4 finer values between that pad and the one below (¼, ½, ¾, full). The pad dims while it holds a micro value.</p></div>
   </div>
   <div class="note"><strong>Just like the original</strong>Glide speed and micro values follow Novation's own faders on the Launchpad X and Pro MK3. On/off-type parameters jump straight to the pad's value.</div>
@@ -714,7 +733,7 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
   <div class="chapter-num">Chapter 8</div>
   <h2>Drum sequencer</h2>
   <p class="shortcut">Open with <kbd>Note</kbd> (sequencer A) or <kbd>Chord</kbd> (sequencer B) · leave with <kbd>Session</kbd></p>
-  <p class="intro">A step sequencer for a Drum Rack, laid out like the Launchpad Pro MK3's own. Choose a sound on the drum pads, then tap steps to place it. The two drum sequencers work the same way, each on its own track.</p>
+  <p class="intro">A step sequencer for a Drum Rack, laid out like the Launchpad Pro MK3's own. Choose a sound on the drum pads, then tap steps to place it. The two drum sequencers (◀ and ▶) work the same way, each on its own track.</p>
   <div class="figure">
     <div><div id="lp-drum"></div><div class="caption">Steps view: 32 steps on top, the drum pads bottom-left, tools bottom-right.</div></div>
     <div>
@@ -736,12 +755,21 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
     <tr><td>Hold a pad + tap steps</td><td class="wrap">Toggle that sound on those steps</td></tr>
     <tr><td>Hold a step + tap pads</td><td class="wrap">Toggle those sounds on that step</td></tr>
     <tr><td>Hold a step + press a later step</td><td class="wrap">Gate length (green); press the same end step again to reset it. Hold the first step a moment: quick overlapping presses, when you program fast, stay separate steps</td></tr>
-    <tr><td>Clear + step / pad</td><td class="wrap">Clear the step / remove that sound from the whole pattern</td></tr>
+    <tr><td>Clear + step / pad</td><td class="wrap">Clear the step / remove that sound from the whole pattern: its notes, velocities, mutation and automation. Steps you tap again start fresh</td></tr>
+    <tr><td>Shift + pad</td><td class="wrap">A <a href="#generated">new pattern</a> for that sound (see below); it becomes the selected sound</td></tr>
     <tr><td>Duplicate + step, then steps</td><td class="wrap">Copy the step</td></tr>
-    <tr><td>▲ ▼ · ◀ ▶</td><td class="wrap">Previous / next 16 drum pads · shift them by one row</td></tr>
-    <tr><td>Shift + ◀ ▶</td><td class="wrap">Previous / next page (loops longer than 32 steps)</td></tr>
+    <tr><td>▲ ▼ · Shift + ◀ ▶</td><td class="wrap">Previous / next 16 drum pads · shift them by one row</td></tr>
+    <tr><td>Shift + ▲ ▼</td><td class="wrap">Previous / next page (loops longer than 32 steps)</td></tr>
     <tr><td>Play · Record</td><td class="wrap">Launch the pattern / stop · record mode (pads sound and record)</td></tr>
   </table>
+  <h3 id="generated">Shift + pad: generated patterns</h3>
+  <p><b>Shift + a drum pad</b> writes a new pattern for that sound over the whole pattern, made to sound like techno rather than random hits. <b>How hard you hit sets how many notes and how loud.</b> Every press draws again: tap until something inspires you, and Live's Undo (Shift + Record Arm) brings the last one back. The same idea works in the melodic sequencers (Shift + page pad: a bass line or a melody) and in Session mode (Shift + clip pad: a whole new clip).</p>
+  <div class="cards pairs">
+    <div class="card"><h4>It reads the pad's name</h4><p><i>HH</i>, <i>Hihat</i>, <i>hi hat</i>, <i>Closed Hi Hat 2</i> are all hi-hats; <i>BD</i>, <i>Kick</i>, <i>Bass Drum</i> are kicks. Kicks get four on the floor (most often), rolling, broken, half time; snares and claps backbeat, late, one drop, broken, roll; hi-hats off-beats, 16ths, gallops, syncopations; rimshots a few accents; congas, cowbells and claves tresillos, claves and Euclidean rhythms; toms fills; a crash only now and then, on the first step, with a 25% chance.</p></div>
+    <div class="card"><h4>Families don't collide</h4><p>Two kicks, a snare, a clap and a rimshot, or a closed and an open hi-hat never land on the same step: each sound is written around the steps its family already has, and picks a character that fits (snare on the backbeat, so the clap does something else). It works across your drum tracks too: the 808's kick keeps off the 909's kick steps.</p></div>
+    <div class="card"><h4>Predictable, with a little chance</h4><p>Each character is a map of the bar's 16 steps: how likely each one is to get a note. Most notes always play; only a few ghost notes keep a chance (75% or more), so the groove stays recognisable. Hit hard for busier patterns. Hi-hats lean on techno: off-beats, off-beats with a pickup, and straight 16ths, accented on the off-beats.</p></div>
+    <div class="card"><h4>Polymeter in one pattern</h4><p>Some characters are cycles of 3, 5, 6 or 7 steps running across the whole loop: they drift against the bar and start again with the loop, so the longer the pattern, the longer the drift. Euclidean rhythms spread a few hits as evenly as they can.</p></div>
+  </div>
   <h3>Views (right column)</h3>
   <table>
     <tr><th>Button</th><th>View</th></tr>
@@ -787,7 +815,7 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
   <h3>Sound controls</h3>
   <p>The blue (−) and red (+) pads move the selected sound's first four parameters: those of its own device, such as a Simpler's Filter Freq, Filter Res, Start and Length. <b>Tap</b> for a small nudge, <b>hold</b> to keep moving. The harder you hit, the faster it moves: about 25 s for the full range at the softest, 1.7 s at the hardest. Selecting a sound also shows its device in Live.</p>
   <h3>Throw pads</h3>
-  <p>Hold a throw pad to send the <b>selected sound</b> to one of the Drum Rack's return chains, routed to a Set return. The harder you hit, the more you send: about a third at velocity 40, two thirds at 80, all of it at 127. Let go and the send returns to where it was. <b>Shift + throw pad</b> latches it on, and the pad flashes; tap it again to turn it off.</p>
+  <p>Hold a throw pad to send the <b>selected sound</b> to one of the Drum Rack's return chains, routed to a Set return. The harder you hit, the more you send: about a third at velocity 40, two thirds at 80, all of it at 127. Let go and the send returns to where it was. <b>Shift + throw pad</b> latches it on, and the pad flashes; tap it again to turn it off. <b>A drum pad whose sound sends to an effect blinks yellow</b> (white and yellow when it's the selected sound), so you see at a glance what's going to the delay or the reverb.</p>
   <div class="note"><strong>Setup, once per kit</strong>In the Drum Rack, show the return chains section, add up to 4 return chains, and route each one's <b>Audio To</b> to a Set return. A throw pad stays dark until its return chain exists.</div>
   <h3>Recording automation</h3>
   <p>Press <kbd>Shift</kbd> + <kbd>Record</kbd> to record automation (Record pulses orange). While the pattern plays, what you do with the <b>sound controls</b> and <b>throw pads</b> is recorded into the pattern clip, as if you'd drawn it in Live's clip view. Filter sweeps, decay rides and dub throws become part of the pattern.</p>
@@ -822,14 +850,14 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
   <div class="chapter-num">Chapter 9</div>
   <h2>Melodic sequencer</h2>
   <p class="shortcut">Open with <kbd>Custom</kbd>, <kbd>Sequencer</kbd> or <kbd>Projects</kbd> · leave with <kbd>Session</kbd></p>
-  <p class="intro">A Push-style note sequencer. Seven rows of notes from Live's key and scale, eight steps per page, and a row of page pads that shows the whole clip. There are three of them, each on its own track.</p>
+  <p class="intro">A Push-style note sequencer. Seven rows of notes from Live's key and scale, eight steps per page, and a row of page pads that shows the whole clip. There are five of them (Note, Chord, Custom, Sequencer, Projects), each on its own track.</p>
   <div class="figure">
     <div><div id="lp-melodic"></div><div class="caption">Notes in the track colour, the root row dimmed, the playhead green.</div></div>
     <div>
       <div class="legend-title">What you see</div>
       <ul class="legend">
         <li><span class="sw" style="background:#7b61ff"></span><span><b>Notes</b> in the track colour. Tap an empty pad to add a note, tap a note to remove it.</span></li>
-        <li><span class="sw" style="background:#3a2f7a"></span><span><b>Root-note rows:</b> the track colour, dimmed.</span></li>
+        <li><span class="sw" style="background:#3a2f7a"></span><span><b>Root-note rows:</b> the track colour, very dim. A note on a root row lights white (aqua on a white track), so you see it at a glance.</span></li>
         <li><span class="sw" style="background:#1d6b31"></span><span><b>Playhead:</b> a green column, white where it crosses a note.</span></li>
         <li><span class="sw" style="background:#ffffff"></span><span><b>Page pads (bottom row):</b> white = page shown, green = page playing, dim = in the loop, dim track colour = outside the loop.</span></li>
         <li><span class="sw" style="background:#f4f4f4"></span><span><b>▲ ▼ lit white:</b> the loop has notes above / below the rows shown. Press them to go there.</span></li>
@@ -843,7 +871,7 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
     <tr><td>Hold a note + press a later pad</td><td class="wrap">The note lasts until there (hold it a moment first: quick overlapping presses, when you program fast, stay separate notes)</td></tr>
     <tr><td>Hold a note + ▲ ▼</td><td class="wrap">Move it an octave (Shift: one scale note)</td></tr>
     <tr><td>▲ ▼ · Shift + ▲ ▼</td><td class="wrap">Octave · one note of the scale</td></tr>
-    <tr><td>◀ ▶</td><td class="wrap">Previous / next page</td></tr>
+    <tr><td>Shift + ◀ ▶</td><td class="wrap">Previous / next page</td></tr>
     <tr><td>Clear + pad</td><td class="wrap">Delete the note</td></tr>
     <tr><td>Play</td><td class="wrap">Launch the clip or stop</td></tr>
   </table>
@@ -856,13 +884,19 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
     <tr><td>Hold one + press another</td><td class="wrap">Loop those pages</td></tr>
     <tr><td>Duplicate + page, then pages</td><td class="wrap">Copy the page onto them</td></tr>
     <tr><td>Clear + page</td><td class="wrap">Erase the page's notes</td></tr>
-    <tr><td>Shift + page</td><td class="wrap"><b>Randomise</b> the page (see below)</td></tr>
+    <tr><td>Shift + page</td><td class="wrap">A new <b>bass line or melody</b> on the page, or <b>randomise</b> it (see below)</td></tr>
     <tr><td>Hold ▲ ▼ + page</td><td class="wrap"><b>Transpose</b> that page an octave up / down. With Shift: one note of the scale, staying in key. The grid doesn't move</td></tr>
   </table>
   <div class="note"><strong>Never lose a note</strong>When the sequencer switches to a clip whose notes are all off the rows shown (a bass line two octaves down, say), the rows move to them. ▲ ▼ light white while notes are hidden above or below. Notes outside the scale have no row while Scale mode is on: Live's status bar tells you how many, and tapping the selected scale again shows everything (chromatic).</div>
   <div class="note"><strong>Changes on the beat</strong>Changing the loop while the clip plays takes effect at the <b>end of the page that's playing</b>, not after the whole old loop.</div>
+  <h4>Shift + page: a bass line or a melody</h4>
+  <p>With <code>'bass'</code> or <code>'melody'</code> in <code>GENERATORS</code> (see <a href="#customise">Make it yours</a>), Shift + a page pad writes a new phrase on that page, on the rows shown, in key. The root rules the bar's first step and the beats; the fifth, third and seventh come in on the off-beats and weak 16ths; after any other note, the root gets likelier again. A bar repeats its first half only sometimes. Hit harder for more notes, more pitches and louder accents.</p>
+  <div class="cards pairs">
+    <div class="card"><h4>Bass</h4><p>Hypnotic first, and busier the harder you hit: rolling 16ths most often, driving lines and off-beats, then 3-3-2, and now and then syncopated, dub or a cycle drifting against the bar. Few notes, mostly the root. Always in the bass register: from C1 up, the grid moving down to show it. 2 to 5 notes, rarely on the beats, where a techno kick plays.</p></div>
+    <div class="card"><h4>Melody</h4><p>Cycles (the notes turn in a cycle of their own, so the phrase keeps shifting), sparse, syncopated, a shift register (a short loop that changes a step now and then), and stabs (chords on the root, fourth and fifth, so a minor key stays minor).</p></div>
+  </div>
   <h4>Randomise: hit harder for more notes</h4>
-  <p>Shift + a page pad replaces that page with random notes from the seven rows shown, so they stay in key and in the current octave. How hard you hit sets how many of the 8 steps get a note:</p>
+  <p>With <code>'random'</code>, Shift + a page pad replaces that page with random notes from the seven rows shown, so they stay in key and in the current octave. How hard you hit sets how many of the 8 steps get a note:</p>
   <div id="random-bars"></div>
   <h3>Velocity, chance, mutation and micro steps</h3>
   <p>The same values as the drum sequencer, for melodic notes. <b>Velocity</b>; <b>probability</b>, Live's <i>Chance</i> (the note may not play); and <b>mutation</b>, Live's <i>velocity range</i> (each play up to that much softer, at random). Tap scene button 4, 5 or 6 to open their views. Button 7, <b>Micro Steps</b>, nudges notes inside their step.</p>
@@ -898,7 +932,7 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
         <li><span class="sw" style="background:#6ec6ff"></span><span><b>Row 5:</b> step rate.</span></li>
         <li><span class="sw" style="background:#2f6bff"></span><span><b>Rows 6–7:</b> the root note as a piano keyboard; the selected root is bright blue.</span></li>
         <li><span class="sw" style="background:#35d45a"></span><span><b>End of the black keys:</b> green = one key for all melodic sequencers; tap it (dim) and each has its own root and scale.</span></li>
-        <li><span class="sw" style="background:#3ddc97"></span><span><b>Row 8:</b> the scale: 35 of them, 8 at a time, modes first. <b>◀ ▶</b> turn the page (Live's status bar lists the 8); Shift shows the next 8 while held. Tap the selected scale again to switch Live's Scale mode off (chromatic).</span></li>
+        <li><span class="sw" style="background:#3ddc97"></span><span><b>Row 8:</b> the scale: 35 of them, 8 at a time, modes first. <b>Shift + ◀ ▶</b> turn the page (Live's status bar lists the 8); Shift shows the next 8 while held. Tap the selected scale again to switch Live's Scale mode off (chromatic).</span></li>
       </ul>
     </div>
   </div>
@@ -924,7 +958,7 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
       <table style="margin-top:18px">
         <tr><th>Button</th><th>Action</th></tr>
         <tr><td>▲ ▼</td><td class="wrap">Octave up / down</td></tr>
-        <tr><td>◀ ▶</td><td class="wrap">A semitone (Scale layout: a scale step)</td></tr>
+        <tr><td>Shift + ◀ ▶</td><td class="wrap">A semitone (Scale layout: a scale step)</td></tr>
       </table>
     </div>
   </div>
@@ -945,7 +979,7 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
         <li><span class="sw" style="background:#2f6bff"></span><span><b>Blue:</b> the selected pad. Pressing a pad selects it in the Drum Rack too.</span></li>
         <li><span class="sw" style="background:#3a3a3a"></span><span><b>Dim:</b> an empty pad.</span></li>
       </ul>
-      <p style="font-size:15px;color:var(--muted)">▲ ▼ move 16 pads, ◀ ▶ move 4.</p>
+      <p style="font-size:15px;color:var(--muted)">▲ ▼ move 16 pads, Shift + ◀ ▶ move 4.</p>
     </div>
   </div>
   <div class="figure">

@@ -2,7 +2,7 @@ from __future__ import absolute_import, print_function, unicode_literals
 import logging
 from contextlib import contextmanager
 from functools import partial
-from ableton.v2.base import const, inject, listens, liveobj_valid, task
+from ableton.v2.base import const, find_if, inject, listens, liveobj_valid, task
 from ableton.v2.control_surface import ControlSurface, Layer
 from ableton.v2.control_surface.components import (
     BackgroundComponent, SessionOverviewComponent, SessionRecordingComponent, SessionRingComponent,
@@ -16,12 +16,11 @@ from novation.quantization import QuantizationComponent
 from novation.session_navigation import SessionNavigationComponent
 from novation.simple_device import SimpleDeviceParameterComponent
 from novation.simple_device_navigation import SimpleDeviceNavigationComponent
-from Launchpad_Pro_MK3.channel_strip import ChannelStripComponent
-from Launchpad_Pro_MK3.session import SessionComponent
+from .Session import SessionComponent
 from Launchpad_Pro_MK3.transport import TransportComponent
 
 from .Elements import Elements, SESSION_HEIGHT, SESSION_WIDTH
-from .Mixer import MixerComponent
+from .Mixer import ChannelStripComponent, MixerComponent, TrackSelectOnlyComponent
 from .Sequencer import ACCENT_MAX, DrumSequencerComponent
 from .Melodic import NOTE_NAMES, KeySettings, MelodicSequencerComponent, transpose_clip_key
 from .Custom import CustomModeComponent
@@ -31,6 +30,20 @@ from .Skin import make_skin
 from .TopRow import KINDS, read_top_row
 
 logger = logging.getLogger(__name__)
+
+
+def _config():
+    """Config.py, read again on every load. `from . import Config` would hand back
+    the copy the package keeps as an attribute since Live started (the package's
+    __init__ only drops the modules from sys.modules), so changes to Config.py
+    were ignored until Live was restarted."""
+    import importlib, sys
+    override = getattr(sys.modules.get(__package__), 'CONFIG_MODULE_FOR_TESTS', None)
+    if override is not None:
+        return override         # the offline tests change settings in memory
+    name = __package__ + '.Config'
+    sys.modules.pop(name, None)
+    return importlib.import_module(name)
 
 
 def _files_modified():
@@ -74,7 +87,8 @@ class Paunchpad(ControlSurface):
     def _read_config(self):
         """Config.py: which mode each top-row button opens. Mistakes are skipped
         and explained in Log.txt; if the file can't be read, the defaults apply."""
-        from . import TopRow
+        import importlib
+        TopRow = importlib.import_module(__package__ + '.TopRow')   # not `from . import` (see _config)
         import sys
         # The offline tests set this on the package to try other layouts.
         override = getattr(sys.modules.get(__package__), 'CONFIG_FOR_TESTS', None)
@@ -82,7 +96,7 @@ class Paunchpad(ControlSurface):
             if override is not None:
                 top_row, start_tracks = override
             else:
-                from . import Config
+                Config = _config()
                 top_row, start_tracks = getattr(Config, 'BUTTONS', None), getattr(Config, 'START_TRACKS', {})
                 if top_row is None:
                     top_row = Config.TOP_ROW      # the earlier (press, Shift + press) format
@@ -97,11 +111,18 @@ class Paunchpad(ControlSurface):
         for problem in problems:
             logger.warning('Paunchpad config: %s (skipped)', problem)
         self._sequencer_modes = tuple(a.mode for a in self._assignments if a.kind in KINDS)
+        # ◀ ▶ opening modes (Config.py): what they did moves to Shift + ◀ ▶ everywhere.
+        self._arrows_freed = any(a.element in ('left_button', 'right_button') for a in self._assignments)
         # Main modes that use the whole grid, so they exclude the grid faders.
         self._grid_main_modes = self._sequencer_modes + ('custom_controls', 'lfo_controls', 'note_mode')
         self._shift_mode_buttons = dict(
             (a.mode, (a.element, SHIFT_MODE_COLORS.get(a.mode, Rgb.WHITE.midi_value)))
             for a in self._assignments if a.shifted)
+
+    def _arrow(self, name):
+        """The element for 'left' / 'right': the arrow itself, or Shift + the arrow when
+        Config.py puts modes on the arrows."""
+        return '%s_button%s' % (name, '_with_shift' if self._arrows_freed else '')
 
     @contextmanager
     def _component_guard(self):
@@ -217,6 +238,12 @@ class Paunchpad(ControlSurface):
                 managed_quantize_button='quantize_button',
                 managed_double_button='duplicate_button_with_shift'))
         self._session.set_rgb_mode(CLIP_COLOR_TABLE, RGB_COLOR_TABLE)
+        # Shift + pad also writes a new pattern into the clip (see _generate_in_slot).
+        for scene in range(SESSION_HEIGHT):
+            for track in range(SESSION_WIDTH):
+                slot = self._session.scene(scene).clip_slot(track)
+                slot.on_generate = self._generate_in_slot
+                slot.show_message = lambda text: self.show_message(text)
         self._session.set_enabled(True)
 
     def _create_session_navigation(self):
@@ -227,8 +254,8 @@ class Paunchpad(ControlSurface):
             layer=Layer(
                 up_button='up_button',
                 down_button='down_button',
-                left_button='left_button',
-                right_button='right_button'))
+                left_button=self._arrow('left'),
+                right_button=self._arrow('right')))
         self._session_navigation.set_enabled(True)
 
     def _create_session_overview(self):
@@ -255,6 +282,12 @@ class Paunchpad(ControlSurface):
             invert_mute_feedback=True,
             show_message=self.show_message,
             channel_strip_component_type=ChannelStripComponent)
+        for strip in self._mixer._channel_strips:
+            strip.on_select_pressed = self._track_button_pressed
+            strip.has_sequencer = self._track_button_opens
+        self._track_select_only = TrackSelectOnlyComponent(
+            name='Track_Select_Only', is_enabled=False, tracks_provider=self._session_ring)
+        self._track_select_only.set_enabled(True)
 
     def _create_transport(self):
         self._transport = TransportComponent(
@@ -301,8 +334,8 @@ class Paunchpad(ControlSurface):
              AddLayerMode(self._session_navigation, Layer(
                  page_up_button='up_button',
                  page_down_button='down_button',
-                 page_left_button='left_button',
-                 page_right_button='right_button'))),
+                 page_left_button=self._arrow('left'),
+                 page_right_button=self._arrow('right')))),
             behaviour=MomentaryBehaviour())
         self._session_modes.selected_mode = 'launch'
 
@@ -325,7 +358,8 @@ class Paunchpad(ControlSurface):
                 stop_button='stop_clip_button'))
         back_to_track_select = ReenterBehaviour(
             on_reenter=partial(setattr, self._mixer_modes, 'selected_mode', 'track_select'))
-        track_select = AddLayerMode(self._mixer, Layer(track_select_buttons='track_select_buttons'))
+        track_select = (AddLayerMode(self._mixer, Layer(track_select_buttons='track_select_buttons')),
+                        AddLayerMode(self._track_select_only, Layer(buttons='track_select_buttons_with_shift')))
 
         self._mixer_modes.add_mode('track_select', track_select)
         for name, component in (('arm', self._mixer),
@@ -356,7 +390,9 @@ class Paunchpad(ControlSurface):
             'device',
             (track_select,
              AddLayerMode(self._background, Layer(up_button='up_button', down_button='down_button')),
-             AddLayerMode(self._device_navigation, Layer(prev_button='left_button', next_button='right_button')),
+             # The plain arrows move between devices, even when Config.py puts modes on
+             # them (drum A / B): the layer outranks the mode buttons while Device is on.
+             AddLayerMode(self._device_navigation, Layer(prev_button='left_button', next_button='right_button', priority=1)),
              AddLayerMode(self._device_parameters, Layer(
                  parameter_controls='device_faders', bank_select_buttons='scene_launch_buttons'))),
             behaviour=back_to_track_select)
@@ -401,17 +437,22 @@ class Paunchpad(ControlSurface):
                 view_buttons='scene_launch_buttons',
                 up_button='up_button',
                 down_button='down_button',
-                left_button='left_button',
-                right_button='right_button',
+                left_button=self._arrow('left'),
+                right_button=self._arrow('right'),
                 clear_button='clear_button',
                 duplicate_button='duplicate_button',
                 shift_button='shift_button',
                 play_button='play_button',
                 record_button='record_button',
                 automation_button='record_button_with_shift',
-                prev_page_button='left_button_with_shift',
-                next_page_button='right_button_with_shift'))
+                # Pages of long loops: Shift + ◀ ▶, or Shift + ▲ ▼ when the arrows open modes.
+                prev_page_button='up_button_with_shift' if self._arrows_freed else 'left_button_with_shift',
+                next_page_button='down_button_with_shift' if self._arrows_freed else 'right_button_with_shift'))
         sequencer.accent_max = self._config_number('VELOCITY_ACCENT_PERCENT', ACCENT_MAX * 100, 0.0, 100.0) / 100.0
+        sequencer.generator = self._generator_for(mode, 'drum')
+        sequencer.set_follow_selection(self._config_flag('SEQUENCERS_FOLLOW_SELECTION', True))
+        logger.info('Paunchpad generator: %s -> %r', mode, sequencer.generator)
+        sequencer.creativity = self._config_number('CREATIVITY', 0.5, 0.0, 1.0)
         return sequencer
 
     def _create_melodic_sequencer(self, mode, track_index):
@@ -429,14 +470,174 @@ class Paunchpad(ControlSurface):
                 down_button='down_button',
                 octave_up_button='up_button_with_shift',
                 octave_down_button='down_button_with_shift',
-                left_button='left_button',
-                right_button='right_button',
+                left_button=self._arrow('left'),
+                right_button=self._arrow('right'),
                 clear_button='clear_button',
                 duplicate_button='duplicate_button',
                 shift_button='shift_button',
                 play_button='play_button'))
         sequencer.accent_max = self._config_number('VELOCITY_ACCENT_PERCENT', ACCENT_MAX * 100, 0.0, 100.0) / 100.0
+        sequencer.generator = self._generator_for(mode, 'melodic')
+        sequencer.set_follow_selection(self._config_flag('SEQUENCERS_FOLLOW_SELECTION', True))
+        logger.info('Paunchpad generator: %s -> %r, creativity %.2f', mode, sequencer.generator,
+                    self._config_number('CREATIVITY', 0.5, 0.0, 1.0))
+        sequencer.creativity = self._config_number('CREATIVITY', 0.5, 0.0, 1.0)
         return sequencer
+
+    def _generator_for(self, mode, kind):
+        """Config.GENERATORS: what Shift + pad writes for a sequencer. Drum
+        sequencers: 'smart' or None (Shift + drum pad does nothing more than
+        select). Melodic sequencers: 'bass', 'melody', 'wild' or 'random' (None too).
+        Without the setting, everything is as before it existed."""
+        default = None if kind == 'drum' else 'random'
+        allowed = ('smart',) if kind == 'drum' else ('bass', 'melody', 'wild', 'random')
+        try:
+            Config = _config()
+            generators = getattr(Config, 'GENERATORS', {})
+        except Exception:
+            return default
+        if not isinstance(generators, dict):
+            logger.warning('Paunchpad config: GENERATORS must be a list in { }, like the one Paunchpad ships with (skipped)')
+            return default
+        from .TopRow import _mode_name
+        label = next((a.label for a in self._assignments if a.mode == mode), mode)
+        for key, value in generators.items():
+            if _mode_name(' '.join(str(key).lower().split())) != mode:
+                continue
+            if value is None:
+                return default
+            name = ' '.join(str(value).lower().split())
+            if name not in allowed:
+                logger.warning('Paunchpad config: GENERATORS: %r is not a generator for %s (use %s or None) (skipped)',
+                               value, label, ', '.join(repr(a) for a in allowed))
+                return default
+            return name
+        return default
+
+    def _generate_in_slot(self, slot, velocity, request=None):
+        """Session mode, Shift + clip pad: the sequencer on that clip's track writes
+        a new pattern into it (a drum pattern, a bass line or a melody, as set in
+        Config.GENERATORS). Tracks without such a sequencer: the slot is selected,
+        as before. `request`: the clip's length, from how long the pad was held or
+        a double press (see Generator.clip_length)."""
+        track = getattr(slot, 'canonical_parent', None)
+        if not liveobj_valid(track):
+            logger.info('Paunchpad generator: Shift + clip pad, but the slot has no track')
+            return False
+        tried, owned = [], False
+        for mode, sequencer in list(self._drum_sequencers.items()) + list(self._melodic_sequencers.items()):
+            try:
+                locked = sequencer.locked_track()
+                tried.append('%s on %s (%r)' % (mode, locked.name if liveobj_valid(locked) else '-', sequencer.generator))
+                if locked == track:
+                    owned = owned or sequencer in self._melodic_sequencers.values()
+                    if sequencer.generate_clip(slot, velocity, request=request):
+                        return True
+                    logger.info('Paunchpad generator: %s is on "%s" but wrote nothing (generator %r)',
+                                mode, track.name, sequencer.generator)
+            except Exception as e:      # never let a generator break the session grid
+                logger.warning('Paunchpad generator: could not write a pattern (%s)', e, exc_info=True)
+        # No sequencer on that track, but a Drum Rack: a drum sequencer writes the pattern anyway.
+        if find_if(lambda d: d.can_have_drum_pads, track.devices) is not None:
+            for sequencer in self._drum_sequencers.values():
+                if sequencer.generator == 'smart':
+                    try:
+                        if sequencer.generate_clip(slot, velocity, track=track, request=request):
+                            return True
+                    except Exception as e:
+                        logger.warning('Paunchpad generator: could not write a pattern (%s)', e, exc_info=True)
+                    break
+        elif track.has_midi_input and self._melodic_sequencers and not owned:
+            # Another MIDI track: a bass line or a melody, in Live's key (see _track_generator).
+            style = self._track_generator(track)
+            if style is not None:
+                try:
+                    if next(iter(self._melodic_sequencers.values())).generate_clip_elsewhere(slot, velocity, style, request=request):
+                        return True
+                except Exception as e:
+                    logger.warning('Paunchpad generator: could not write a pattern (%s)', e, exc_info=True)
+        logger.info('Paunchpad generator: Shift + clip pad on "%s" (velocity %d): no sequencer there; sequencers: %s',
+                    track.name, velocity, ', '.join(tried))
+        return False
+
+    # --- The buttons below the pads: open the sequencer on a track ----------
+    # In Session mode and in the sequencers, while they select tracks (no Record
+    # Arm / Mute / Solo / Stop Clip, nor Volume / Pan / Sends; Device is fine), the button of a track with a
+    # sequencer selects it and opens that sequencer. Shift + the button: only
+    # selects the track (to stay in Session mode).
+
+    def _sequencer_buttons_on(self):
+        modes = getattr(self, '_main_modes', None)
+        mixer_modes = getattr(self, '_mixer_modes', None)
+        # Device mode too (opening a sequencer leaves it; Shift + button selects, staying in it).
+        return (modes is not None and mixer_modes is not None and mixer_modes.selected_mode in ('track_select', 'device')
+                and (modes.selected_mode == 'session' or modes.selected_mode in self._sequencer_modes))
+
+    def _sequencer_on_track(self, track):
+        """The mode of the sequencer on `track` (the one shown first, then the
+        top row's order), or None."""
+        shown = self._main_modes.selected_mode
+        sequencers = dict(list(self._drum_sequencers.items()) + list(self._melodic_sequencers.items()))
+        order = [shown] + [m for m in self._sequencer_modes if m != shown]
+        for mode in order:
+            sequencer = sequencers.get(mode)
+            try:
+                if sequencer is not None and sequencer.locked_track() == track:
+                    return mode
+            except Exception as e:      # never let a lookup break the buttons
+                logger.warning('Paunchpad track buttons: %s', e)
+        return None
+
+    def _track_button_opens(self, track):
+        return self._sequencer_buttons_on() and self._sequencer_on_track(track) is not None
+
+    def _track_button_pressed(self, track):
+        """A button below the pads: True if it opened a sequencer (else it selects
+        the track, as the stock button does)."""
+        if not self._sequencer_buttons_on():
+            return False
+        mode = self._sequencer_on_track(track)
+        if mode is None:
+            return False
+        if self._elements.shift_button.is_pressed():
+            return False                # Shift + the button: only select the track
+        if self._main_modes.selected_mode != mode:
+            self._main_modes.selected_mode = mode
+            logger.info('Paunchpad track buttons: "%s" -> %s', track.name, mode)
+        return True
+
+    def _update_track_buttons(self):
+        mixer = getattr(self, '_mixer', None)
+        if mixer is not None:
+            mixer.update_select_buttons()
+
+    def _track_generator(self, track):
+        """What Shift + clip pad writes on a MIDI track with no sequencer:
+        Config.TRACK_GENERATORS by track number (1 = the first) or name, else
+        'bass' if the name says so (bass, sub, acid, 303), else 'melody'."""
+        tracks = list(self.song.tracks)
+        number = tracks.index(track) + 1 if track in tracks else None
+        try:
+            settings = getattr(_config(), 'TRACK_GENERATORS', {}) or {}
+        except Exception:
+            settings = {}
+        if isinstance(settings, dict):
+            for key, value in settings.items():
+                if key == number or (isinstance(key, str) and key.strip().lower() == track.name.strip().lower()):
+                    if value is None:
+                        return None
+                    name = ' '.join(str(value).lower().split())
+                    if name in ('bass', 'melody', 'wild'):
+                        return name
+                    logger.warning('Paunchpad config: TRACK_GENERATORS: %r for %r is not bass, melody, wild or None '
+                                   '(skipped)', value, key)
+        else:
+            logger.warning('Paunchpad config: TRACK_GENERATORS must be a list in { } (skipped)')
+        import re
+        words = re.findall(r'[a-z0-9]+', track.name.lower())
+        if any(w in ('bass', 'sub', 'acid', '303', 'tb303') or w.startswith('bass') for w in words) or 'bass' in track.name.lower():
+            return 'bass'
+        return 'melody'
 
     def _create_custom_mode(self):
         self._custom = CustomModeComponent(
@@ -483,7 +684,7 @@ class Paunchpad(ControlSurface):
     def _config_flag(self, name, default):
         """True / False from Config.py; anything else is explained in Log.txt and the default is used."""
         try:
-            from . import Config
+            Config = _config()
             value = getattr(Config, name, default)
         except Exception:
             return default
@@ -496,7 +697,7 @@ class Paunchpad(ControlSurface):
         """A number from Config.py (LFO swings and ceiling, velocity accents);
         mistakes are explained in Log.txt and the default is used."""
         try:
-            from . import Config
+            Config = _config()
             value = getattr(Config, name, default)
         except Exception:
             return default
@@ -513,26 +714,63 @@ class Paunchpad(ControlSurface):
                 matrix='clip_launch_matrix',
                 up_button='up_button',
                 down_button='down_button',
-                left_button='left_button',
-                right_button='right_button'))
+                left_button=self._arrow('left'),
+                right_button=self._arrow('right')))
 
     def _transpose_melodic_clips(self, old_root, old_scale, new_root, new_scale, only=None):
-        """The key was changed in a melodic sequencer: move the notes of the clip
-        playing on each melodic sequencer's track to the new key (only that
-        sequencer's, when each has its own key)."""
-        clips = []
-        for sequencer in [only] if only is not None else self._melodic_sequencers.values():
-            track = sequencer.locked_track()   # also for sequencers not opened yet
+        """The key was changed in a melodic sequencer: move the notes to the new key.
+        Shared key: the clip playing on every MIDI track without a Drum Rack (the
+        melodic sequencers' tracks, and the others: a melody generated in Session
+        mode moves too), plus the clip each melodic sequencer shows when its track
+        plays nothing (Live stopped). Own key: only that sequencer's clip."""
+        clips, names = [], []
+
+        def add(clip, track):
+            if liveobj_valid(clip) and clip.is_midi_clip and clip not in clips:
+                clips.append(clip)
+                names.append(track.name)
+
+        def playing_clip(track):
             index = track.playing_slot_index if liveobj_valid(track) else -1
             slots = list(track.clip_slots) if liveobj_valid(track) else []
-            if 0 <= index < len(slots) and slots[index].has_clip and slots[index].clip.is_midi_clip:
-                if slots[index].clip not in clips:
-                    clips.append(slots[index].clip)
-        moved = sum(transpose_clip_key(clip, old_root, old_scale, new_root, new_scale) for clip in clips)
-        logger.info('Paunchpad key: root %s -> %s, scale %s -> %s: %d playing clip(s), %d notes moved',
-                    old_root, new_root, list(old_scale), list(new_scale), len(clips), moved)
-        if clips:
-            self.show_message('Paunchpad: %d playing clip(s) moved to the new key (%d notes)' % (len(clips), moved))
+            return slots[index].clip if 0 <= index < len(slots) and slots[index].has_clip else None
+
+        sequencers = [only] if only is not None else list(self._melodic_sequencers.values())
+        for sequencer in sequencers:
+            track = sequencer.locked_track()   # also for sequencers not opened yet
+            if not liveobj_valid(track):
+                continue
+            clip = playing_clip(track)
+            add(clip if clip is not None else sequencer._clip, track)
+        if only is None:
+            for track in self.song.tracks:
+                if (liveobj_valid(track) and track.has_midi_input
+                        and find_if(lambda d: d.can_have_drum_pads, track.devices) is None):
+                    add(playing_clip(track), track)
+        anchor = self._key_anchor(old_root)
+        moved = sum(transpose_clip_key(clip, old_root, old_scale, new_root, new_scale, anchor) for clip in clips)
+        logger.info('Paunchpad key: root %s -> %s, scale %s -> %s: %d clip(s) (%s), %d notes moved',
+                    old_root, new_root, list(old_scale), list(new_scale), len(clips), ', '.join(names), moved)
+        # The sequencer shows this with the new key, in one message.
+        return '%d clip(s) moved (%d notes): %s' % (len(clips), moved, ', '.join(names)) if clips else None
+
+    KEY_ANCHOR_DATA = 'paunchpad_key_anchor'
+
+    def _key_anchor(self, root):
+        """The root every transposition is measured from (see root_offset): the key
+        of the first change, saved in the Live Set so it holds after a reload."""
+        song = self.song
+        try:
+            saved = song.get_data(self.KEY_ANCHOR_DATA, None)
+        except (AttributeError, RuntimeError):
+            saved = None
+        if isinstance(saved, int) and 0 <= saved < 12:
+            return saved
+        try:
+            song.set_data(self.KEY_ANCHOR_DATA, int(root) % 12)
+        except (AttributeError, RuntimeError) as e:
+            logger.info('Paunchpad key: could not save the key anchor (%s)', e)
+        return int(root) % 12
 
     def _create_main_modes(self):
         # Top row mode buttons: Session, then the modes Config.py puts on each
@@ -596,6 +834,7 @@ class Paunchpad(ControlSurface):
     def _save_sequencer_locks(self):
         for sequencer in list(self._drum_sequencers.values()) + list(self._melodic_sequencers.values()):
             sequencer.save_current_lock()
+        self._update_track_buttons()     # a sequencer's track may have moved
 
     def _leave_grid_faders(self):
         if self._mixer_modes.selected_mode in GRID_MIXER_MODES:
@@ -613,6 +852,7 @@ class Paunchpad(ControlSurface):
             self._tasks.add(task.run(self._light_shifted_mode_button))
         if mode in self._melodic_sequencers:
             self._key_sync_task.restart()
+        self._update_track_buttons()
 
     # --- The shared key of the melodic sequencers ---------------------------
     # Live 12 keeps a key per clip, and Live's key follows the clip shown: opening
@@ -677,6 +917,7 @@ class Paunchpad(ControlSurface):
 
     @listens('selected_mode')
     def __on_mixer_mode_changed(self, mode):
+        self._update_track_buttons()
         if mode in GRID_MIXER_MODES and self._main_modes.selected_mode in self._grid_main_modes:
             self._main_modes.selected_mode = 'session'
         elif mode != 'track_select' and self._main_modes.selected_mode in ('custom_controls', 'lfo_controls'):

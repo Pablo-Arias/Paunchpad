@@ -654,15 +654,42 @@ tap(cs, 'note', pad(7, 2))
 press(cs, 'cc', 90); tap(cs, 'note', pad(6, 5)); release(cs, 'cc', 90)
 check('Shift + throw 2 again: unlatched, back to before', send2.value == 0.0 and led.get('note', pad(6, 5)).get(0) == 96, send2.value)
 # Shift + Micro Steps (CC 29): all sends of all sounds to zero
+def pad_now(ident):
+    """A pad's state as the Launchpad shows it: a static colour (channel 0) ends a flash or pulse."""
+    state = {}
+    for msg in c.sent:
+        if len(msg) == 3 and msg[0] & 0xF0 == 0x90 and msg[1] == ident:
+            if msg[0] & 0x0F == 0:
+                state = {}
+            state[msg[0] & 0x0F] = msg[2]
+    return state
+def drum_pad_of(note_):
+    return next(pad(r, c_) for r in range(8) for c_ in range(8) if seq._pad_role(r, c_) == 'play' and seq._play_note(r, c_) == note_)
+from Paunchpad.Sequencer import SENDING_PAD, SENDING_BLINK, SENDING_SELECTED_BLINK
+check('(setup) sound 36 sends nothing: not yellow', pad_now(drum_pad_of(36)).get(0) != SENDING_PAD)
 for note_ in (36, 37, 40):
     for snd in rack.drum_pads[note_].chains[0].mixer_device.sends:
         snd.value = 0.7
+check('sounds with a send up: their drum pads blink yellow (off / yellow)', all(pad_now(drum_pad_of(n_)) == {0: 0, 1: SENDING_PAD} for n_ in (36, 37, 40)),
+      [pad_now(drum_pad_of(n_)) for n_ in (36, 37, 40)])
+check('...the others not', pad_now(drum_pad_of(39)).get(1) != SENDING_PAD, pad_now(drum_pad_of(39)))
+sends38 = [(snd, snd.value) for snd in rack.drum_pads[38].chains[0].mixer_device.sends]
+check('...the selected sound (38) with a send up from the throws above: blinks white / yellow',
+      any(v > 0 for _, v in sends38) and pad_now(drum_pad_of(38)) == {0: 3, 1: SENDING_PAD}, pad_now(drum_pad_of(38)))
+for snd, _ in sends38:
+    snd.value = 0.0
+check('...its sends at 0: white again', pad_now(drum_pad_of(38)).get(0) == 3, pad_now(drum_pad_of(38)))
+for snd, v in sends38:
+    snd.value = v
 press(cs, 'cc', 90); tap(cs, 'note', pad(6, 4)); release(cs, 'cc', 90)   # latch throw 1 on sound 38
 check('(setup) throw 1 latched on sound 38', send1.value == 1.0 and send1 in seq._latched_sends)
+check('...the selected sound sending: its pad blinks white / yellow', seq._play_pad_color(38, 0) is SENDING_SELECTED_BLINK)
 press(cs, 'note', pad(6, 5), 127)                                          # a throw in progress
 press(cs, 'cc', 90); tap(cs, 'cc', 29); release(cs, 'cc', 90)
 all_sends = [snd.value for p_ in rack.drum_pads if p_.chains for snd in p_.chains[0].mixer_device.sends]
 check('Shift + Micro Steps: every send of every sound at 0', all(v == 0.0 for v in all_sends), all_sends)
+check('...no drum pad yellow any more', all(pad_now(drum_pad_of(n_)).get(1) != SENDING_PAD for n_ in (36, 37, 40)),
+      [pad_now(drum_pad_of(n_)) for n_ in (36, 37, 40)])
 check('...latches cleared (pad no longer pulsing)', not seq._latched_sends and led.get('note', pad(6, 4)).get(0) == 21)
 release(cs, 'note', pad(6, 5))
 check('...a throw held during the reset stays at 0 on release', send2.value == 0.0, send2.value)
@@ -733,6 +760,24 @@ check('Clear + drum pad: all its notes and all its automation deleted',
       38 not in [n.pitch for n in pclip._notes] and pclip.automation_envelope(res) is None and pclip.automation_envelope(send1) is None,
       c.messages[-1:])
 check('...other sounds\' automation kept', pclip.automation_envelope(param(36, 'Filter Freq')) is other)
+tap(cs, 'note', step_pad(3)); tap(cs, 'note', step_pad(5))   # sound 38 again
+seq._record_mode = True
+pclip.is_playing = True; pclip.playing_position = 1.0
+press(cs, 'cc', 60); tap(cs, 'note', pad(7, 2)); release(cs, 'cc', 60)
+check('Clear + drum pad in record mode: no note recorded back at the playhead',
+      38 not in [n.pitch for n in pclip._notes], sorted((n.start_time, n.pitch) for n in pclip._notes if n.pitch == 38))
+seq._record_mode = False
+kick_notes = [n for n in pclip._notes if n.pitch == 36]
+for n in kick_notes: n.velocity, n.velocity_deviation, n.probability = 40.0, -50.0, 0.5
+tap(cs, 'note', pad(7, 2))                                     # select sound 38
+on_kick = sorted(set(round(n.start_time / seq.step_length) for n in kick_notes))
+tap(cs, 'note', step_pad(on_kick[0]))
+added = [n for n in pclip._notes if n.pitch == 38]
+check('after Clear + pad, a step tapped again: default velocity, no mutation, no chance (not the kick\'s)',
+      len(added) == 1 and added[0].velocity == 100.0 and added[0].velocity_deviation == 0.0 and added[0].probability == 1.0,
+      [(n.start_time, n.velocity, n.velocity_deviation, n.probability) for n in added])
+for n in kick_notes: n.velocity, n.velocity_deviation, n.probability = 100.0, 0.0, 1.0
+tap(cs, 'note', step_pad(on_kick[0]))
 press(cs, 'cc', 90); tap(cs, 'cc', 10); release(cs, 'cc', 90)
 freq.value = 0.5
 press(cs, 'note', pad(4, 5), 127); tick_at(3.0); release(cs, 'note', pad(4, 5))

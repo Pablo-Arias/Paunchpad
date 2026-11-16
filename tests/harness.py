@@ -27,9 +27,31 @@ APP = M.Application()
 Live.Application.get_application = lambda: APP
 
 
-def make(num_tracks=10, num_scenes=10, num_returns=2, song=None):
-    """A new Paunchpad instance, on a new mock Set or on `song` (like reopening a Set)."""
+def classic_config():
+    """Config.py as shipped, but with the classic top row (Note = drum A, Chord = drum B,
+    Custom / Sequencer / Projects = melodic A / B / C, arrows as arrows) and sequencers
+    following the selected track: the layout most tests were written for."""
+    import importlib, types
+    sys.modules.pop('Paunchpad.Config', None)
+    real = importlib.import_module('Paunchpad.Config')
+    from Paunchpad import TopRow
+    config = types.ModuleType('Paunchpad.Config')
+    config.__dict__.update(dict((k, v) for k, v in vars(real).items() if not k.startswith('__')))
+    config.BUTTONS = None
+    config.TOP_ROW = dict(TopRow.CLASSIC_TOP_ROW)
+    config.START_TRACKS = dict(TopRow.CLASSIC_START_TRACKS)
+    config.SEQUENCERS_FOLLOW_SELECTION = True
+    return config
+
+
+def make(num_tracks=10, num_scenes=10, num_returns=2, song=None, shipped=False):
+    """A new Paunchpad instance, on a new mock Set or on `song` (like reopening a Set).
+    The classic top row unless `shipped` (Config.py as it ships) or a test chose one."""
     import Paunchpad
+    if shipped:
+        Paunchpad.CONFIG_MODULE_FOR_TESTS = None
+    elif not hasattr(Paunchpad, 'CONFIG_FOR_TESTS') and getattr(Paunchpad, 'CONFIG_MODULE_FOR_TESTS', None) is None:
+        Paunchpad.CONFIG_MODULE_FOR_TESTS = classic_config()
     song = song or M.Song(num_tracks, num_scenes, num_returns)
     c = M.CInstance(song)
     cs = Paunchpad.create_instance(c)
@@ -41,7 +63,27 @@ def make(num_tracks=10, num_scenes=10, num_returns=2, song=None):
         fader._clock = lambda: CLOCK[0]
     for sequencer in list(cs._melodic_sequencers.values()) + list(cs._drum_sequencers.values()):
         sequencer._clock = lambda: CLOCK[0]
+    from Paunchpad import Session
+    Session.ClipSlotComponent.clock = staticmethod(lambda: CLOCK[0])
     return cs, song, c
+
+
+def shift_clip_pad(cs, note, velocity=100, hold=0.0, second=None):
+    """Session mode, Shift + clip pad held `hold` seconds; `second`: a second press
+    held that long, right after. Then waits for the pattern to be written."""
+    press(cs, 'cc', 90)
+    press(cs, 'note', note, velocity)
+    CLOCK[0] += hold
+    tick(cs)
+    release(cs, 'note', note)
+    if second is not None:
+        tick(cs)                        # 0.1 s later: within the double-press time
+        press(cs, 'note', note, velocity, dt=0.0)
+        CLOCK[0] += second
+        tick(cs)
+        release(cs, 'note', note)
+    tick(cs, 5)                         # past the double-press time
+    release(cs, 'cc', 90)
 
 
 # Fake time for fader glides and double taps, advanced by step_faders() and

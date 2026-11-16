@@ -5,12 +5,15 @@
 # break anything: it's skipped and explained in Live's Log.txt (search for
 # "Paunchpad config").
 #
-# BUTTONS has one line per top-row button (Note, Chord, Custom, Sequencer,
-# Projects) and one per button pressed while holding Shift ('Shift + Note'...).
-# Session always shows the clips. Put one of these modes on each line:
+# BUTTONS has one line per top-row button (Left, Right, Note, Chord, Custom,
+# Sequencer, Projects) and one per button pressed while holding Shift ('Shift +
+# Note'...). Session always shows the clips. Left and Right are the arrows: a mode
+# on them moves what the arrows did (move the session box, pages, drum pads...)
+# to Shift + Left / Right, so 'Shift + Left' and 'Shift + Right' take no mode.
+# Put one of these modes on each line:
 #
 #   'drum A', 'drum B'                     drum step sequencers
-#   'melodic A', 'melodic B', 'melodic C'  melodic step sequencers
+#   'melodic A' ... 'melodic E'            melodic step sequencers
 #   'note mode'                            play the selected track (like the LPP's Note mode);
 #                                          its button again opens its settings
 #   'custom mode'                          64 slider pads linked to Live controls
@@ -24,21 +27,25 @@
 
 # Each line reads  button: mode.  Change only the mode on the right (in quotes,
 # or None), and keep the button names, colons and commas as they are.
+# One button per track: each opens the sequencer of its track (see START_TRACKS).
 BUTTONS = {
     # button               mode it opens
-    'Note':              'drum A',        # Note: drum sequencer A
+    'Left':              'drum A',        # ◀: drum sequencer A (track 1, 909)
+    'Right':             'drum B',        # ▶: drum sequencer B (track 2, 808)
+
+    'Note':              'melodic A',     # Note: melodic sequencer A (track 4)
     'Shift + Note':      'note mode',     # Shift + Note: Note mode
 
-    'Chord':             'drum B',        # Chord: drum sequencer B
+    'Chord':             'melodic B',     # Chord: melodic sequencer B (track 5)
     'Shift + Chord':     None,
 
-    'Custom':            'melodic A',     # Custom: melodic sequencer A
+    'Custom':            'melodic C',     # Custom: melodic sequencer C (track 6)
     'Shift + Custom':    'custom mode',   # Shift + Custom: Custom mode
 
-    'Sequencer':         'melodic B',     # Sequencer: melodic sequencer B
+    'Sequencer':         'melodic D',     # Sequencer: melodic sequencer D (track 7)
     'Shift + Sequencer': 'lfo mode',      # Shift + Sequencer: LFO mode
 
-    'Projects':          'melodic C',     # Projects: melodic sequencer C
+    'Projects':          'melodic E',     # Projects: melodic sequencer E (track 8)
     'Shift + Projects':  None,
 }
 
@@ -59,6 +66,44 @@ LFO_SWING_PERCENT = 15    # % of the control's value, below and above
 # as possible (softer hits, less).
 VELOCITY_ACCENT_PERCENT = 25
 
+# Shift + pad writes a new pattern, and how hard you hit sets how many notes
+# and how loud. What it writes, for each sequencer:
+#   drum sequencers:     'smart'   Shift + drum pad: a pattern for that sound, to its name's
+#                                  taste (kick, snare, clap, rimshot, hi-hats, toms, congas...),
+#                                  with velocities, ghost notes and chances, never on a step
+#                                  another sound of its family has (the other hi-hat, snare...)
+#                        None      Shift + drum pad only selects the sound (as before)
+#   melodic sequencers:  'bass'    Shift + page pad: a techno bass line on the rows shown
+#                        'melody'  Shift + page pad: a melody (motifs, arpeggios, stabs...)
+#                        'wild'    Shift + page pad: the melody's rhythms, but any note of the
+#                                  rows shown, at random (no pull back to the root)
+#                        'random'  Shift + page pad: random notes (as before)
+# In Session mode, Shift + a clip's pad writes a whole new clip the same way, on
+# the tracks these sequencers are on (drums: a kick, a snare or clap, hi-hats and
+# more). On other tracks, and with 'random' or None, it selects the clip slot.
+GENERATORS = {
+    'drum A': 'smart',
+    'drum B': 'smart',
+    'melodic A': 'bass',
+    'melodic B': 'melody',
+    'melodic C': 'wild',
+    'melodic D': 'melody',
+    'melodic E': 'melody',
+}
+# Tracks with no sequencer on them: Shift + a clip's pad in Session mode writes
+# a bass line or a melody there too, in Live's key: 'bass' if the track's name
+# says so (bass, sub, acid, 303), else 'melody'. To choose, give the track's
+# number (1 = the first) or name: 'bass', 'melody', 'wild', or None (Shift + pad
+# only selects the slot there). Drum Rack tracks always get drums.
+TRACK_GENERATORS = {
+    # 7: 'bass',
+    # '8Grand': 'wild',
+}
+
+# 0 = the usual patterns (four on the floor, backbeats, the root note) ... 1 = the
+# unusual ones come up as often, and notes land in stranger places.
+CREATIVITY = 0.8
+
 # Melodic sequencers: True = they all share one key (Live's): changing the root
 # or scale in one moves every melodic sequencer's playing clip. False = each has
 # its own root and scale (saved on its track). Also switchable on the Launchpad:
@@ -71,15 +116,20 @@ SHARED_KEY = True
 # Record). False = Live's Automation Arm works as usual.
 KEEP_AUTOMATION_ARM_OFF = True
 
-# The track each sequencer starts on: 1 = the first track in your Set.
-# Selecting another track while a sequencer is shown moves it there (and it's
-# remembered in the Live Set). A melodic sequencer whose start track isn't a
-# MIDI track (or isn't listed) starts on the selected track instead; a drum
-# sequencer that isn't listed starts on Track 1.
+# The track of each sequencer: 1 = the first track in your Set. A melodic
+# sequencer whose track isn't a MIDI track (or isn't listed) starts on the
+# selected track instead; a drum sequencer that isn't listed starts on Track 1.
 START_TRACKS = {
     'drum A': 1,
     'drum B': 2,
-    'melodic A': 3,
-    'melodic B': 4,
-    'melodic C': 5,
+    'melodic A': 4,
+    'melodic B': 5,
+    'melodic C': 6,
+    'melodic D': 7,
+    'melodic E': 8,
 }
+
+# False = each sequencer stays on its track above: selecting another track in
+# Live doesn't move it (one button, one track). True = selecting a track while a
+# sequencer is shown moves the sequencer there (remembered in the Live Set).
+SEQUENCERS_FOLLOW_SELECTION = False

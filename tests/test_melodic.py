@@ -34,7 +34,12 @@ NOTE, ROOT = mel._note_and_root_colors(mel._track_color())
 check('root row (bottom note row) in the track colour', [cell(6, cc) for cc in range(8)] == [ROOT] * 8, (ROOT, [cell(6, cc) for cc in range(8)]))
 check('track colour too dark to dim (%d): root = track colour, notes brightened' % mel._track_color(),
       ROOT == mel._track_color() and NOTE == brightened(ROOT) and NOTE != ROOT, (NOTE, ROOT))
-check('bright track colour (5): root = dimmed, notes = track colour', mel._note_and_root_colors(5) == (5, dimmed(5)) and dimmed(5) != 5)
+from Paunchpad.Melodic import ROOT_ROW_BRIGHTNESS
+check('bright track colour (5): root = dimmed to 20%, notes = track colour',
+      mel._note_and_root_colors(5) == (5, dimmed(5, ROOT_ROW_BRIGHTNESS)) and dimmed(5, ROOT_ROW_BRIGHTNESS) not in (5, dimmed(5)),
+      mel._note_and_root_colors(5))
+check('...a note on its root row: white', mel._root_note_color(5) == 3, mel._root_note_color(5))
+check('...on a white track: aqua', mel._root_note_color(3) == mel._root_note_color(brightened(3)) != 3)
 check('other rows unlit', all(cell(r, cc) == 0 for r in range(6) for cc in range(8)))
 check('loop row: 1 bar at 1/16 = 2 pages (shown white, other dim)', [cell(7, cc) for cc in range(8)] == [3, 1] + [0] * 6, [cell(7, cc) for cc in range(8)])
 check('right column: Steps selected; Patterns, Settings, Velocity, Probability, Mutation, Micro Steps available; 8 off', [led.get('cc', cc).get(0) for cc in (89, 79, 69, 59, 49, 39, 29, 19)] == [1, 3, 1, 1, 1, 1, 1, 0],
@@ -46,8 +51,11 @@ check('tap on empty slot creates a 1-bar clip', slot.has_clip and slot.clip.loop
 clip = slot.clip
 def notes(): return sorted((n.start_time, n.pitch, n.duration) for n in clip._notes)
 check('...with C3 on step 1', notes() == [(0.0, 60, 0.25)], notes())
-track_color = cell(6, 0)
-check('note lit in the note colour', track_color == NOTE and NOTE != ROOT, track_color)
+track_color = NOTE
+ROOT_NOTE = mel._root_note_color(NOTE)
+check('a note on the root row: white, steady (not the note or root colour)',
+      cell(6, 0) == ROOT_NOTE and ROOT_NOTE not in (NOTE, ROOT) and not led.get('note', pad(6, 0)).get(1), (cell(6, 0), NOTE, ROOT))
+check('...the empty root cells stay dim', all(cell(6, cc) == ROOT for cc in range(1, 8)))
 tap(cs, 'note', pad(6, 0))
 check('tap again removes it', notes() == [])
 check('...and the cell is back to the root colour', cell(6, 0) == ROOT)
@@ -56,6 +64,7 @@ tap(cs, 'note', pad(4, 2))
 check('row 3 = E3: note 64 on step 3', notes() == [(0.5, 64, 0.25)], notes())
 press(cs, 'note', pad(4, 2)); tap(cs, 'note', pad(4, 5)); release(cs, 'note', pad(4, 2))
 check('hold + later pad in the row: note lasts 4 steps', notes() == [(0.5, 64, 1.0)], notes())
+check('a note off the root row: steady (no flash)', cell(4, 2) == track_color and not led.get('note', pad(4, 2)).get(1))
 check('long note lights its whole length', [cell(4, cc) for cc in range(2, 6)] == [track_color] * 4, [cell(4, cc) for cc in range(8)])
 tap(cs, 'note', pad(4, 4))
 check('tap on a long note (tail) removes it', notes() == [], notes())
@@ -183,6 +192,7 @@ check('...so a page tap no longer randomises', sorted((n.start_time, n.pitch) fo
 mel._page = 0; mel._follow = True; mel._update_leds()
 import random
 mel._random = random.Random(7)
+mel.generator = 'random'   # Config.py ships with 'bass' here: these checks are for the random notes
 def page_notes(first, last):
     return sorted((n.start_time, n.pitch) for n in clip._notes if first <= n.start_time < last)
 saved_clip_notes = list(clip._notes)

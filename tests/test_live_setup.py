@@ -167,6 +167,19 @@ from Paunchpad.Melodic import remap_pitch
 MAJOR, MINOR, PENTA = (0, 2, 4, 5, 7, 9, 11), (0, 2, 3, 5, 7, 8, 10), (0, 2, 4, 7, 9)
 check('remap: C major -> D major moves every note up a tone', [remap_pitch(p_, 0, MAJOR, 2, MAJOR) for p_ in (60, 64, 67, 61)] == [62, 66, 69, 63])
 check('remap: C major -> B major goes down a semitone (nearest)', remap_pitch(60, 0, MAJOR, 11, MAJOR) == 59)
+# Going round the keys never drifts (the roots changed on the evening of 13/11: E G C D G C D G ... back to E)
+from Paunchpad.Melodic import root_offset
+def walk(pitches, roots, anchor):
+    for a, b in zip(roots, roots[1:]):
+        pitches = [remap_pitch(p_, a, MAJOR, b, MAJOR, anchor) for p_ in pitches]
+    return pitches
+tour = [4, 7, 0, 2, 7, 0, 2, 7, 0, 2, 4]
+check('round the keys E G C D G C D G C D E: back on E, the same notes (no octave drift)', walk([64, 67, 71], tour, 4) == [64, 67, 71],
+      walk([64, 67, 71], tour, 4))
+check('...without the anchor they used to climb', walk([64, 67, 71], tour, None) != [64, 67, 71])
+check('...every key one place around the anchor: from C, D is +2 and A is -3, not +9', root_offset(2, 0) == 2 and root_offset(9, 0) == -3)
+check('...any path to D gives the same notes', walk([60], [0, 2], 0) == walk([60], [0, 7, 5, 11, 2], 0) == [62],
+      (walk([60], [0, 2], 0), walk([60], [0, 7, 5, 11, 2], 0)))
 check('remap: C major -> C minor by scale step (E -> Eb, A -> Ab, C/D/G stay)',
       [remap_pitch(p_, 0, MAJOR, 0, MINOR) for p_ in (60, 62, 64, 67, 69, 72)] == [60, 62, 63, 67, 68, 72])
 check('remap: a note outside the scale keeps its distance from the step below (C# -> C#)', remap_pitch(61, 0, MAJOR, 0, MINOR) == 61)
@@ -192,7 +205,7 @@ tap(cs, 'note', pad(6, 1))                                           # root D (w
 check('root C -> D in melodic A: its playing clip moves up a tone', pitches(playing_a) == [62, 66, 69], pitches(playing_a))
 check('...melodic B\'s playing clip too (all melodic sequencers share the key)', pitches(playing_b) == [50, 57], pitches(playing_b))
 check('...a clip that isn\'t playing is left alone', pitches(idle_a) == [60, 62], pitches(idle_a))
-check('...Live says what moved', 'playing clip' in c.messages[-1] or any('playing clip' in m for m in c.messages[-3:]), c.messages[-3:])
+check('...Live says the new key and what moved, in one message', 'root D' in c.messages[-1] and 'clip(s) moved' in c.messages[-1], c.messages[-3:])
 tap(cs, 'note', pad(7, 1))                                           # scale Minor
 check('scale Major -> Minor: notes move by scale step (F# -> F, A stays... D minor)', pitches(playing_a) == [62, 65, 69], pitches(playing_a))
 H.tick(cs, 2)

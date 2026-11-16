@@ -83,16 +83,75 @@ tap(cs, 'cc', 93)
 cs.disconnect()
 
 del package.CONFIG_FOR_TESTS
+# The shipped Config.py: one button per track. ◀ ▶ = drum A / B (tracks 1, 2), Note ... Projects =
+# melodic A ... E (tracks 4 to 8); Session as always; the arrows' functions on Shift + ◀ ▶.
+LEFT, RIGHT, SESSION = 91, 92, 93
+cs, song, c = H.make(shipped=True)
+T = song.tracks
+expected = [(LEFT, 'note', 0), (RIGHT, 'chord', 1), (NOTE, 'custom', 3), (CHORD, 'sequencer', 4), (CUSTOM, 'projects', 5),
+            (SEQUENCER, 'melodic_d', 6), (PROJECTS, 'melodic_e', 7)]
+got = []
+for cc, m, t in expected:
+    tap(cs, 'cc', cc)
+    seq = cs._drum_sequencers.get(m) or cs._melodic_sequencers.get(m)
+    got.append((mode(), list(T).index(seq._track) if seq and seq._track in list(T) else None))
+check('shipped: ◀ ▶ = drum A / B on tracks 1-2, Note .. Projects = melodic A .. E on tracks 4-8',
+      got == [(m, t) for _, m, t in expected], got)
+shift_tap(cs, NOTE); m1 = mode(); shift_tap(cs, CUSTOM); m2 = mode(); shift_tap(cs, SEQUENCER); m3 = mode()
+check('shipped: Shift + Note / Custom / Sequencer = Note / Custom / LFO mode', (m1, m2, m3) == ('note_mode', 'custom_controls', 'lfo_controls'),
+      (m1, m2, m3))
+tap(cs, 'cc', SESSION)
+check('shipped: Session = the clips', mode() == 'session')
+ring = cs._session_ring.track_offset
+shift_tap(cs, RIGHT)
+check('session: Shift + ▶ moves the session box (the arrows\' old job)', mode() == 'session' and cs._session_ring.track_offset == ring + 1,
+      (mode(), ring, cs._session_ring.track_offset))
+shift_tap(cs, LEFT)
+check('...Shift + ◀ back', cs._session_ring.track_offset == ring)
+tap(cs, 'cc', LEFT)
+check('...and ◀ alone opens drum A', mode() == 'note')
+drum = cs._drum_sequencers['note']
+T[0].devices = (M.DrumRack(T[0], set(range(36, 76))),)
+drum._update_drum_rack()
+base = drum._base_note
+shift_tap(cs, RIGHT)
+check('drum A: Shift + ▶ shifts the drum pads (was ▶)', drum._base_note != base and mode() == 'note', (base, drum._base_note, mode()))
+song.view.selected_track = T[3]
+H.tick(cs, 2)
+check('drum A stays on track 1 when another track is selected (SEQUENCERS_FOLLOW_SELECTION = False)', drum._track is T[0], drum._track)
+tap(cs, 'cc', NOTE)
+mel = cs._melodic_sequencers['custom']
+tap(cs, 'note', 11)   # a note on page 1 makes the clip
+mel._page = 0; mel._follow = False
+shift_tap(cs, RIGHT)
+check('melodic A: Shift + ▶ = next page (was ▶)', mel._page == 1 and mode() == 'custom', (mel._page, mode()))
+tap(cs, 'cc', SESSION)
+cs.disconnect()
+
+# 'Shift + Left' / 'Shift + Right' keep the arrows: a mode there is refused and explained
+package.CONFIG_FOR_TESTS = ({'Left': ('drum A', 'melodic A'), 'Note': ('drum B', None)}, {})
+before = len(Collect.records)
 cs, song, c = H.make()
-tap(cs, 'cc', NOTE); m1 = mode(); shift_tap(cs, NOTE); m2 = mode(); tap(cs, 'cc', PROJECTS); m3 = mode()
-check('the shipped Config.py: Note = drum A, Shift + Note = Note mode, Projects = melodic C', (m1, m2, m3) == ('note', 'note_mode', 'projects'), (m1, m2, m3))
-tap(cs, 'cc', 93)
+check('Config: a mode on Shift + Left is skipped and explained in the log', 'custom' not in cs._melodic_sequencers
+      and any('Shift + Left' in r for r in Collect.records[before:]), Collect.records[before:][:2])
+cs.disconnect()
+del package.CONFIG_FOR_TESTS
+cs, song, c = H.make()
 
 # Numbers in Config.py: VELOCITY_ACCENT_PERCENT (drum velocity accents)
 import Paunchpad.Config as Config
 check('Config.py: VELOCITY_ACCENT_PERCENT = 25, used by the drum and melodic sequencers', Config.VELOCITY_ACCENT_PERCENT == 25
       and all(abs(d.accent_max - 0.25) < 1e-9 for d in cs._melodic_sequencers.values())
       and all(abs(d.accent_max - 0.25) < 1e-9 for d in cs._drum_sequencers.values()))
+# Each load reads Config.py again (Live keeps the package, and with it the old
+# Config, between reloads): a change in memory only is gone after a reload.
+import Paunchpad.Paunchpad as PP
+Config.VELOCITY_ACCENT_PERCENT = 5
+check('Config.py is read again on each load (not the copy kept since Live started)',
+      PP._config().VELOCITY_ACCENT_PERCENT == 25 and PP._config() is not Config)
+import sys as _sys
+Config = _sys.modules['Paunchpad.Config']
+_sys.modules['Paunchpad'].CONFIG_MODULE_FOR_TESTS = Config   # the checks below change the settings in memory
 Config.VELOCITY_ACCENT_PERCENT = 5
 cs.disconnect(); cs, song, c = H.make()
 check('...set to 5: notes move 5% at most', all(abs(d.accent_max - 0.05) < 1e-9 for d in cs._drum_sequencers.values()))
@@ -103,6 +162,7 @@ check('...out of range (500): explained in Log.txt, 25 used', all(abs(d.accent_m
       and any('VELOCITY_ACCENT_PERCENT' in r for r in Collect.records[warnings_before:]), Collect.records[warnings_before:][:1])
 Config.VELOCITY_ACCENT_PERCENT = 25
 cs.disconnect()
+_sys.modules['Paunchpad'].CONFIG_MODULE_FOR_TESTS = None
 
 print('\npassed %d/%d' % (sum(results), len(results)))
 print('log warnings/errors:', len(Collect.records))
