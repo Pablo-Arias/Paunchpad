@@ -305,9 +305,58 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
 .donate-button:hover { text-decoration: none; filter: brightness(1.06); }
 @media (max-width: 980px) { .donate { grid-template-columns: 1fr; } }
 
+/* ---- Generated patterns: charts ----------------------------------------- */
+:root { --c1: #e8541c; --c2: #7b61ff; --c3: #14917c; --c-neutral: #a9a8b2; --grid: #e9e7e1; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --c1: #f2551a; --c2: #8f78ff; --c3: #16a68c; --c-neutral: #5d5d68; --grid: #26262d; }
+}
+:root[data-theme="dark"] { --c1: #f2551a; --c2: #8f78ff; --c3: #16a68c; --c-neutral: #5d5d68; --grid: #26262d; }
+.gen-where { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 22px 0; }
+.gen-where div { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; font-size: 14.5px; }
+.gen-where b { display: block; margin-bottom: 2px; }
+.gen-where span { color: var(--muted); }
+.pipeline { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 22px 0; counter-reset: p; }
+.pipe { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 14px 14px; box-shadow: var(--shadow); }
+.pipe:not(:last-child)::after {
+  content: '→'; position: absolute; right: -10px; top: 50%; transform: translate(50%, -50%); z-index: 1;
+  color: var(--muted); font-size: 15px; background: var(--bg); line-height: 1; padding: 2px 0;
+}
+.pipe-n { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; font-size: 13px; }
+.pipe h4 { margin: 10px 0 4px; font-size: 15px; }
+.pipe p { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.5; }
+.figure.wide { display: block; }
+.fig-head { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.fig-head .legend-title { margin: 0; }
+.figure.wide > .legend-title { margin-bottom: 14px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; background: var(--surface-2); border-radius: 10px; }
+.tabs button {
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--muted); background: none; border: 0;
+  padding: 5px 11px; border-radius: 8px; cursor: pointer;
+}
+.tabs button[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.fig-body { overflow-x: auto; max-width: 100%; }
+.figure.wide { min-width: 0; max-width: 100%; }
+#generated .shortcut { display: flex; flex-wrap: wrap; }
+.fig-body svg { display: block; width: 100%; min-width: 600px; height: auto; font-family: Inter, -apple-system, sans-serif; }
+.fig-body svg text { fill: var(--muted); font-size: 12px; }
+.fig-body svg text.ink { fill: var(--text); font-weight: 600; }
+.fig-body svg text.on-dark { fill: #fff; font-weight: 600; }
+.fig-body svg .grid { stroke: var(--grid); stroke-width: 1; }
+.fig-body svg .axis { stroke: var(--line); stroke-width: 1; }
+.fig-body svg .cell-off { fill: var(--surface-2); }
+.fig-body svg .hit:hover { stroke: var(--text); stroke-width: 1.5; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); margin: 12px 0 0; }
+.chart-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.chart-legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+@media (max-width: 980px) {
+  .gen-where { grid-template-columns: 1fr; }
+  .pipeline { grid-template-columns: 1fr; }
+  .pipe:not(:last-child)::after { content: '↓'; right: 50%; top: auto; bottom: -10px; transform: translate(50%, 50%); padding: 0 4px; }
+}
+
 /* ---- Small screens ------------------------------------------------------ */
 @media (max-width: 980px) {
-  .layout { grid-template-columns: 1fr; }
+  .layout { grid-template-columns: minmax(0, 1fr); }
   nav.side { position: fixed; inset: 0 auto 0 0; width: 280px; z-index: 20; transform: translateX(-100%); transition: transform .2s; box-shadow: var(--shadow); }
   nav.side.open { transform: none; }
   .menu-button {
@@ -344,6 +393,7 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
     <li><a href="#faders">Faders</a></li>
     <li><a href="#drum">Drum sequencer</a></li>
     <li><a href="#melodic">Melodic sequencer</a></li>
+    <li><a href="#generated">On the fly pattern generation</a></li>
     <li><a href="#note-mode">Note mode</a></li>
     <li><a href="#custom-mode">Custom mode</a></li>
     <li><a href="#lfo-mode">LFO mode</a></li>
@@ -762,14 +812,8 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
     <tr><td>Shift + ▲ ▼</td><td class="wrap">Previous / next page (loops longer than 32 steps)</td></tr>
     <tr><td>Play · Record</td><td class="wrap">Launch the pattern / stop · record mode (pads sound and record)</td></tr>
   </table>
-  <h3 id="generated">Shift + pad: generated patterns</h3>
-  <p><b>Shift + a drum pad</b> writes a new pattern for that sound over the whole pattern, made to sound like techno rather than random hits. <b>How hard you hit sets how many notes and how loud.</b> Every press draws again: tap until something inspires you, and Live's Undo (Shift + Record Arm) brings the last one back. The same idea works in the melodic sequencers (Shift + page pad: a bass line or a melody) and in Session mode (Shift + clip pad: a whole new clip).</p>
-  <div class="cards pairs">
-    <div class="card"><h4>It reads the pad's name</h4><p><i>HH</i>, <i>Hihat</i>, <i>hi hat</i>, <i>Closed Hi Hat 2</i> are all hi-hats; <i>BD</i>, <i>Kick</i>, <i>Bass Drum</i> are kicks. Kicks get four on the floor (most often), rolling, broken, half time; snares and claps backbeat, late, one drop, broken, roll; hi-hats off-beats, 16ths, gallops, syncopations; rimshots a few accents; congas, cowbells and claves tresillos, claves and Euclidean rhythms; toms fills; a crash only now and then, on the first step, with a 25% chance.</p></div>
-    <div class="card"><h4>Families don't collide</h4><p>Two kicks, a snare, a clap and a rimshot, or a closed and an open hi-hat never land on the same step: each sound is written around the steps its family already has, and picks a character that fits (snare on the backbeat, so the clap does something else). It works across your drum tracks too: the 808's kick keeps off the 909's kick steps.</p></div>
-    <div class="card"><h4>Predictable, with a little chance</h4><p>Each character is a map of the bar's 16 steps: how likely each one is to get a note. Most notes always play; only a few ghost notes keep a chance (75% or more), so the groove stays recognisable. Hit hard for busier patterns. Hi-hats lean on techno: off-beats, off-beats with a pickup, and straight 16ths, accented on the off-beats.</p></div>
-    <div class="card"><h4>Polymeter in one pattern</h4><p>Some characters are cycles of 3, 5, 6 or 7 steps running across the whole loop: they drift against the bar and start again with the loop, so the longer the pattern, the longer the drift. Euclidean rhythms spread a few hits as evenly as they can.</p></div>
-  </div>
+  <h3>Shift + pad: a generated part</h3>
+  <p><b>Shift + a drum pad</b> writes a new part for that sound over the whole pattern, in techno style: the pad's name says what the sound is (kick, snare, hi-hat…), and each sound has its own characters, from four on the floor to Euclidean rhythms. <b>The harder you hit, the busier and louder.</b> Sounds of one family (two kicks, a snare and a clap…) never land on the same step, across your drum tracks too. Every press is a new draw; Live's Undo (Shift + Record Arm) brings the last one back. How it works, with the odds behind it: <a href="#generated">On the fly pattern generation</a>.</p>
   <h3>Views (right column)</h3>
   <table>
     <tr><th>Button</th><th>View</th></tr>
@@ -890,11 +934,7 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
   <div class="note"><strong>Never lose a note</strong>When the sequencer switches to a clip whose notes are all off the rows shown (a bass line two octaves down, say), the rows move to them. ▲ ▼ light white while notes are hidden above or below. Notes outside the scale have no row while Scale mode is on: Live's status bar tells you how many, and tapping the selected scale again shows everything (chromatic).</div>
   <div class="note"><strong>Changes on the beat</strong>Changing the loop while the clip plays takes effect at the <b>end of the page that's playing</b>, not after the whole old loop.</div>
   <h4>Shift + page: a bass line or a melody</h4>
-  <p>With <code>'bass'</code> or <code>'melody'</code> in <code>GENERATORS</code> (see <a href="#customise">Make it yours</a>), Shift + a page pad writes a new phrase on that page, on the rows shown, in key. The root rules the bar's first step and the beats; the fifth, third and seventh come in on the off-beats and weak 16ths; after any other note, the root gets likelier again. A bar repeats its first half only sometimes. Hit harder for more notes, more pitches and louder accents.</p>
-  <div class="cards pairs">
-    <div class="card"><h4>Bass</h4><p>Hypnotic first, and busier the harder you hit: rolling 16ths most often, driving lines and off-beats, then 3-3-2, and now and then syncopated, dub or a cycle drifting against the bar. Few notes, mostly the root. Always in the bass register: from C1 up, the grid moving down to show it. 2 to 5 notes, rarely on the beats, where a techno kick plays.</p></div>
-    <div class="card"><h4>Melody</h4><p>Cycles (the notes turn in a cycle of their own, so the phrase keeps shifting), sparse, syncopated, a shift register (a short loop that changes a step now and then), and stabs (chords on the root, fourth and fifth, so a minor key stays minor).</p></div>
-  </div>
+  <p>With <code>'bass'</code> or <code>'melody'</code> in <code>GENERATORS</code> (see <a href="#customise">Make it yours</a>), Shift + a page pad writes a new phrase on that page, on the rows shown, in key. Bass lines stay hypnotic: few notes, mostly the root, off the kick's beats, always in the bass register. Melodies move more: cycles, syncopated lines, shift registers and stabs. Hit harder for more notes, more pitches and louder accents. How the rhythms and pitches are chosen: <a href="#gen-melodic">On the fly pattern generation</a>.</p>
   <h4>Randomise: hit harder for more notes</h4>
   <p>With <code>'random'</code>, Shift + a page pad replaces that page with random notes from the seven rows shown, so they stay in key and in the current octave. How hard you hit sets how many of the 8 steps get a note:</p>
   <div id="random-bars"></div>
@@ -941,8 +981,143 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
 </section>
 
 <!-- ================================================================== -->
-<section class="chapter" id="note-mode">
+<section class="chapter" id="generated">
   <div class="chapter-num">Chapter 10</div>
+  <h2>On the fly pattern generation</h2>
+  <p class="shortcut"><kbd>Shift</kbd> + drum pad · <kbd>Shift</kbd> + page pad · <kbd>Shift</kbd> + clip pad in Session mode</p>
+  <p class="intro">Hold Shift and hit a pad: Paunchpad writes a new drum part, bass line or melody that sounds like techno, not like random notes. This chapter explains how: every pattern comes from a few dice rolls, each with odds written by hand to sound good. The charts are computed from the generator's own code.</p>
+  <div class="gen-where">
+    <div><b>Drum sequencer</b><span>Shift + a drum pad: a new part for that sound, over the whole pattern</span></div>
+    <div><b>Melodic sequencer</b><span>Shift + a page pad: a bass line or a melody on that page, in key</span></div>
+    <div><b>Session mode</b><span>Shift + a clip pad: a whole new clip, drums or melodic. <a href="#session">Hold for its length</a></span></div>
+  </div>
+  <div class="note"><strong>Two controls: how hard, and how often</strong><b>How hard you hit</b> sets how busy and how loud the result is. <b>Every press rolls the dice again</b>, so tap until something grabs you. Live's Undo (Shift + Record Arm) brings back the previous pattern.</div>
+
+  <h3>Five dice rolls</h3>
+  <p>A pattern is made in five steps. Every step is random, with odds chosen so that the usual techno answer comes up most often and the unusual ones now and then.</p>
+  <div class="pipeline">
+    <div class="pipe"><span class="pipe-n">1</span><h4>What sound is it?</h4><p>The pad's name gives a role: kick, snare, hi-hat…</p></div>
+    <div class="pipe"><span class="pipe-n">2</span><h4>Pick a character</h4><p>Four on the floor, rolling, broken… weighted by how common it is and how hard you hit.</p></div>
+    <div class="pipe"><span class="pipe-n">3</span><h4>Place the notes</h4><p>The character is a map of the bar's 16 steps; notes are drawn from it.</p></div>
+    <div class="pipe"><span class="pipe-n">4</span><h4>Build a phrase</h4><p>Each later bar: the same, slightly varied, or new. The last bar changes most.</p></div>
+    <div class="pipe"><span class="pipe-n">5</span><h4>Give it feel</h4><p>Accents on the beat, ghost notes, a little chance and mutation.</p></div>
+  </div>
+  <p>Melodic patterns go through the same steps, with one more for the pitches (<a href="#gen-melodic">see below</a>). One setting in <code>Config.py</code> moves all the odds at once: <code>CREATIVITY</code> (0.8 by default). At 0 the common choices win almost every time; at 1, the rare ones come up about as often. Drums use half of it and bass lines at most 0.5, so the groove stays steady while melodies roam.</p>
+
+  <h3 id="gen-role">1 · What the pad is</h3>
+  <p>The generator reads the Drum Rack pad's name, so it works with any kit. <i>HH</i>, <i>Hihat</i>, <i>hi hat</i> and <i>Closed Hi Hat 2</i> are all hi-hats; <i>BD</i>, <i>Kick</i>, <i>Bass Drum</i> are kicks. Anything it doesn't recognise counts as percussion. Each role belongs to a <b>family</b>, and sounds of one family never land on the same step (<a href="#gen-families">see 6</a>).</p>
+  <table>
+    <tr><th>Family</th><th>Roles (and names it recognises)</th></tr>
+    <tr><td>Kick</td><td class="wrap">kick (<i>kick, bd, bass drum, kik</i>)</td></tr>
+    <tr><td>Snare</td><td class="wrap">snare (<i>snare, sd, sn</i>), clap (<i>clap, cp</i>), rimshot (<i>rim, rs, side stick</i>)</td></tr>
+    <tr><td>Hat</td><td class="wrap">closed hi-hat (<i>hat, hh, ch</i>), open hi-hat (<i>open hat, oh, ohh</i>)</td></tr>
+    <tr><td>Shaker · Cymbal · Crash</td><td class="wrap">shaker (<i>shaker, maracas, tamb</i>) · ride · crash (<i>crash, cymbal, splash</i>)</td></tr>
+    <tr><td>Percussion</td><td class="wrap">tom, conga (<i>conga, bongo</i>), cowbell, clave (<i>clave, wood block</i>), anything else</td></tr>
+  </table>
+
+  <h3 id="gen-character">2 · Picking a character</h3>
+  <p>Each role has a few <b>characters</b>, each with a weight: how often it comes up. A kick plays four on the floor most of the time; a hi-hat mostly plays off-beats. The weights are bent by two things:</p>
+  <ul>
+    <li><b>Creativity</b> flattens them: each weight is raised to the power 1 − 0.75 × creativity, so the rare characters catch up.</li>
+    <li><b>How hard you hit</b> leans towards the busy characters, and a soft hit towards the sparse ones. A character's weight is multiplied by (its notes a bar ÷ the average)<sup>2.5 × (strength − 0.5)</sup>.</li>
+  </ul>
+  <div class="figure wide">
+    <div class="fig-head"><div class="legend-title">Chance of each character, by how hard you hit</div><div class="tabs" data-chart="chars"></div></div>
+    <div id="fig-chars" class="fig-body"></div>
+    <div class="caption">Exact odds at <code>CREATIVITY = 0.8</code>. Hover a bar for its value. A hard hit makes the hi-hat's 16ths the favourite; a soft one keeps the classic off-beat.</div>
+  </div>
+  <p><b>Strength</b> is the hit's velocity on a curve: ((velocity − 1) ÷ 126)². A medium hit (velocity 64) is 0.25, velocity 90 is 0.5, the hardest hit is 1. Most of the range is gentle, and the busiest patterns need a real hit.</p>
+
+  <h3 id="gen-map">3 · Placing the notes</h3>
+  <p>A character is a <b>map of the bar's 16 steps</b>: a digit from 0 to 9 on each step, how much it wants a note. A 9 is an <b>anchor</b>: it always gets a note, first. A second map places <b>ghost notes</b>, soft and in between. How many notes a bar gets depends on how hard you hit, from the character's softest count to its hardest (up to 60% more at the very top).</p>
+  <p>Then the notes are drawn: every step gets a random key, <i>u</i><sup>1 / weight</sup> (<i>u</i> random between 0 and 1), and the steps with the highest keys win. That is weighted sampling without replacement: a step of weight 6 wins twice as often as one of weight 3, and no step is drawn twice. Creativity flattens the weights here too, and gives the steps marked 0 a small chance (2% at the default).</p>
+  <div class="figure wide">
+    <div class="fig-head"><div class="legend-title">From the map to the notes</div><div class="tabs" data-chart="freq"></div></div>
+    <div id="fig-freq" class="fig-body"></div>
+    <div class="caption">Top: the character's map, as written in the code. Middle: how often each step got a note in 20,000 bars drawn at velocity 100. Bottom: three real presses.</div>
+  </div>
+  <p>The anchors give the pattern its identity: the kick's 1, the hi-hat's off-beats. Everything else changes from press to press but keeps to the places the map allows, so each pattern is new but still sounds like that character.</p>
+
+  <h3 id="gen-hit">4 · How hard you hit</h3>
+  <p>The hit counts twice: in the character it leans to (2) and in how many notes that character gets (3). It also sets the loudness: the usual velocity goes from 85 for the softest hit to 115 for the hardest, and accents get deeper.</p>
+  <div class="figure wide">
+    <div class="legend-title">Notes a bar, on average, by velocity</div>
+    <div id="fig-curve" class="fig-body"></div>
+    <div class="caption">The whole generator run 600 times per point, 4 bars each. The kick barely changes (four on the floor is four on the floor); the hi-hat triples.</div>
+  </div>
+
+  <h3 id="gen-phrase">5 · Phrases, not loops</h3>
+  <p>Over several bars the first bar is the theme. Each later bar is <b>the same</b>, <b>varied</b> (one note moved, added or dropped, never an anchor; an added note is three times likelier in the last part of the bar, a push into the next one) or <b>new</b>. The last bar of the loop changes most, so it ends like a phrase. Ghost notes are drawn again in a varied bar.</p>
+  <div class="figure wide">
+    <div class="legend-title">What each bar after the first becomes</div>
+    <div id="fig-phrase" class="fig-body"></div>
+    <div class="caption">A new bar comes up 0.12 × (0.5 + creativity) of the time in the middle of a loop, 0.3 × (0.5 + creativity) on its last bar.</div>
+  </div>
+
+  <h3 id="gen-families">6 · Sounds that share the bar</h3>
+  <p>Before writing a sound, the generator looks at the steps its family already has, <b>in every drum track</b>: the 808's kick keeps off the 909's. Those steps are blocked, and it picks a character whose places are mostly free (up to six tries for one at least 60% free). With the snare on the backbeat, the clap does something else instead of filling the gaps. In Session mode a new drum clip gets 2 to 4 sounds (more the harder you hit): a kick, then a hi-hat and a snare or clap, then one extra. If another track already plays a kick, the new kit leaves it out.</p>
+  <div class="figure wide">
+    <div class="legend-title">One real kit, two bars, written sound by sound</div>
+    <div id="fig-kit" class="fig-body"></div>
+    <div class="caption">Velocity 105. Big squares are notes, their shade the velocity; small squares are ghost notes or notes with a chance below 100%. The snare and the clap never share a step.</div>
+  </div>
+
+  <h3 id="gen-poly">7 · Polymeter: cycles and Euclidean rhythms</h3>
+  <p>Some characters are computed instead of mapped. A <b>cycle</b> hits every 3, 5, 6 or 7 steps across the whole loop: it drifts against the bar and lines up again only when the loop restarts, so the longer the loop, the longer the drift. Harder hits pick the shorter cycles. A <b>Euclidean</b> rhythm spreads a few hits as evenly as possible over the bar (Bjorklund's algorithm, the root of many traditional rhythms), turned to start anywhere.</p>
+  <div class="figure wide">
+    <div class="legend-title">Two computed rhythms, two bars</div>
+    <div id="fig-poly" class="fig-body"></div>
+  </div>
+  <div class="cards pairs">
+    <div class="card"><h4>Other computed characters</h4><p><b>Fill</b> (toms): the end of the last bar, busier towards the bar line, louder as it goes, not every time round. <b>Crash</b>: one note on the loop's first step, with a 25% chance each time round.</p></div>
+    <div class="card"><h4>Polymeter in a whole clip</h4><p>In Session mode, a double press gives a clip of 3, 5, 6, 7 or 12 beats: the whole clip drifts against the bar. See <a href="#session">Session mode</a>.</p></div>
+  </div>
+
+  <h3 id="gen-feel">8 · Feel: accents, ghosts, chance</h3>
+  <p>Every note's velocity starts from the usual velocity for the hit and moves by its place in the beat. Each family has its own accents on the four 16ths of a beat; the most they move a note is 22%, less on a soft hit.</p>
+  <div class="figure wide">
+    <div class="legend-title">Accents on the four 16ths of a beat</div>
+    <div id="fig-accents" class="fig-body"></div>
+    <div class="caption">Up = louder, down = softer. Hi-hats peak on the off-beat, the "tss" of techno. Kicks and crashes stay even.</div>
+  </div>
+  <div class="cards">
+    <div class="card"><h4>Ghost notes</h4><p>40 to 60% of the usual velocity, with mutation (a little softer at random). Three in four play every time; the others have a 75% or 87.5% chance.</p></div>
+    <div class="card"><h4>A loose hand</h4><p>Hi-hats, shakers, cymbals and percussion get mutation on the weak 16ths: up to 6 softer on a soft hit, 24 on a hard one.</p></div>
+    <div class="card"><h4>Predictable</h4><p>Notes play every time. Only a few in unusual places (a weight below 6) get a chance, 75% or 87.5%: about 12% of them at the default creativity.</p></div>
+  </div>
+
+  <h3 id="gen-melodic">9 · Bass lines and melodies</h3>
+  <p>The rhythm comes from the same machinery: characters, maps, phrases. Then the pitches. With <code>'bass'</code> or <code>'melody'</code> in <code>GENERATORS</code> (see <a href="#customise">Make it yours</a>), the rows shown are the scale; the generator first picks a <b>palette</b>, the few notes the pattern will use, then a note for each step.</p>
+  <div class="cards pairs">
+    <div class="card"><h4>Bass: hypnotic</h4><p>The root (the lowest one shown) and 1 to 3 more notes. Rolling 16ths most often, driving lines and off-beats, then 3-3-2, and now and then syncopated, dub or a cycle; harder hits lean further to the busy ones. The beats are where the techno kick plays: they weigh at most 1 in every bass map, and a note on a beat stays only one time in four. Always in the bass register, from C1 up.</p></div>
+    <div class="card"><h4>Melody: it moves</h4><p>The root and 2 to 5 more notes. <b>Cycles</b> whose notes turn in a cycle of their own, so the phrase keeps shifting. <b>Syncopated</b> and <b>sparse</b> lines. A <b>shift register</b>: a short loop of notes and rests that changes a step now and then. <b>Stabs</b>: chords on the root, fourth and fifth, all minor in a minor key. Small steps are likelier than leaps.</p></div>
+  </div>
+  <p>Each note is drawn from a table of <b>scale degree × the step's place</b>: the bar's first step, a beat, an off-beat (the "and") or a weak 16th. The root rules the strong steps; the fifth, third and seventh come in on the weak ones. After any other note, the root is 2.8 times likelier in a bass line (1.8 in a melody), so lines keep coming home. In a melody the third gives the colour (minor or major) but never outweighs the root: weighing third, fifth and seventh like the root made melodies sound like the relative major.</p>
+  <div class="figure wide">
+    <div class="fig-head"><div class="legend-title">Chance of each scale degree, by the step's place</div><div class="tabs" data-chart="pitch"></div></div>
+    <div id="fig-pitch" class="fig-body"></div>
+    <div class="caption">Each column adds up to 100%, before the palette narrows the choice. A phrase's first note, after a rest of 3 steps or more, counts as one place stronger.</div>
+  </div>
+  <div class="figure wide">
+    <div class="fig-head"><div class="legend-title">Real results, two bars in D minor</div><div class="tabs" data-chart="roll"></div></div>
+    <div id="fig-roll" class="fig-body"></div>
+    <div class="caption">Velocity 100. Root rows highlighted; a note's shade is its velocity.</div>
+  </div>
+  <p><code>'wild'</code> keeps the melody's rhythms but takes any row shown, with no pull to the root, except on the bar's first step, so you still hear the key. <code>'random'</code> is the old behaviour: random notes, more the harder you hit (<a href="#melodic">see the melodic sequencer</a>).</p>
+
+  <h3>Make it yours</h3>
+  <table>
+    <tr><th>Setting</th><th>Where</th><th>What it does</th></tr>
+    <tr><td><code>CREATIVITY</code></td><td><code>Config.py</code></td><td class="wrap">0 = the usual patterns … 1 = the unusual ones as often, and notes in stranger places. Default 0.8</td></tr>
+    <tr><td><code>GENERATORS</code></td><td><code>Config.py</code></td><td class="wrap">Per sequencer: <code>'smart'</code> drums; <code>'bass'</code>, <code>'melody'</code>, <code>'wild'</code>, <code>'random'</code> for melodic; <code>None</code> = Shift + pad only selects</td></tr>
+    <tr><td><code>TRACK_GENERATORS</code></td><td><code>Config.py</code></td><td class="wrap">Tracks without a sequencer (Session mode): a track name or number → <code>'bass'</code>, <code>'melody'</code>, <code>'wild'</code> or <code>None</code>. By default a track named bass, sub, acid or 303 gets bass lines</td></tr>
+    <tr><td>Maps and weights</td><td><code>Generator.py</code></td><td class="wrap">Every character is one line: four groups of four digits, one digit per 16th. Edit them to change how things sound</td></tr>
+  </table>
+</section>
+
+<!-- ================================================================== -->
+<section class="chapter" id="note-mode">
+  <div class="chapter-num">Chapter 11</div>
   <h2>Note mode</h2>
   <p class="shortcut">Open with <kbd>Shift</kbd> + <kbd>Note</kbd> · settings: <kbd>Shift</kbd> + <kbd>Note</kbd> again · leave with <kbd>Session</kbd></p>
   <p class="intro">The grid becomes an instrument for the <b>selected track</b> in Live, as in the Launchpad Pro MK3's Note mode. The track gets Live's hidden arm while you play, so select another track to play that one instead.</p>
@@ -998,7 +1173,7 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
 
 <!-- ================================================================== -->
 <section class="chapter" id="custom-mode">
-  <div class="chapter-num">Chapter 11</div>
+  <div class="chapter-num">Chapter 12</div>
   <h2>Custom mode</h2>
   <p class="shortcut">Open with <kbd>Shift</kbd> + <kbd>Custom</kbd> · leave with <kbd>Session</kbd> or any bottom-row button</p>
   <p class="intro">The 64 pads become sliders, each holding a value from 0 to 127 that its brightness shows. Link a pad to any control in Live and it becomes that control: moving the pad moves the knob, and moving the knob lights the pad.</p>
@@ -1043,7 +1218,7 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
 
 <!-- ================================================================== -->
 <section class="chapter" id="lfo-mode">
-  <div class="chapter-num">Chapter 12</div>
+  <div class="chapter-num">Chapter 13</div>
   <h2>LFO mode</h2>
   <p class="shortcut">Open with <kbd>Shift</kbd> + <kbd>Sequencer</kbd> · leave with <kbd>Session</kbd> or any top-row button</p>
   <p class="intro">The Custom mode's 64 pads, but each one is a slow <b>LFO</b>: a wave (a sine, or one of seven other shapes) that gently moves the Live control it's linked to, around where you left it. Link a pad the same way (click a control in Live, then hold <kbd>Quantise</kbd> + pad), and play depth and rate with all the same gestures as the sliders.</p>
@@ -1103,7 +1278,7 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
 
 <!-- ================================================================== -->
 <section class="chapter" id="tracks">
-  <div class="chapter-num">Chapter 13</div>
+  <div class="chapter-num">Chapter 14</div>
   <h2>Tracks, clips &amp; saving</h2>
   <p class="intro">Each of the five sequencers keeps its own track, so you can have drums and melodies on the go and switch between them freely.</p>
   <div class="cards pairs">
@@ -1116,7 +1291,7 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
 
 <!-- ================================================================== -->
 <section class="chapter" id="troubleshooting">
-  <div class="chapter-num">Chapter 14</div>
+  <div class="chapter-num">Chapter 15</div>
   <h2>Troubleshooting</h2>
   <table>
     <tr><th>Symptom</th><th>What to do</th></tr>
@@ -1132,7 +1307,7 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
 
 <!-- ================================================================== -->
 <section class="chapter" id="about">
-  <div class="chapter-num">Chapter 15</div>
+  <div class="chapter-num">Chapter 16</div>
   <h2>About the creator</h2>
   <p class="intro">Paunchpad was built by <b>Pablo Arias Sarah</b>, a music maker, researcher and techno producer based in Grenoble, France.</p>
   <p><b>Music.</b> I used to make and play music as <b>Mlle de Salignac</b>: analog techno, improvised live on machines, on an original Launchpad running the Launchpad95 scripts. It came out on <b>ARTR</b>, my independent record label in Paris, which released music and filmed live sets: my first EP, <i>Foreword</i>, was ARTR01, and my second, <i>Childhood</i>, ARTR02. We stopped ARTR many years ago, and I took a break from music. <b>Now I'm coming back</b>, and Paunchpad is part of that comeback: the instrument I wanted for playing live again.</p>
@@ -1423,6 +1598,285 @@ launchpad('lp-note-settings', {
   const mark = document.getElementById('brandMark');
   ['#ff4d8d', '#7b61ff', '#35d45a', '#ffd60a', '#ff8a00', '#2f6bff', '#b04dff', '#19e9ff', '#ff3b30']
     .forEach(c => { const i = document.createElement('i'); i.style.background = c; mark.appendChild(i); });
+})();
+
+// ---- Generated patterns: charts -----------------------------------------
+// GEN is computed from Generator.py (exact odds, Monte Carlo frequencies and
+// real presses), at CREATIVITY = 0.8.
+const GEN = {"chars":{"kick":{"40":[["four on the floor",0.4429],["rolling",0.1535],["broken",0.1436],["half time",0.1519],["tresillo",0.1081]],"90":[["four on the floor",0.4145],["rolling",0.192],["broken",0.157],["half time",0.1183],["tresillo",0.1182]],"127":[["four on the floor",0.3708],["rolling",0.2463],["broken",0.1704],["half time",0.0842],["tresillo",0.1283]]},"closed_hat":{"40":[["off-beat",0.3423],["off-beat pickup",0.1857],["sixteenths",0.1038],["eighths",0.0933],["gallop",0.0644],["syncopated",0.0597],["euclidean",0.037],["cycle",0.1138]],"90":[["off-beat",0.265],["off-beat pickup",0.1852],["sixteenths",0.185],["eighths",0.114],["gallop",0.0858],["syncopated",0.0529],["euclidean",0.0452],["cycle",0.067]],"127":[["off-beat",0.1658],["off-beat pickup",0.1587],["sixteenths",0.3258],["eighths",0.1256],["gallop",0.1054],["syncopated",0.0391],["euclidean",0.0498],["cycle",0.0298]]},"snare":{"40":[["backbeat",0.1871],["late",0.16],["one drop",0.2005],["broken",0.1331],["roll",0.1088],["off-beat",0.1119],["euclidean",0.0985]],"90":[["backbeat",0.1855],["late",0.1587],["one drop",0.1588],["broken",0.1586],["roll",0.1297],["off-beat",0.111],["euclidean",0.0977]],"127":[["backbeat",0.1792],["late",0.1533],["one drop",0.116],["broken",0.1925],["roll",0.1574],["off-beat",0.1072],["euclidean",0.0944]]}},"bass":{"40":[["rolling",0.2444],["driving",0.131],["off-beat",0.201],["3-3-2",0.1488],["syncopated",0.0923],["dub",0.0848],["cycle",0.0977]],"90":[["rolling",0.2869],["driving",0.1979],["off-beat",0.1722],["3-3-2",0.1357],["syncopated",0.0742],["dub",0.0601],["cycle",0.0729]],"127":[["rolling",0.3212],["driving",0.303],["off-beat",0.1303],["3-3-2",0.1111],["syncopated",0.0519],["dub",0.036],["cycle",0.0464]]},"freq":{"kick broken":{"map":[9,0,0,2,0,0,6,4,5,0,6,3,3,0,5,0],"ghostmap":[0,0,1,0,0,1,0,0,0,0,0,1,0,1,0,2],"main":[1.0,0.022,0.023,0.3,0.022,0.021,0.573,0.47,0.527,0.022,0.576,0.388,0.387,0.02,0.523,0.022],"ghost":[0.0,0.029,0.254,0.022,0.028,0.248,0.012,0.016,0.015,0.031,0.014,0.151,0.017,0.258,0.015,0.398],"samples":[[[0,3,6,10,12],[8,9]],[[0,3,7,12,14],[5]],[[0,3,7,10,11],[14]]]},"hat off-beat pickup":{"map":[0,0,9,7,0,0,9,7,0,0,9,7,0,0,9,8],"ghostmap":[0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0],"main":[0.041,0.038,1.0,0.89,0.04,0.039,1.0,0.888,0.041,0.043,1.0,0.892,0.042,0.039,1.0,0.908],"ghost":[0.016,0.17,0.0,0.002,0.019,0.168,0.0,0.002,0.019,0.169,0.0,0.002,0.018,0.168,0.0,0.002],"samples":[[[2,3,6,7,9,10,14,15],[11]],[[2,3,6,7,10,11,14,15],[5]],[[2,3,6,7,10,11,14,15],[]]]},"snare late":{"map":[0,0,0,0,3,0,0,4,0,0,5,0,6,3,0,4],"ghostmap":[0,0,0,0,0,0,1,0,0,1,0,0,0,0,1,0],"main":[0.018,0.018,0.018,0.018,0.338,0.018,0.02,0.409,0.018,0.018,0.456,0.019,0.51,0.335,0.018,0.403],"ghost":[0.044,0.044,0.044,0.043,0.027,0.046,0.355,0.025,0.045,0.355,0.023,0.041,0.02,0.029,0.352,0.027],"samples":[[[4,10,12],[6,14]],[[7,12,13],[6]],[[3,7],[6]]]}},"curve":{"kick":[[1,4.21],[7,4.08],[13,4.15],[19,4.03],[25,4.14],[31,4.24],[37,4.38],[43,4.42],[49,4.38],[55,4.56],[61,4.74],[67,4.89],[73,4.95],[79,5.17],[85,5.43],[91,5.74],[97,6.09],[103,6.46],[109,7.05],[115,7.5],[121,8.17],[127,8.81]],"closed_hat":[[1,5.72],[7,5.77],[13,5.6],[19,5.83],[25,5.9],[31,6.01],[37,6.13],[43,6.32],[49,6.43],[55,6.4],[61,6.75],[67,7.22],[73,7.64],[79,7.97],[85,8.22],[91,9.08],[97,9.88],[103,10.09],[109,11.08],[115,11.6],[121,11.87],[127,12.14]],"snare":[[1,2.01],[7,2.01],[13,2.01],[19,2.03],[25,2.15],[31,2.17],[37,2.29],[43,2.35],[49,2.42],[55,2.6],[61,2.71],[67,2.83],[73,3.07],[79,3.33],[85,3.68],[91,4.02],[97,4.39],[103,4.91],[109,5.56],[115,6.32],[121,7.07],[127,8.0]]},"kit":[{"name":"Kick","what":"four on the floor","notes":[[0,106.0,1.0],[4,106.0,1.0],[8,105.0,1.0],[12,108.0,1.0],[14,57.0,1.0],[15,63.0,0.875],[16,109.0,1.0],[20,105.0,1.0],[24,107.0,1.0],[26,57.0,0.875],[28,102.0,1.0],[31,43.0,1.0]]},{"name":"Snare","what":"backbeat","notes":[[4,103.0,1.0],[12,107.0,1.0],[13,57.0,1.0],[14,47.0,0.875],[20,107.0,1.0],[23,45.0,1.0],[28,105.0,1.0],[29,43.0,1.0],[30,63.0,0.875]]},{"name":"Clap","what":"off-beat","notes":[[5,103.0,1.0],[6,105.0,1.0],[11,63.0,1.0],[19,55.0,1.0],[22,107.0,1.0],[26,102.0,1.0]]},{"name":"Closed hat","what":"eighths","notes":[[0,102.0,1.0],[2,121.0,1.0],[4,100.0,1.0],[5,62.0,1.0],[6,122.0,1.0],[8,98.0,1.0],[10,126.0,1.0],[12,100.0,1.0],[13,61.0,0.875],[14,125.0,1.0],[16,102.0,1.0],[18,127.0,1.0],[20,99.0,1.0],[21,62.0,0.75],[22,125.0,1.0],[23,60.0,1.0],[24,100.0,1.0],[26,124.0,1.0],[28,101.0,1.0],[30,124.0,1.0],[31,96.0,1.0]]},{"name":"Open hat","what":"syncopated","notes":[[15,93.0,1.0]]},{"name":"Conga","what":"tresillo","notes":[[0,109.0,1.0],[3,97.0,1.0],[5,49.0,1.0],[6,109.0,1.0],[8,109.0,1.0],[11,97.0,1.0],[13,47.0,1.0],[14,106.0,1.0],[16,107.0,1.0],[19,97.0,1.0],[22,108.0,1.0],[23,58.0,1.0],[24,110.0,1.0],[27,102.0,1.0],[29,94.0,1.0],[30,107.0,1.0],[31,46.0,1.0]]}],"pitch":{"degrees":["root","second","third","fourth","fifth","sixth","seventh"],"tables":{"bass":{"bar":[0.826,0.004,0.058,0.008,0.083,0.004,0.017],"beat":[0.574,0.016,0.131,0.033,0.164,0.016,0.066],"and":[0.382,0.038,0.176,0.061,0.198,0.031,0.115],"weak":[0.263,0.075,0.195,0.075,0.195,0.045,0.15],"weak, after another note":[0.5,0.051,0.133,0.051,0.133,0.031,0.102]},"melody":{"bar":[0.469,0.042,0.156,0.052,0.208,0.031,0.042],"beat":[0.345,0.069,0.172,0.069,0.23,0.046,0.069],"and":[0.223,0.112,0.168,0.112,0.196,0.078,0.112],"weak":[0.171,0.143,0.171,0.114,0.171,0.103,0.126],"weak, after another note":[0.271,0.126,0.151,0.101,0.151,0.09,0.111]}}},"mel":{"bass rolling":{"what":"rolling","pitches":[38,40,41,43,45,46,48,50],"notes":[[2,38,1,98.0],[3,48,1,114.0],[5,38,1,94.0],[6,38,1,115.0],[7,40,1,96.0],[10,38,1,98.0],[11,48,1,114.0],[13,38,1,94.0],[14,38,1,115.0],[15,40,1,96.0],[18,38,1,98.0],[19,48,1,114.0],[21,40,1,94.0],[22,38,1,115.0],[23,40,1,96.0],[26,48,1,98.0],[27,48,1,114.0],[29,38,1,94.0],[30,38,1,115.0],[31,40,1,96.0]]},"bass 3-3-2":{"what":"3-3-2","pitches":[38,40,41,43,45,46,48,50],"notes":[[2,48,1,98.0],[3,38,3,116.0],[6,38,3,118.0],[11,48,1,115.0],[14,38,1,117.0],[18,48,1,98.0],[19,38,3,116.0],[22,38,3,118.0],[27,48,1,115.0],[30,38,1,117.0]]},"melody syncopated":{"what":"syncopated","pitches":[62,64,65,67,69,70,72,74],"notes":[[0,62,2,109.0],[2,62,1,54.0],[7,62,1,95.0],[10,65,1,101.0],[12,69,1,107.0],[15,64,1,99.0],[16,62,2,109.0],[18,62,1,54.0],[23,74,1,95.0],[26,69,1,101.0],[28,69,1,107.0],[31,69,1,99.0]]},"melody cycle":{"what":"cycle","pitches":[62,64,65,67,69,70,72,74],"notes":[[3,62,1,99.0],[8,65,1,105.0],[13,62,1,94.0],[18,62,1,101.0],[23,65,1,94.0],[28,62,1,107.0]]},"melody shift register":{"what":"shift register","pitches":[62,64,65,67,69,70,72,74],"notes":[[0,70,1,112.0],[4,70,1,109.0],[8,70,1,109.0],[12,70,1,110.0],[16,70,1,116.0],[20,70,1,104.0],[21,69,1,95.0],[24,70,1,109.0],[25,69,1,95.0],[28,70,1,109.0],[29,69,1,93.0]]},"melody stabs":{"what":"stabs","pitches":[62,64,65,67,69,70,72,74],"notes":[[5,69,1,99.0],[5,72,1,91.0],[10,62,2,107.0],[10,65,2,99.0],[10,69,2,99.0],[26,62,2,103.0],[26,65,2,95.0],[26,69,2,95.0],[30,62,1,108.0],[30,65,1,100.0],[30,69,1,100.0]]}},"odd":{"drum":[[3,35],[6,20],[5,15],[7,15],[12,15]],"drum without kick":[[3,30],[6,15],[5,12],[7,12],[12,12],[3.5,8],[2.5,6],[1.5,5]],"melodic":[[3,25],[7,15],[6,15],[3.5,12],[5,10],[2.5,8],[12,15]]},"accents":{"kick":[0.0,0.0,0.0,0.0],"snare":[0.0,-0.3,0.0,-0.3],"hat":[-0.3,-0.8,1.0,-0.5],"shaker":[0.6,-0.8,0.3,-0.5],"cymbal":[0.5,-0.5,0.5,-0.5],"crash":[0.0,0.0,0.0,0.0],"perc":[0.3,-0.5,0.2,-0.3]}};
+(function () {
+  const NS = 'http://www.w3.org/2000/svg';
+  function S(tag, attrs, parent, text) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function tip(node, text) { S('title', {}, node, text); return node; }
+  function svg(id, w, h) {
+    const root = document.getElementById(id);
+    root.textContent = '';
+    return S('svg', { viewBox: '0 0 ' + w + ' ' + h, role: 'img' }, root);
+  }
+  function legend(id, items) {
+    const box = el('div', 'chart-legend');
+    items.forEach(([color, label, opacity]) => {
+      const s = el('span'); const i = el('i');
+      i.style.background = color; if (opacity != null) i.style.opacity = opacity;
+      s.appendChild(i); s.appendChild(document.createTextNode(label)); box.appendChild(s);
+    });
+    document.getElementById(id).appendChild(box);
+  }
+  function tabs(name, options, render) {
+    const box = document.querySelector('.tabs[data-chart="' + name + '"]');
+    box.setAttribute('role', 'tablist');
+    const buttons = options.map(([key, label], i) => {
+      const b = el('button', null, label);
+      b.type = 'button'; b.setAttribute('role', 'tab');
+      b.addEventListener('click', () => {
+        buttons.forEach(x => x.setAttribute('aria-selected', 'false'));
+        b.setAttribute('aria-selected', 'true');
+        render(key);
+      });
+      box.appendChild(b);
+      return b;
+    });
+    buttons[0].click();
+  }
+  const pct = v => (v * 100 < 1 && v > 0 ? '<1' : Math.round(v * 100)) + '%';
+
+  // 1 · Characters: three bars a row (soft, medium, hard hit).
+  const HITS = [['40', 'velocity 40 (soft)', .35], ['90', 'velocity 90', .65], ['127', 'velocity 127 (hardest)', 1]];
+  tabs('chars', [['kick', 'Kick'], ['closed_hat', 'Hi-hat'], ['snare', 'Snare'], ['bass', 'Bass line']], key => {
+    const data = key === 'bass' ? GEN.bass : GEN.chars[key];
+    const names = data['40'].map(x => x[0]);
+    const max = Math.max(...HITS.map(([h]) => Math.max(...data[h].map(x => x[1]))));
+    const L = 150, W = 860, barH = 9, gap = 2, rowH = 3 * (barH + gap) + 12, top = 6;
+    const h = top + names.length * rowH + 18;
+    const g = svg('fig-chars', W, h);
+    const plot = W - L - 60;
+    [0, .1, .2, .3, .4, .5].filter(v => v <= max + .05).forEach(v => {
+      const x = L + plot * v / (max * 1.05);
+      S('line', { x1: x, x2: x, y1: top, y2: h - 18, class: 'grid' }, g);
+      S('text', { x, y: h - 4, 'text-anchor': 'middle' }, g, Math.round(v * 100) + '%');
+    });
+    names.forEach((name, r) => {
+      const y0 = top + r * rowH;
+      S('text', { x: L - 12, y: y0 + rowH / 2 - 2, 'text-anchor': 'end', class: 'ink' }, g, name);
+      HITS.forEach(([hit, label, op], i) => {
+        const v = data[hit][r][1], y = y0 + i * (barH + gap);
+        const w = Math.max(2, plot * v / (max * 1.05));
+        tip(S('rect', { x: L, y, width: w, height: barH, rx: 3, fill: 'var(--c2)', 'fill-opacity': op, class: 'hit' }, g),
+          name + ', ' + label + ': ' + pct(v));
+        if (i === 2 || v === Math.max(...HITS.map(([hh]) => data[hh][r][1])))
+          S('text', { x: L + w + 6, y: y + barH - 1, style: 'font-size:11px' }, g, pct(v));
+      });
+    });
+    legend('fig-chars', HITS.map(([, label, op]) => ['var(--c2)', label, op]));
+  });
+
+  // 2 · Map -> frequency -> three presses.
+  const FREQ = [['kick broken', 'Kick “broken”'], ['hat off-beat pickup', 'Hi-hat “off-beat pickup”'], ['snare late', 'Snare “late”']];
+  tabs('freq', FREQ, key => {
+    const d = GEN.freq[key];
+    const L = 120, W = 860, cw = (W - L - 10) / 16, g = svg('fig-freq', W, 400);
+    const col = i => L + i * cw + (Math.floor(i / 4)) * 0;
+    // Row 1: the map.
+    S('text', { x: L - 12, y: 30, 'text-anchor': 'end', class: 'ink' }, g, 'Map (0–9)');
+    S('text', { x: L - 12, y: 46, 'text-anchor': 'end', style: 'font-size:11px' }, g, 'ghost map');
+    for (let i = 0; i < 16; i++) {
+      const w = d.map[i], x = col(i) + 2;
+      tip(S('rect', { x, y: 12, width: cw - 4, height: 26, rx: 5, fill: w ? 'var(--c1)' : 'var(--surface-2)', 'fill-opacity': w ? .15 + .85 * w / 9 : 1 }, g),
+        'Step ' + (i + 1) + ': weight ' + w + (w === 9 ? ' (anchor: always first)' : ''));
+      S('text', { x: x + (cw - 4) / 2, y: 30, 'text-anchor': 'middle', class: w >= 6 ? 'on-dark' : 'ink' }, g, w);
+      const gw = d.ghostmap ? d.ghostmap[i] : 0;
+      S('text', { x: x + (cw - 4) / 2, y: 52, 'text-anchor': 'middle', style: 'font-size:11px' }, g, d.ghostmap ? gw : '–');
+    }
+    // Row 2: observed frequency.
+    const y0 = 80, ph = 150, base = y0 + ph;
+    S('text', { x: L - 40, y: y0 + 102, 'text-anchor': 'end', class: 'ink' }, g, 'Chance of');
+    S('text', { x: L - 40, y: y0 + 118, 'text-anchor': 'end', class: 'ink' }, g, 'a note');
+    [0, .5, 1].forEach(v => {
+      const y = base - ph * v;
+      S('line', { x1: L, x2: W - 10, y1: y, y2: y, class: 'grid' }, g);
+      S('text', { x: L - 6, y: y + 4, 'text-anchor': 'end', style: 'font-size:10.5px' }, g, Math.round(v * 100) + '%');
+    });
+    for (let i = 0; i < 16; i++) {
+      const x = col(i) + cw * .22, w = cw * .56, m = d.main[i], gh = d.ghost[i];
+      const hm = ph * m, hg = ph * gh;
+      tip(S('rect', { x, y: base - hm, width: w, height: Math.max(1, hm), rx: 3, fill: 'var(--c1)', class: 'hit' }, g),
+        'Step ' + (i + 1) + ': a note ' + pct(m) + ' of the time');
+      if (gh > .005) tip(S('rect', { x, y: base - hm - hg - 2, width: w, height: Math.max(1, hg), rx: 3, fill: 'var(--c1)', 'fill-opacity': .4, class: 'hit' }, g),
+        'Step ' + (i + 1) + ': a ghost note ' + pct(gh) + ' of the time');
+      if (m >= .25) S('text', { x: x + w / 2, y: base - hm - (gh > .005 ? hg + 6 : 4), 'text-anchor': 'middle', style: 'font-size:10.5px' }, g, pct(m));
+      S('text', { x: col(i) + cw / 2, y: base + 16, 'text-anchor': 'middle', class: i % 4 ? '' : 'ink', style: 'font-size:11px' }, g, i % 4 ? (['', 'e', '&', 'a'][i % 4]) : (i / 4 + 1));
+    }
+    // Row 3: three presses.
+    d.samples.forEach(([main, ghosts], r) => {
+      const y = base + 34 + r * 34;
+      S('text', { x: L - 12, y: y + 17, 'text-anchor': 'end' }, g, 'Press ' + (r + 1));
+      for (let i = 0; i < 16; i++) {
+        const x = col(i) + 2, on = main.includes(i), gh = ghosts.includes(i);
+        if (on) S('rect', { x, y: y + 2, width: cw - 4, height: 24, rx: 5, fill: 'var(--c1)' }, g);
+        else if (gh) S('rect', { x: x + (cw - 4) / 2 - 7, y: y + 7, width: 14, height: 14, rx: 3, fill: 'var(--c1)', 'fill-opacity': .45 }, g);
+        else S('rect', { x, y: y + 2, width: cw - 4, height: 24, rx: 5, class: 'cell-off' }, g);
+      }
+    });
+    for (let b = 1; b < 4; b++) S('line', { x1: col(b * 4) - 1, x2: col(b * 4) - 1, y1: 8, y2: 396, class: 'axis' }, g);
+    legend('fig-freq', [['var(--c1)', 'note'], ['var(--c1)', 'ghost note', .4]]);
+  });
+
+  // 3 · Notes a bar by velocity.
+  (function () {
+    const W = 860, H = 280, L = 44, R = 110, T = 14, B = 34, g = svg('fig-curve', W, H);
+    const series = [['closed_hat', 'Hi-hat', 'var(--c2)'], ['snare', 'Snare', 'var(--c3)'], ['kick', 'Kick', 'var(--c1)']];
+    const ymax = 14, X = v => L + (W - L - R) * (v - 1) / 126, Y = v => T + (H - T - B) * (1 - v / ymax);
+    for (let v = 0; v <= ymax; v += 2) {
+      S('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), class: 'grid' }, g);
+      S('text', { x: L - 8, y: Y(v) + 4, 'text-anchor': 'end' }, g, v);
+    }
+    [1, 32, 64, 90, 127].forEach(v => S('text', { x: X(v), y: H - 12, 'text-anchor': 'middle' }, g, v));
+    S('text', { x: (L + W - R) / 2, y: H, 'text-anchor': 'middle', style: 'font-size:11px' }, g, 'velocity of the hit');
+    series.forEach(([key, label, color]) => {
+      const pts = GEN.curve[key];
+      S('path', { d: pts.map((p, i) => (i ? 'L' : 'M') + X(p[0]) + ' ' + Y(p[1])).join(' '), fill: 'none', stroke: color, 'stroke-width': 2, 'stroke-linejoin': 'round' }, g);
+      pts.forEach(p => tip(S('circle', { cx: X(p[0]), cy: Y(p[1]), r: 7, fill: 'transparent' }, g), label + ', velocity ' + p[0] + ': ' + p[1] + ' notes a bar'));
+      const last = pts[pts.length - 1];
+      S('circle', { cx: X(last[0]), cy: Y(last[1]), r: 4, fill: color, stroke: 'var(--surface)', 'stroke-width': 2 }, g);
+      S('text', { x: X(last[0]) + 10, y: Y(last[1]) + 4, class: 'ink' }, g, label + ' ' + last[1]);
+    });
+    legend('fig-curve', series.map(([, label, color]) => [color, label]));
+  })();
+
+  // 5 · Phrase plan: same / varied / new.
+  (function () {
+    const rows = [['Drums', .4], ['Bass line', .5], ['Melody', .8]];
+    const W = 860, L = 170, rowH = 26, gap = 10, H = rows.length * 2 * (rowH + 4) + rows.length * gap + 4, g = svg('fig-phrase', W, H);
+    const cols = [['same', 'var(--c-neutral)'], ['varied', 'var(--c2)'], ['new', 'var(--c1)']];
+    let y = 2;
+    rows.forEach(([name, c]) => {
+      [['middle bar', false], ['last bar', true]].forEach(([where, last], j) => {
+        const fresh = (last ? .3 : .12) * (.5 + c), varied = last ? .5 : .25, parts = [1 - fresh - varied, varied, fresh];
+        S('text', { x: L - 12, y: y + 17, 'text-anchor': 'end', class: j ? '' : 'ink' }, g, j ? where : name + ' · ' + where);
+        let x = L;
+        parts.forEach((p, k) => {
+          const w = (W - L - 10) * p;
+          tip(S('rect', { x: x + (k ? 1 : 0), y, width: Math.max(1, w - (k ? 2 : 0) - (k < 2 ? 1 : 0)), height: rowH, rx: 4, fill: cols[k][1], class: 'hit' }, g),
+            name + ', ' + where + ': ' + cols[k][0] + ' ' + pct(p));
+          if (w > 44) S('text', { x: x + w / 2, y: y + 17, 'text-anchor': 'middle', class: k ? 'on-dark' : 'ink' }, g, pct(p));
+          x += w;
+        });
+        y += rowH + 4;
+      });
+      y += gap;
+    });
+    legend('fig-phrase', [['var(--c-neutral)', 'the same as the first bar'], ['var(--c2)', 'varied: one note moved, added or dropped'], ['var(--c1)', 'new']]);
+  })();
+
+  // Step grid helper: rows of 32 steps.
+  function stepGrid(id, rows, opts) {
+    const W = 860, L = opts.left || 190, rowH = 30, steps = opts.steps || 32, cw = (W - L - 10) / steps;
+    const H = rows.length * rowH + 26, g = svg(id, W, H);
+    for (let i = 0; i < steps; i += 4)
+      S('text', { x: L + i * cw + cw / 2, y: H - 6, 'text-anchor': 'middle', class: i % 16 ? '' : 'ink', style: 'font-size:11px' }, g,
+        i % 16 ? (i % 16) / 4 + 1 : 'bar ' + (i / 16 + 1));
+    rows.forEach((row, r) => {
+      const y = r * rowH;
+      S('text', { x: L - 12, y: y + 19, 'text-anchor': 'end', class: 'ink' }, g, row.label);
+      for (let i = 0; i < steps; i++) {
+        const n = row.cells[i], x = L + i * cw + 1.5, w = cw - 3;
+        if (!n) { S('rect', { x, y: y + 4, width: w, height: rowH - 8, rx: 3, class: 'cell-off' }, g); continue; }
+        const small = n.small, color = row.color || 'var(--c1)';
+        const r2 = small ? tip(S('rect', { x: x + w / 2 - 5, y: y + rowH / 2 - 5, width: 10, height: 10, rx: 2.5, fill: color, 'fill-opacity': .55 }, g), n.tip)
+          : tip(S('rect', { x, y: y + 4, width: w, height: rowH - 8, rx: 3, fill: color, 'fill-opacity': n.op == null ? 1 : n.op, class: 'hit' }, g), n.tip);
+      }
+    });
+    for (let i = 16; i < steps; i += 16) S('line', { x1: L + i * cw, x2: L + i * cw, y1: 0, y2: rows.length * rowH, class: 'axis', 'stroke-width': 2 }, g);
+    return g;
+  }
+
+  // 6 · The kit.
+  (function () {
+    const rows = GEN.kit.map(s => {
+      const cells = Array(32).fill(null);
+      s.notes.forEach(([step, vel, prob]) => {
+        cells[step] = { small: vel < 75 || prob < 1, op: .35 + .65 * (vel - 60) / 67,
+          tip: s.name + ', step ' + (step + 1) + ': velocity ' + vel + (prob < 1 ? ', chance ' + Math.round(prob * 100) + '%' : '') };
+      });
+      return { label: s.name + ' · ' + s.what, cells };
+    });
+    stepGrid('fig-kit', rows, { left: 230 });
+    legend('fig-kit', [['var(--c1)', 'note (shade = velocity)'], ['var(--c1)', 'ghost note or chance below 100%', .55]]);
+  })();
+
+  // 7 · Cycle of 3 and Euclid 5/16.
+  (function () {
+    const cyc = Array(32).fill(null).map((_, i) => i % 3 === 0 ? { tip: 'Step ' + (i + 1) + ': every 3 steps' + (i % 16 === 0 ? ', on the bar' : '') } : null);
+    const eu = Array(32).fill(null).map((_, i) => ((i % 16) * 5) % 16 < 5 ? { tip: 'Step ' + (i % 16 + 1) + ' of the bar' } : null);
+    const four = Array(32).fill(null).map((_, i) => i % 4 === 0 ? { op: .35, tip: 'The beat' } : null);
+    stepGrid('fig-poly', [{ label: 'the beat', cells: four, color: 'var(--c-neutral)' }, { label: 'cycle of 3', cells: cyc, color: 'var(--c1)' },
+      { label: 'Euclidean 5 in 16', cells: eu, color: 'var(--c2)' }], { left: 170 });
+    legend('fig-poly', [['var(--c1)', 'a cycle of 3 steps: on the bar line again only every 3 bars'], ['var(--c2)', 'Euclidean: 5 hits as evenly as 16 steps allow']]);
+  })();
+
+  // 8 · Accents (diverging around 0).
+  (function () {
+    const fams = [['kick', 'Kick'], ['snare', 'Snare, clap'], ['hat', 'Hi-hats'], ['shaker', 'Shaker'], ['cymbal', 'Ride'], ['perc', 'Percussion']];
+    const W = 860, H = 160, cw = W / fams.length, g = svg('fig-accents', W, H), mid = 82, amp = 40;
+    fams.forEach(([k, name], f) => {
+      const x0 = f * cw + 14, bw = (cw - 40) / 4;
+      S('text', { x: x0 + (cw - 28) / 2, y: 14, 'text-anchor': 'middle', class: 'ink' }, g, name);
+      S('line', { x1: x0, x2: x0 + cw - 28, y1: mid, y2: mid, class: 'axis' }, g);
+      GEN.accents[k].forEach((v, i) => {
+        const x = x0 + i * (bw + 4), h = Math.abs(v) * amp;
+        if (v) tip(S('rect', { x, y: v > 0 ? mid - h : mid, width: bw, height: Math.max(1, h), rx: 3, fill: v > 0 ? 'var(--c1)' : 'var(--c2)', class: 'hit' }, g),
+          name + ', ' + ['the beat', 'the 2nd 16th', 'the off-beat', 'the 4th 16th'][i] + ': ' + (v > 0 ? '+' : '') + Math.round(v * 22) + '% at the hardest hit');
+        else S('rect', { x, y: mid - 1, width: bw, height: 2, rx: 1, fill: 'var(--c-neutral)' }, g);
+        S('text', { x: x + bw / 2, y: H - 22, 'text-anchor': 'middle', style: 'font-size:11px' }, g, ['1', 'e', '&', 'a'][i]);
+      });
+    });
+    legend('fig-accents', [['var(--c1)', 'louder'], ['var(--c2)', 'softer']]);
+  })();
+
+  // 9a · Pitch table heatmap.
+  const DEG = ['root', '2nd', '3rd', '4th', '5th', '6th', '7th'];
+  const PLACES = [['bar', 'bar’s first step'], ['beat', 'a beat'], ['and', 'the “and”'], ['weak', 'a weak 16th'], ['weak, after another note', 'weak 16th, after another note']];
+  tabs('pitch', [['bass', 'Bass line'], ['melody', 'Melody']], key => {
+    const t = GEN.pitch.tables[key], W = 860, L = 70, T = 36, rh = 30, cw = (W - L - 10) / PLACES.length;
+    const g = svg('fig-pitch', W, T + DEG.length * rh + 6);
+    PLACES.forEach(([k, label], c) => S('text', { x: L + c * cw + cw / 2, y: 22, 'text-anchor': 'middle', class: 'ink' }, g, label));
+    DEG.forEach((d, r) => {
+      S('text', { x: L - 12, y: T + r * rh + 20, 'text-anchor': 'end', class: 'ink' }, g, d);
+      PLACES.forEach(([k, label], c) => {
+        const v = t[k][r], op = Math.min(1, v / .6);
+        tip(S('rect', { x: L + c * cw + 2, y: T + r * rh + 2, width: cw - 4, height: rh - 4, rx: 5, fill: 'var(--c2)', 'fill-opacity': .06 + .94 * op, class: 'hit' }, g),
+          d + ' on ' + label + ': ' + pct(v));
+        S('text', { x: L + c * cw + cw / 2, y: T + r * rh + 20, 'text-anchor': 'middle', class: op > .5 ? 'on-dark' : 'ink' }, g, pct(v));
+      });
+    });
+  });
+
+  // 9b · Piano rolls.
+  const NOTE = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+  tabs('roll', [['bass rolling', 'Bass “rolling”'], ['bass 3-3-2', 'Bass “3-3-2”'], ['melody syncopated', 'Melody “syncopated”'], ['melody cycle', 'Melody “cycle”'], ['melody stabs', 'Melody “stabs”']], key => {
+    const m = GEN.mel[key], rows = m.pitches.slice().reverse(), W = 860, L = 60, rh = 22, cw = (W - L - 10) / 32;
+    const H = rows.length * rh + 26, g = svg('fig-roll', W, H);
+    rows.forEach((p, r) => {
+      const root = (p - 2) % 12 === 0;
+      S('rect', { x: L, y: r * rh, width: W - L - 10, height: rh - 2, rx: 3, fill: root ? 'var(--c2)' : 'var(--surface-2)', 'fill-opacity': root ? .12 : 1 }, g);
+      S('text', { x: L - 10, y: r * rh + 15, 'text-anchor': 'end', class: root ? 'ink' : '' }, g, NOTE[p % 12] + (Math.floor(p / 12) - 2));
+    });
+    for (let i = 4; i < 32; i += 4) S('line', { x1: L + i * cw, x2: L + i * cw, y1: 0, y2: rows.length * rh, class: i % 16 ? 'grid' : 'axis', 'stroke-width': i % 16 ? 1 : 2 }, g);
+    m.notes.forEach(([step, pitch, len, vel]) => {
+      const r = rows.indexOf(pitch);
+      if (r < 0) return;
+      tip(S('rect', { x: L + step * cw + 1, y: r * rh + 2, width: len * cw - 2, height: rh - 6, rx: 3, fill: 'var(--c1)', 'fill-opacity': .35 + .65 * Math.max(0, vel - 50) / 77, class: 'hit' }, g),
+        NOTE[pitch % 12] + (Math.floor(pitch / 12) - 2) + ', step ' + (step + 1) + ', ' + len + (len > 1 ? ' steps' : ' step') + ', velocity ' + vel);
+    });
+    for (let i = 0; i < 32; i += 4)
+      S('text', { x: L + i * cw + cw / 2, y: H - 6, 'text-anchor': 'middle', class: i % 16 ? '' : 'ink', style: 'font-size:11px' }, g, i % 16 ? (i % 16) / 4 + 1 : 'bar ' + (i / 16 + 1));
+  });
 })();
 
 // ---- Navigation --------------------------------------------------------
