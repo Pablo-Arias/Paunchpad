@@ -408,6 +408,7 @@ class DrumSequencerComponent(Component):
         self._last_accent = None      # (view, note, time): for a double tap
         self._view_button_used = False    # a Velocity... button held as a modifier (the view stays)
         self._accent_bases = {}       # note -> (clip, its usual velocity, its velocities after the last tap)
+        self._clear_count = {}        # note -> Clear + pad count (cancels its pending accents)
         self._pressed_steps = {}      # pad (row, col) -> the step it was pressed on
         self._edited_steps = set()
         self._pending_removal = set()
@@ -834,18 +835,21 @@ class DrumSequencerComponent(Component):
     def _add_notes(self, step, pitches, velocity=None):
         if not pitches or not self._ensure_clip():
             return
+        # Another sound's note on the step only lends its gate length: its velocity,
+        # mutation and chance are that sound's own (after Clear + pad, the steps
+        # tapped again took the kick's accents).
         existing = self._steps.get(step, [])
         template = existing[0] if existing else None
         if velocity is None:
-            velocity = template.velocity if template else DEFAULT_VELOCITY
+            velocity = DEFAULT_VELOCITY
         specs = tuple(
             Live.Clip.MidiNoteSpecification(
                 pitch=pitch,
                 start_time=self._step_time(step),
                 duration=template.duration if template else self.step_length,
                 velocity=velocity,
-                velocity_deviation=template.velocity_deviation if template else 0.0,
-                probability=template.probability if template else 1.0,
+                velocity_deviation=0.0,
+                probability=1.0,
                 mute=False)
             for pitch in pitches)
         self._clip.add_new_notes(specs)
@@ -1114,6 +1118,8 @@ class DrumSequencerComponent(Component):
             logger.info('Paunchpad: Clear + drum pad %d: its notes and automation deleted', note)
             self._remove_pitch_everywhere(note)
             self._clear_sound_automation(note)
+            self._accent_bases.pop(note, None)
+            self._clear_count[note] = self._clear_count.get(note, 0) + 1
             if note != self._selected_note:
                 self._select_note(note, playing=self._record_mode)
             return
@@ -1497,8 +1503,9 @@ class DrumSequencerComponent(Component):
         return True
 
     def _apply_later(self, clip, pitch, start_time, attribute, value, seconds):
+        cleared = self._clear_count.get(pitch, 0)
         def apply():
-            if not liveobj_valid(clip):
+            if not liveobj_valid(clip) or self._clear_count.get(pitch, 0) != cleared:
                 return
             notes = clip.get_notes_extended(pitch, 1, start_time - TIME_EPSILON, 2 * TIME_EPSILON)
             if len(notes):

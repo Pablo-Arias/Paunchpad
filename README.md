@@ -319,7 +319,7 @@ Press **◀** (drum sequencer A) or **▶** (drum sequencer B) to enter, **Sessi
 | Hold step + tap pads | Toggle those sounds on that step (they show red while the step is held) |
 | Hold step + press a later step | Gate length (green). Press the same end step again to reset to 1 step. The first step must be held 0.3 s (`LONG_NOTE_HOLD` in `Sequencer.py`): quick overlapping presses stay separate steps |
 | Clear + step | Clear the step |
-| Clear + pad | Remove that sound from the whole pattern |
+| Clear + pad | Remove that sound from the whole pattern: its notes (with their velocities, mutation and chance) and its automation. Steps tapped again start fresh: velocity 100, no mutation, 100% chance (a new note no longer copies another sound's on the same step) |
 | Shift + pad | A new pattern for that sound (see *Generated patterns*); it becomes the selected sound |
 | Print to Clip (tap) | Mute / unmute the selected sound (the Drum Rack pad's mute) |
 | Print to Clip + pad | Mute / unmute that sound |
@@ -816,12 +816,12 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 
 ## Testing
 
-`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **1082 checks** in ten files:
+`tests/` runs the script outside Live, against Live's real framework, which it loads from the app bundle. It uses a mocked Live Set and a simulated copy of Live's MIDI map (including note translation), then checks both Live state and the LEDs sent to the device. **1083 checks** in ten files:
 
 | File | Covers | Checks |
 |---|---|---|
 | `test_session.py` | Session mode: clip and scene launch, navigation, overview, track select, Record Arm / Mute / Solo / Stop Clip, Volume / Pan / Sends / Device faders (velocity glide, micro values), transport, Shift functions, playing clips flashing in their colour | 102 |
-| `test_sequencer.py` | Drum sequencer: steps, pages, patterns, Pattern Settings, Velocity / Probability / Mutation / Micro Steps views, sound controls, note repeat, throw pads, mute, record mode, the hidden arm and other armed tracks, recording automation (touch, throws, Clear, hand moves, Duplicate, rainbow), drum pads blinking yellow while their sound sends to an effect (white / yellow when selected), Clear + drum pad in record mode recording nothing back | 316 |
+| `test_sequencer.py` | Drum sequencer: steps, pages, patterns, Pattern Settings, Velocity / Probability / Mutation / Micro Steps views, sound controls, note repeat, throw pads, mute, record mode, the hidden arm and other armed tracks, recording automation (touch, throws, Clear, hand moves, Duplicate, rainbow), drum pads blinking yellow while their sound sends to an effect (white / yellow when selected), Clear + drum pad in record mode recording nothing back, steps tapped again after Clear + pad starting fresh | 317 |
 | `test_melodic.py` | Melodic sequencer: notes and lengths, pages (follow / pin, double-tap, loop any page, switching at the end of the playing page), Duplicate / Clear / Shift (randomise) + page, Pattern Settings (loop, rate, root, scale), octaves, Shift not left stuck, notes on root rows in white, root rows dimmer | 216 |
 | `test_live_setup.py` | The five sequencers together: one track each, track locks (saved in the Set, moving tracks), selecting a track to relock, following the playing clip, a key change moving the playing clips' notes (and back, without drifting an octave), the shared key kept across clips with their own key | 88 |
 | `test_config.py` | `Config.py`: both formats (one line per button, and (press, Shift) pairs), modes moved between buttons and Shift slots, a new sequencer, start tracks, a button left empty, mistakes skipped and logged, a broken config, the shipped layout (one button per track, ◀ ▶ as mode buttons, the arrows' jobs on Shift + ◀ ▶, sequencers fixed on their tracks), no mode on Shift + ◀ ▶, Config.py read again on each reload | 30 |

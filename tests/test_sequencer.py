@@ -767,6 +767,17 @@ press(cs, 'cc', 60); tap(cs, 'note', pad(7, 2)); release(cs, 'cc', 60)
 check('Clear + drum pad in record mode: no note recorded back at the playhead',
       38 not in [n.pitch for n in pclip._notes], sorted((n.start_time, n.pitch) for n in pclip._notes if n.pitch == 38))
 seq._record_mode = False
+kick_notes = [n for n in pclip._notes if n.pitch == 36]
+for n in kick_notes: n.velocity, n.velocity_deviation, n.probability = 40.0, -50.0, 0.5
+tap(cs, 'note', pad(7, 2))                                     # select sound 38
+on_kick = sorted(set(round(n.start_time / seq.step_length) for n in kick_notes))
+tap(cs, 'note', step_pad(on_kick[0]))
+added = [n for n in pclip._notes if n.pitch == 38]
+check('after Clear + pad, a step tapped again: default velocity, no mutation, no chance (not the kick\'s)',
+      len(added) == 1 and added[0].velocity == 100.0 and added[0].velocity_deviation == 0.0 and added[0].probability == 1.0,
+      [(n.start_time, n.velocity, n.velocity_deviation, n.probability) for n in added])
+for n in kick_notes: n.velocity, n.velocity_deviation, n.probability = 100.0, 0.0, 1.0
+tap(cs, 'note', step_pad(on_kick[0]))
 press(cs, 'cc', 90); tap(cs, 'cc', 10); release(cs, 'cc', 90)
 freq.value = 0.5
 press(cs, 'note', pad(4, 5), 127); tick_at(3.0); release(cs, 'note', pad(4, 5))
