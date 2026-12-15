@@ -2,6 +2,10 @@
 
 A Push-style Ableton Live 12 remote script for the **Novation Launchpad Pro MK3**.
 
+⚠️ **Launchpad Pro MK3 only.** Paunchpad is written for the Launchpad Pro MK3's programmer mode and button layout. It won't work on other Launchpads (Pro MK2, X, Mini, the original Launchpad…) or other controllers. It needs Ableton Live 12.
+
+🧪 **Brand new.** Paunchpad has only been tested on one setup: **macOS 26.7 (Apple silicon), Ableton Live 12.4 Suite**, with a Launchpad Pro MK3. It hasn't been tried on Windows, on Intel Macs, on other versions of Live, or on Live Standard / Intro (the optional Paunchpad Recorder device needs Max for Live). It may well work there, but expect rough edges, and please [report](#bugs-and-ideas) what you find.
+
 Paunchpad puts the Launchpad in **programmer mode**, so the script controls every pad and LED itself, instead of using the firmware's DAW mode. On top of that it rebuilds the stock **Session mode** and adds **drum step sequencers** (laid out like the Launchpad Pro MK3's built-in sequencer), Push-style **melodic step sequencers**, **Note mode**, **Custom mode** (64 slider pads linked to Live controls) and **LFO mode** (64 slow LFOs on Live controls). `Config.py` chooses which top-row button opens what.
 
 **User guide:** an illustrated guide to every mode, published at **https://pablo-arias.github.io/paunchpad-site/** (source: [`docs/index.html`](docs/index.html); publish changes with `./publish_site.sh`, which copies only the page to the public `paunchpad-site` repo). Start there: it shows every mode with pictures.
@@ -15,6 +19,9 @@ Paunchpad puts the Launchpad in **programmer mode**, so the script controls ever
 - [Project layout](#project-layout)
 - [Testing](#testing)
 - [Troubleshooting](#troubleshooting)
+- [Bugs and ideas](#bugs-and-ideas)
+- [Thanks and inspirations](#thanks-and-inspirations)
+- [License](#license)
 - [History](#history)
 
 ---
@@ -885,6 +892,26 @@ Live's Record buttons stop and start the recording on **every** armed track: tur
 | LFO mode: Duplicate + Quantise says 0 pads | No Custom mode pad is linked yet (Shift + Custom, then Quantise + pad), or the script was reloaded before those links were saved (they're saved about a second after linking) |
 | LFO mode: long undo history, or automation fighting the LFO | The LFOs set values every 30 ms; turn an LFO off (Shift + pad) on controls with recorded automation |
 | LFO mode: a volume's swing looks wrong | The dB conversion reads Live's own display; Log.txt says `Paunchpad LFO: … is not in dB` when it can't, and the control then swings `LFO_SWING_PERCENT` % |
+
+---
+
+## Bugs and ideas
+
+- **Found a bug?** [Open an issue](https://github.com/Pablo-Arias/Paunchpad/issues) on GitHub. Say what you pressed, what you expected and what happened, your system and Live version, and attach Live's `Log.txt` if you can (`~/Library/Preferences/Ableton/Live 12.x/Log.txt` on a Mac): Paunchpad writes what it does there.
+- **Fixed it yourself, or added something?** Pull requests are welcome. Run the offline tests first (see [Testing](#testing)) and say what you tried on the device.
+- **An idea or a question?** Open an issue too.
+
+## Thanks and inspirations
+
+- **[Launchpad95](https://github.com/w0ts/Launchpad95)** and its community. I played with these scripts on an original Launchpad for years, and they shaped how I play live: step sequencing straight into Live, drum sounds muted from the pads, everything from one grid. Thank you to everyone who wrote and kept them going over the years. Paunchpad doesn't contain Launchpad95 code: it's a new script for the Pro MK3, but the ideas behind it come from there.
+- **Novation**, for the Launchpad Pro MK3 and its documented programmer mode, which lets anyone build on it. The drum sequencer is laid out like the Pro MK3's built-in sequencer, Note mode follows its own, and the Sequential layout comes from Novation's Circuit.
+- **Ableton**, for Push (the melodic sequencers are Push-style, and the drum tracks get Live's hidden arm the way Push does it) and for the Launchpad Pro MK3 script that ships with Live: Paunchpad's Session mode is built on its components.
+
+## License
+
+Paunchpad is free and open source, under the [MIT License](LICENSE): you can use it, change it and share it, as long as you keep the copyright notice.
+
+Paunchpad runs on top of the remote-script framework that comes with Ableton Live (`ableton.v2`, `novation`, `Launchpad_Pro_MK3`). That framework belongs to Ableton and isn't included here: Paunchpad only uses the copy already installed with Live. Paunchpad isn't affiliated with, or endorsed by, Novation or Ableton. Launchpad and Push are trademarks of their owners.
 
 ---
 

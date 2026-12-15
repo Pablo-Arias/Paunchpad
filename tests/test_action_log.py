@@ -39,6 +39,9 @@ def logged(*actions):
 def pad(row, col): return (8 - row) * 10 + col + 1
 
 
+import Paunchpad
+Paunchpad.CONFIG_MODULE_FOR_TESTS = H.classic_config()
+Paunchpad.CONFIG_MODULE_FOR_TESTS.LOG_ACTIONS = True     # off as shipped: these tests switch it on
 cs, song, c = H.make()
 T0 = song.tracks[0]
 rack = M.DrumRack(T0, set(range(36, 44)))

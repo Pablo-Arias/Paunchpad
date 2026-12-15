@@ -527,6 +527,7 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
   <div class="chapter-num">Chapter 3</div>
   <h2>Getting started</h2>
   <p class="intro">Install the script once, pick it in Live's settings, and lay out your Set so that the sequencers find their tracks.</p>
+  <div class="note"><strong>Launchpad Pro MK3 only, and brand new</strong>Paunchpad only works with the Novation Launchpad Pro MK3 and Ableton Live 12. It has been tested on macOS 26.7 (Apple silicon) with Live 12.4 Suite, and not yet on Windows, Intel Macs or other versions of Live. If something goes wrong, see <a href="#troubleshooting">Troubleshooting</a>.</div>
   <ol class="steps">
     <li><b>Install.</b> Put the <code>Paunchpad</code> folder in <code>~/Music/Ableton/User Library/Remote Scripts/</code>. <i>(Paunchpad isn't released yet, so there's no download for now. I'll release it if there's interest: <a href="https://www.youtube.com/@artrprod9620?sub_confirmation=1" target="_blank" rel="noopener">subscribe</a> to show yours and to hear when it's out.)</i></li>
     <li><b>Select it in Live.</b> Open <b>Settings → Tempo &amp; MIDI</b> and set:
@@ -1302,6 +1303,7 @@ pre.config .c { color: #7d7d8c; } pre.config .s { color: #ffb38a; } pre.config .
     <tr><td class="wrap">Live's undo list fills up, or automation fights an LFO</td><td class="wrap">The LFOs move their controls continuously. Turn the LFO off (Shift + pad) on a control with recorded automation.</td></tr>
     <tr><td class="wrap">A change to the script doesn't show up</td><td class="wrap">Set Control Surface to <b>None</b>, then back to <b>Paunchpad</b>.</td></tr>
   </table>
+  <div class="note"><strong>Found a bug?</strong>Paunchpad is brand new and has only been tested on macOS 26.7 (Apple silicon) with Live 12.4 Suite, so there will be rough edges. Please <a href="https://github.com/Pablo-Arias/Paunchpad/issues" target="_blank" rel="noopener">open an issue on GitHub</a>: say what you pressed, what you expected and what happened, your system and Live version, and attach Live's <code>Log.txt</code> if you can. Fixed it yourself? Pull requests are welcome.</div>
   <div class="note"><strong>Checking what's running</strong>Paunchpad writes to Live's log, <code>~/Library/Preferences/Ableton/Live 12.x/Log.txt</code>. Search for <code>Paunchpad: loaded</code> to see which version is running.</div>
 </section>
 

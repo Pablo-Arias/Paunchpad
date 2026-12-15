@@ -118,8 +118,8 @@ KEEP_AUTOMATION_ARM_OFF = True
 
 # Writes everything you play in Live's Log.txt (lines starting with "Paunchpad action",
 # "press", "moving", "notes"...: see ActionLog.py), to caption videos of a live
-# afterwards. False = only the script's own messages.
-LOG_ACTIONS = True
+# afterwards. False (as shipped) = only the script's own messages.
+LOG_ACTIONS = False
 
 # The track of each sequencer: 1 = the first track in your Set. A melodic
 # sequencer whose track isn't a MIDI track (or isn't listed) starts on the
