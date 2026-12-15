@@ -10,6 +10,8 @@ Paunchpad puts the Launchpad in **programmer mode**, so the script controls ever
 
 **User guide:** an illustrated guide to every mode, published at **https://pablo-arias.github.io/paunchpad-site/** (source: [`docs/index.html`](docs/index.html); publish changes with `./publish_site.sh`, which copies only the page to the public `paunchpad-site` repo). Start there: it shows every mode with pictures.
 
+⬇ **[Download Paunchpad](https://github.com/Pablo-Arias/Paunchpad/releases/latest/download/Paunchpad.zip)** (see [Setup](#setup)).
+
 ☕ **Paunchpad is free.** If it's useful to you, you can [buy me a coffee](https://www.paypal.com/donate/?business=artrprod%40gmail.com&item_name=Paunchpad&no_recurring=0). Thank you!
 
 - [Features](#features)
@@ -244,7 +246,7 @@ SEQUENCERS_FOLLOW_SELECTION = False
 
 ### Connecting the Launchpad
 
-1. Put this folder in `~/Music/Ableton/User Library/Remote Scripts/Paunchpad`.
+1. [Download `Paunchpad.zip`](https://github.com/Pablo-Arias/Paunchpad/releases/latest/download/Paunchpad.zip) (the latest release), unzip it, and put the `Paunchpad` folder in `~/Music/Ableton/User Library/Remote Scripts/` (create `Remote Scripts` if it isn't there).
 2. In Live → **Settings → Tempo & MIDI**:
 
    | | Setting |
@@ -765,7 +767,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
   - In record mode, each play-area pad is a `PlayableControl` in *playable and listenable* mode. Live's MIDI map translates the pad's note to the drum note on **channel 14** and passes it to the track, and the script also gets a copy to record the sound.
   - With Record off, the pads are *listenable* only: no translation, so they don't reach the track and only select.
   - The separate channel matters. On channel 1, a translated drum note (for example 52) would clash with the pad that really sends note 52, and Live would send that pad's presses to the wrong place.
-  - While a drum sequencer is shown, its track gets Live's hidden arm (`implicit_arm`, like Push; Live shows it as a dimmer red arm button) so it hears the pads that sound: the hit pad always, the drum pads in record mode. It's removed when you leave, and a track armed by hand is left alone. The track's Monitor should be on Auto. A real arm was tried briefly (`21706df`) and reverted: the hidden arm works, the silent repeats had other causes (below). Like Ableton's own auto-arm, if something clears the implicit arm while the sequencer is shown, it's set again (from a task, since Live doesn't allow changes from inside a notification), and Log.txt says so.
+  - While a drum sequencer is shown, its track gets Live's hidden arm (`implicit_arm`, like Push; Live shows it as a dimmer red arm button) so it hears the pads that sound: the hit pad always, the drum pads in record mode. It's removed when you leave, and a track armed by hand is left alone. The track's Monitor should be on Auto. A real arm was tried briefly (`22bb86a`) and reverted: the hidden arm works, the silent repeats had other causes (below). Like Ableton's own auto-arm, if something clears the implicit arm while the sequencer is shown, it's set again (from a task, since Live doesn't allow changes from inside a notification), and Log.txt says so.
   - Live sends the Launchpad's notes to *every* armed track listening to it, so the repeats (and recorded hits) also played on other armed tracks. While a drum sequencer is shown, it disarms the other armed MIDI tracks whose input is All Ins or the Launchpad, and re-arms them when you leave (or when the script shuts down). Tracks on another input are left alone, and nothing is disarmed while Live's Record is on. A track you arm yourself while in the sequencer will hear the pads.
 - **Sound controls (`ParameterControl.py`):**
   - Each held control pad runs a `ParameterRamp`. A press moves the parameter by `speed × 0.03 s` straight away, then keeps moving it at `speed` (fraction of the range per second) while held. Speed goes exponentially from 0.04/s (velocity 1) to 1/s (velocity 127) on the drum sequencer's sound controls (`SOUND_CONTROL_MAX_SPEED`), 0.6/s in Custom mode (`MAX_SPEED`), so soft hits give fine control and hard hits move fast. Live's regular script updates only come every ~100 ms, which felt steppy, so held pads are driven by a 15 ms `Live.Base.Timer` (the same timer Ableton's Push 2 and Move scripts use), and even the hardest hit moves at most 1.5% per tick. Change `MIN_SPEED`, `MAX_SPEED`, `SOUND_CONTROL_MAX_SPEED` and `TAP_TIME` in `ParameterControl.py` to adjust the feel. Stepped (quantized) parameters move one value per press and repeat every 0.4–0.05 s while held.
@@ -919,107 +921,107 @@ Paunchpad runs on top of the remote-script framework that comes with Ableton Liv
 
 | Commit | Change |
 |---|---|
-| `3b856c2` | Original script (wrong button IDs, crashing faders, LEDs not redrawn) |
-| `441e725` | Session mode rebuilt on the stock Launchpad Pro MK3 components, correct programmer-mode IDs, grid faders |
-| `0b0877d` | Drum step sequencer for Track 1, offline test harness |
-| `46f0690` | Play launches the pattern; only the selected sound's steps shown; empty pads unlit |
-| `7177075` | Follows Live loop changes; pages; Record toggles record/select mode |
-| `c28e4a9` | Play-area notes on channel 9 (fixed the dead 4th step row) |
-| `f9a4369` | README |
-| `9d85361` | Pads light while the pattern plays them; with Record off, pads are silent and select only |
-| `b843fed` | Bottom-right 4×4 = sound controls for the selected sound's blue-hand parameters; drum pads reduced to the bottom-left 4×4 |
-| `561b380` | Sound controls target the selected sound's device directly (they were dark with macro-mapped library kits) |
-| `266257d` | Reselecting the control surface reloads the script's files; the load line in Log.txt shows which version is running |
-| `0fa00cf` | Finer sound controls: slower ramps (3–50 s full range) and smaller taps |
-| `6dbbf51` | Velocity/Probability per sound and per step, with an 8-pad slider on the lower-left 4×4 |
-| `d603915` | Smoother, faster sound controls: 15 ms timer, sweeps 1.7–25 s |
-| `6c73e06` | Selected step flashes reliably (no resends); Velocity/Probability slider moved to the lower-right, below the sound controls |
-| `38fc040` | Session button always returns to the clips (leaves grid fader modes) |
-| `2aff695` | Selected step flashes quickly (script timer); slider re-reads notes after edits and follows the selected step |
-| `8803c96` | Mutation view (Live 12 velocity range); velocity slider in the track colour |
-| `9816fc5` | Selecting a sound shows its device in Live's device view |
-| `6c3dd09` | Mute sounds with Print to Clip + pad; muted pads red, still light when played |
-| `9d42e34` | Tapping Print to Clip mutes/unmutes the selected sound |
-| `bf105ed` | Orange note-repeat pads for the selected sound: 1/8, 1/8T, 1/16, 1/32 |
-| `d20d5d0` | Track 1 armed for the whole sequencer session, so the repeat pads are heard with Record off |
-| `e9703bf` | Muted sounds: dim red, flash bright red (never green), red steps |
-| `296b426` | Push-style melodic step sequencer on the Projects button |
-| `b61b96a` | Fix crash at load: no listener for Song.View.highlighted_clip_slot in Live; follow detail clip + poll. Mock Song.View now only allows Live's real listeners |
-| `0b27183` | `__init__.py` unloads all package modules on load (new files like Melodic.py were never reloaded) |
-| `fe1e7ef` | Melodic sequencer: Patterns / Steps / Pattern Settings on the right column, as in the drum sequencer |
-| `89a3802` | Choosing a page by hand pins the view (both sequencers); the playing page or a new playback follows again |
-| `ffa35dd` | Pattern Settings: rate row light blue (was peach like the steps), loop changes go through one helper and are logged |
-| `3902458` | README: loop length / rate table, pages (follow and pin), scales, octaves and the blue root row |
-| `c038228` | Melodic Pattern Settings: root note (piano) and scale (16 Novation scales) on the Launchpad, shown in Live's status bar; note range shown on Up/Down |
-| `594ea03` | Track lock: each sequencer keeps its own track; set by selecting a MIDI track while it's shown |
-| `c704b89` | Repeat velocity follows pad pressure (Live's Note Repeat aftertouch ramp) |
-| `f021785` | Fix notes stretching / not removable: a pad's release now ends the cell it pressed, and the view never changes page under a held pad |
-| `80a5540` | Melodic: Up/Down = octave (Shift = note), hold a note + Up/Down moves it, tap a loop pad pins the page (tap again to follow) |
-| `30b0981` | Throw pads: hold to send the selected sound to Drum Rack return chain 1–4 (Shift = latch) |
-| `85370da` | Melodic: Duplicate + loop pads copies a page, Clear + loop pad erases one |
-| `42e7153` | Drum: Micro Steps view (6 positions per step, per sound); Shift + Micro Steps resets all sends |
-| `835f115` | Live setup: two drum sequencers (Note, Chord) and three melodic sequencers (Custom, Sequencer, Projects), each with its own default track |
-| `cb6967a` | Faders: velocity-sensitive glide and 4 micro values per pad, as on the Launchpad X / Pro MK3 |
-| `121a82c` | Drum: repeats and recorded hits only reach the sequencer's track (other armed Launchpad tracks are disarmed while it's shown) |
-| `f381c6d` | Melodic: double-tap a loop pad to loop 1 bar |
-| `85d229e` | Melodic: root-note rows in the track colour |
-| `6113c20` | Sequencers follow the clip playing on their locked track |
-| `a42fc18` | Each sequencer's track lock is saved in the Live Set |
-| `21706df` | Drum: the sequencer's track is armed for real (implicit arm didn't let the repeat pads be heard) |
-| `7760dfb` | Drum: back to implicit arm (reverts the real arm), set again if cleared; repeat pads log arm diagnostics |
-| `a52ebeb` | Drum: repeats keep the strike velocity (the pressure handover made repeats silent) |
-| `ab8368f` | Drum: Note Repeat stays on in the sequencer (Record off) so the first hit repeats |
-| `beacbf5` | Drum: latched throw pads flash fast; tapping one (no Shift needed) turns it off |
-| `8499726` | Melodic: double-tap a loop pad loops only that page (was: its bar) |
-| `8635d16` | Melodic: loop row shows the whole clip, so any page can be looped |
-| `d3effed` | Melodic: Shift + loop pad randomises that page (density from velocity) |
-| `517a757` | Melodic: randomise note count follows velocity on a curve (soft = 1 note, hard = 8) |
-| `255b8ce` | Melodic: Duplicate / Clear + page pads work on any page of the clip, inside or outside the loop |
-| `c3ad7c6` | Melodic: a new loop takes over at the end of the playing page |
-| `b414219` | Custom mode (Shift + Custom): 8 pages, page 1 = 64 slider pads, Quantise + pad links a pad to a Live control |
-| `55b3603` | Custom mode: linked pads in their track's colour (sends: return track); scene buttons tap = jump, hold = slow |
-| `ab6600b` | Custom mode: linked pads in the colour of the track the control is on (sends too) |
-| `5fd39d0` | Custom mode: scene button tap no longer jumps the row to max |
-| `5dd0856` | Custom mode: buttons below the pads control columns; the bottom row works straight from Custom mode |
-| `2b53e23` | Melodic: fix Shift staying "held" after Shift + Custom (page taps kept randomising) |
-| `dc59006` | Custom mode: pads lit with exact RGB, same hue at every value |
-| `30f9050` | Custom mode: buttons below the pads no longer select tracks after coming from a fader mode |
-| `ee4e745` | Sequencers stay on their track when tracks are moved; locks saved when tracks change |
-| `a2716df` | Drum: selecting a track relocks reliably (the arm no longer changes inside Live's notification) |
-| `7f3caea` | Note mode (Shift + Note): chromatic / scale / drum layouts for the selected track, settings with Shift + Note |
-| `b21d424` | Melodic: changing key or scale moves the playing clips' notes to it |
-| `a1aa99b` | Key change moves every melodic sequencer's playing clip, including ones not opened since loading |
-| `601eeb2` | `Config.py`: any mode on any top-row button (press or Shift), extra sequencers; fixes Shift + Note from Custom mode |
-| `9d93318` | Melodic: after a root change the grid stays with the notes (no octave jump) |
-| `718834e` | Scale pads read the current scale by name, so every change transposes (not only the first) |
-| `b54794a` | Custom mode: Up / Down move the last selected scene row (lit brighter) |
-| `8401497` | Melodic: arrows light for notes above / below, the rows jump to a clip's notes, off-scale notes are flagged |
-| `7b044ee` | Drum: record sound controls and throws as clip automation (Shift + Record); Clear, hand moves, Duplicate; rainbow for automated pads |
-| `6848140` | LFO mode (Shift + Chord): 64 slow LFOs (25 s to 4 s) on Live controls; tap Quantise for the rate view |
-| `f141c2a` | LFO mode: 8 shapes on the bottom row (random = one per LFO); pads follow their LFO's wave, in Custom mode's colours |
-| `36ed3c1` | LFO mode: volumes / sends swing ±10 dB under a −10 dB ceiling, others ±15 % (Config.py); Custom pad on the same control moves the LFO's centre |
-| `7bb6651` | LFO mode: Duplicate + Quantise copies Custom mode's links |
-| `f3a2541` | LFO mode on Shift + Sequencer (was Shift + Chord); a status-bar message when it opens |
-| `70a0e9a` | Melodic: long notes need a 0.3 s hold, so fast programming no longer stretches notes |
-| `84c151a` | LFO mode: Duplicate + Quantise works whichever button is let go first |
-| `d8051cb` | LFO mode: pads use their Custom mode pad's control automatically |
-| `9211e84` | Custom / LFO: status bar shows what each gesture changes; Quantise always lit in LFO mode |
-| `959b0f3` | Custom mode: LED redraws batched (64 running LFOs overloaded Live while Custom mode was shown) |
-| `4cc0c51` | Drum: recording automation opens the envelope in Live's clip view; status bar says what's recorded or why not |
-| `e89ac93` | Drum: recorded automation plays back right after you let go (re-enabled, not left overridden) |
-| `677c88b` | Drum: long steps need a 0.3 s hold, so fast programming no longer makes long steps |
-| `32bc680` | Drum: velocity accents (Velocity + drum pad: off-beats; twice: down-beats), up to +20% with the hit |
-| `22a19a1` | Drum velocity accents: ±10% both ways, depth in `Config.py`, double tap within 0.6 s, no drift |
-| `c7ec3c8` | Melodic: Velocity / Probability / Mutation views and page gestures; notes that may not play pulse |
-| `3effb2a` | Melodic: Velocity + page = velocity accents, Mutation + page = ranges on the accents; gestures don't change the view |
-| `b372476` | Melodic: Micro Steps view |
-| `e331419` | Melodic: shared key (default) or each sequencer its own; `SHARED_KEY` and a Pattern Settings pad |
-| `363d830` | Drum: Velocity + drum pad keeps the view; view buttons open on release |
-| `7fd7f38` | Pattern Settings loop pads in the track colour; velocity accents ±17% by default |
-| `514ece4` | Melodic: Velocity / Probability / Mutation sliders and page gestures fixed in Live (note vector, not a list) |
-| `ed6c3ac` | Melodic: arrow + page pad transposes the page; accents get a per-note random part |
-| `6ce8bc4` | Custom / LFO: column buttons select their column too; Up / Down move the selected row or column |
-| `140123c` | Melodic: all 35 scales, modes first, Left / Right turn the scale page |
-| `3a4496a` | LFO mode: ±15 dB swing by default |
-| `68a7ea8` | Duplicate + Quantise copies links both ways (Custom mode ← LFO mode too) |
-| `7414345` | Sends page: Shift + scene button resets that send on the tracks shown |
+| `e7094ca` | Original script (wrong button IDs, crashing faders, LEDs not redrawn) |
+| `f08d6ff` | Session mode rebuilt on the stock Launchpad Pro MK3 components, correct programmer-mode IDs, grid faders |
+| `59f660d` | Drum step sequencer for Track 1, offline test harness |
+| `497e79a` | Play launches the pattern; only the selected sound's steps shown; empty pads unlit |
+| `988132c` | Follows Live loop changes; pages; Record toggles record/select mode |
+| `22e0c9c` | Play-area notes on channel 9 (fixed the dead 4th step row) |
+| `df541dc` | README |
+| `843cfcc` | Pads light while the pattern plays them; with Record off, pads are silent and select only |
+| `7cdcb51` | Bottom-right 4×4 = sound controls for the selected sound's blue-hand parameters; drum pads reduced to the bottom-left 4×4 |
+| `0851d3d` | Sound controls target the selected sound's device directly (they were dark with macro-mapped library kits) |
+| `216fbc7` | Reselecting the control surface reloads the script's files; the load line in Log.txt shows which version is running |
+| `f1b0fdc` | Finer sound controls: slower ramps (3–50 s full range) and smaller taps |
+| `7cf453e` | Velocity/Probability per sound and per step, with an 8-pad slider on the lower-left 4×4 |
+| `ec72ac6` | Smoother, faster sound controls: 15 ms timer, sweeps 1.7–25 s |
+| `33ba18a` | Selected step flashes reliably (no resends); Velocity/Probability slider moved to the lower-right, below the sound controls |
+| `87d7664` | Session button always returns to the clips (leaves grid fader modes) |
+| `ba4ecd6` | Selected step flashes quickly (script timer); slider re-reads notes after edits and follows the selected step |
+| `c84fe79` | Mutation view (Live 12 velocity range); velocity slider in the track colour |
+| `b962440` | Selecting a sound shows its device in Live's device view |
+| `b594ac2` | Mute sounds with Print to Clip + pad; muted pads red, still light when played |
+| `f6444c1` | Tapping Print to Clip mutes/unmutes the selected sound |
+| `26eec4e` | Orange note-repeat pads for the selected sound: 1/8, 1/8T, 1/16, 1/32 |
+| `9fea436` | Track 1 armed for the whole sequencer session, so the repeat pads are heard with Record off |
+| `e458c72` | Muted sounds: dim red, flash bright red (never green), red steps |
+| `09e9c30` | Push-style melodic step sequencer on the Projects button |
+| `c1361db` | Fix crash at load: no listener for Song.View.highlighted_clip_slot in Live; follow detail clip + poll. Mock Song.View now only allows Live's real listeners |
+| `7f6230a` | `__init__.py` unloads all package modules on load (new files like Melodic.py were never reloaded) |
+| `a860b3f` | Melodic sequencer: Patterns / Steps / Pattern Settings on the right column, as in the drum sequencer |
+| `7b980a3` | Choosing a page by hand pins the view (both sequencers); the playing page or a new playback follows again |
+| `1cc096e` | Pattern Settings: rate row light blue (was peach like the steps), loop changes go through one helper and are logged |
+| `9475213` | README: loop length / rate table, pages (follow and pin), scales, octaves and the blue root row |
+| `1d09499` | Melodic Pattern Settings: root note (piano) and scale (16 Novation scales) on the Launchpad, shown in Live's status bar; note range shown on Up/Down |
+| `611ffd3` | Track lock: each sequencer keeps its own track; set by selecting a MIDI track while it's shown |
+| `60684cd` | Repeat velocity follows pad pressure (Live's Note Repeat aftertouch ramp) |
+| `109ecfc` | Fix notes stretching / not removable: a pad's release now ends the cell it pressed, and the view never changes page under a held pad |
+| `86323d7` | Melodic: Up/Down = octave (Shift = note), hold a note + Up/Down moves it, tap a loop pad pins the page (tap again to follow) |
+| `1865dcf` | Throw pads: hold to send the selected sound to Drum Rack return chain 1–4 (Shift = latch) |
+| `4d6af7a` | Melodic: Duplicate + loop pads copies a page, Clear + loop pad erases one |
+| `3cc0b70` | Drum: Micro Steps view (6 positions per step, per sound); Shift + Micro Steps resets all sends |
+| `fe7eb7b` | Live setup: two drum sequencers (Note, Chord) and three melodic sequencers (Custom, Sequencer, Projects), each with its own default track |
+| `1cae505` | Faders: velocity-sensitive glide and 4 micro values per pad, as on the Launchpad X / Pro MK3 |
+| `c91f9a1` | Drum: repeats and recorded hits only reach the sequencer's track (other armed Launchpad tracks are disarmed while it's shown) |
+| `8b236a4` | Melodic: double-tap a loop pad to loop 1 bar |
+| `8f48787` | Melodic: root-note rows in the track colour |
+| `1a69481` | Sequencers follow the clip playing on their locked track |
+| `981daf0` | Each sequencer's track lock is saved in the Live Set |
+| `22bb86a` | Drum: the sequencer's track is armed for real (implicit arm didn't let the repeat pads be heard) |
+| `16f72f6` | Drum: back to implicit arm (reverts the real arm), set again if cleared; repeat pads log arm diagnostics |
+| `4aebd52` | Drum: repeats keep the strike velocity (the pressure handover made repeats silent) |
+| `83a9287` | Drum: Note Repeat stays on in the sequencer (Record off) so the first hit repeats |
+| `c865957` | Drum: latched throw pads flash fast; tapping one (no Shift needed) turns it off |
+| `0d49f7f` | Melodic: double-tap a loop pad loops only that page (was: its bar) |
+| `5d7f296` | Melodic: loop row shows the whole clip, so any page can be looped |
+| `8a0eae2` | Melodic: Shift + loop pad randomises that page (density from velocity) |
+| `a2275f8` | Melodic: randomise note count follows velocity on a curve (soft = 1 note, hard = 8) |
+| `f5970bf` | Melodic: Duplicate / Clear + page pads work on any page of the clip, inside or outside the loop |
+| `4cac554` | Melodic: a new loop takes over at the end of the playing page |
+| `82e341b` | Custom mode (Shift + Custom): 8 pages, page 1 = 64 slider pads, Quantise + pad links a pad to a Live control |
+| `83677c4` | Custom mode: linked pads in their track's colour (sends: return track); scene buttons tap = jump, hold = slow |
+| `9ea49a8` | Custom mode: linked pads in the colour of the track the control is on (sends too) |
+| `bbca157` | Custom mode: scene button tap no longer jumps the row to max |
+| `ba9db6e` | Custom mode: buttons below the pads control columns; the bottom row works straight from Custom mode |
+| `a88aff0` | Melodic: fix Shift staying "held" after Shift + Custom (page taps kept randomising) |
+| `a3fb57c` | Custom mode: pads lit with exact RGB, same hue at every value |
+| `a71c0dd` | Custom mode: buttons below the pads no longer select tracks after coming from a fader mode |
+| `5e2c41c` | Sequencers stay on their track when tracks are moved; locks saved when tracks change |
+| `90dc213` | Drum: selecting a track relocks reliably (the arm no longer changes inside Live's notification) |
+| `545e3ff` | Note mode (Shift + Note): chromatic / scale / drum layouts for the selected track, settings with Shift + Note |
+| `e4844b2` | Melodic: changing key or scale moves the playing clips' notes to it |
+| `732086d` | Key change moves every melodic sequencer's playing clip, including ones not opened since loading |
+| `8abb1a9` | `Config.py`: any mode on any top-row button (press or Shift), extra sequencers; fixes Shift + Note from Custom mode |
+| `ad842c2` | Melodic: after a root change the grid stays with the notes (no octave jump) |
+| `0c40010` | Scale pads read the current scale by name, so every change transposes (not only the first) |
+| `70401da` | Custom mode: Up / Down move the last selected scene row (lit brighter) |
+| `030f4b8` | Melodic: arrows light for notes above / below, the rows jump to a clip's notes, off-scale notes are flagged |
+| `295ddff` | Drum: record sound controls and throws as clip automation (Shift + Record); Clear, hand moves, Duplicate; rainbow for automated pads |
+| `16e9c4a` | LFO mode (Shift + Chord): 64 slow LFOs (25 s to 4 s) on Live controls; tap Quantise for the rate view |
+| `bc182b0` | LFO mode: 8 shapes on the bottom row (random = one per LFO); pads follow their LFO's wave, in Custom mode's colours |
+| `733a95d` | LFO mode: volumes / sends swing ±10 dB under a −10 dB ceiling, others ±15 % (Config.py); Custom pad on the same control moves the LFO's centre |
+| `2daab53` | LFO mode: Duplicate + Quantise copies Custom mode's links |
+| `b92a4b9` | LFO mode on Shift + Sequencer (was Shift + Chord); a status-bar message when it opens |
+| `b999a94` | Melodic: long notes need a 0.3 s hold, so fast programming no longer stretches notes |
+| `27ebdf2` | LFO mode: Duplicate + Quantise works whichever button is let go first |
+| `adf49e7` | LFO mode: pads use their Custom mode pad's control automatically |
+| `39f5c10` | Custom / LFO: status bar shows what each gesture changes; Quantise always lit in LFO mode |
+| `2e7c940` | Custom mode: LED redraws batched (64 running LFOs overloaded Live while Custom mode was shown) |
+| `6baf27e` | Drum: recording automation opens the envelope in Live's clip view; status bar says what's recorded or why not |
+| `dffdaa8` | Drum: recorded automation plays back right after you let go (re-enabled, not left overridden) |
+| `cc2b580` | Drum: long steps need a 0.3 s hold, so fast programming no longer makes long steps |
+| `08af3d1` | Drum: velocity accents (Velocity + drum pad: off-beats; twice: down-beats), up to +20% with the hit |
+| `dc98b70` | Drum velocity accents: ±10% both ways, depth in `Config.py`, double tap within 0.6 s, no drift |
+| `6c88c1a` | Melodic: Velocity / Probability / Mutation views and page gestures; notes that may not play pulse |
+| `a42bd37` | Melodic: Velocity + page = velocity accents, Mutation + page = ranges on the accents; gestures don't change the view |
+| `780ff7c` | Melodic: Micro Steps view |
+| `6938461` | Melodic: shared key (default) or each sequencer its own; `SHARED_KEY` and a Pattern Settings pad |
+| `0e00eb2` | Drum: Velocity + drum pad keeps the view; view buttons open on release |
+| `e616a16` | Pattern Settings loop pads in the track colour; velocity accents ±17% by default |
+| `84a204d` | Melodic: Velocity / Probability / Mutation sliders and page gestures fixed in Live (note vector, not a list) |
+| `486edb8` | Melodic: arrow + page pad transposes the page; accents get a per-note random part |
+| `6856a07` | Custom / LFO: column buttons select their column too; Up / Down move the selected row or column |
+| `5ed3791` | Melodic: all 35 scales, modes first, Left / Right turn the scale page |
+| `d39feb7` | LFO mode: ±15 dB swing by default |
+| `bfe48a5` | Duplicate + Quantise copies links both ways (Custom mode ← LFO mode too) |
+| `98eed09` | Sends page: Shift + scene button resets that send on the tracks shown |
