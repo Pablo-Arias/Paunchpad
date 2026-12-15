@@ -794,6 +794,7 @@ The stock mixer waits for a hardware-fader message before switching sends. Paunc
 | `Lfo.py` | LFO mode (Shift + Sequencer): 64 slow LFOs on Live controls, depth and rate views, shapes on the bottom row |
 | `Config.py` | **Settings:** which mode each top-row button opens (press / Shift + press), and each sequencer's start track |
 | `TopRow.py` | Reads `Config.py`: checks it, explains mistakes in Log.txt, and lists the modes to build |
+| `ActionLog.py` | Writes everything you play in Log.txt, to caption videos afterwards: presses, status bar, mutes, clips, loops, key, sends, notes (`LOG_ACTIONS` in `Config.py`) |
 | `TrackLocks.py` | Saves each sequencer's track lock in the Live Set (a tag on the locked track) |
 | `Elements.py` | Programmer-mode button map, Shift combinations, grid fader columns |
 | `Faders.py` | `ButtonFaderElement`: a column of pads used as a fader |

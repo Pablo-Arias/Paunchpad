@@ -1,7 +1,7 @@
 # Offline tests
 
 Drive Paunchpad against Live's real framework (loaded from the Live app bundle)
-with a mocked Live Set, and check Live state and LED output. 1083 checks:
+with a mocked Live Set, and check Live state and LED output. 1113 checks:
 
 ```
 cd tests
@@ -15,6 +15,7 @@ cd tests
 /opt/local/bin/python3.11 test_generator.py   # generated patterns (Shift + pad): 114
 /opt/local/bin/python3.11 test_note_mode.py   # Note mode: 34
 /opt/local/bin/python3.11 test_track_buttons.py  # buttons below the pads open sequencers: 32
+/opt/local/bin/python3.11 test_action_log.py  # actions written to Live's log: 30
 ```
 
 Or all at once:

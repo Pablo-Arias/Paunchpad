@@ -820,11 +820,18 @@ class MelodicSequencerComponent(Component):
         self._clip.add_new_notes((Live.Clip.MidiNoteSpecification(
             pitch=pitch, start_time=self._step_time(step), duration=self.step_length,
             velocity=DEFAULT_VELOCITY, mute=False),))
+        self._log_action('step %d added: %s', step + 1, note_name(pitch))
         self._refresh_notes()
+
+    def _log_action(self, text, *args):
+        """What was just played, in Live's log (used to caption videos afterwards)."""
+        track = self._slot.canonical_parent if liveobj_valid(self._slot) else None
+        logger.info('Paunchpad action: "%s": ' + text, getattr(track, 'name', '?'), *args)
 
     def _remove_note(self, note):
         if liveobj_valid(self._clip):
             self._clip.remove_notes_by_id([note.note_id])
+            self._log_action('note removed: %s', note_name(note.pitch))
             self._refresh_notes()
 
     def _set_length(self, step, pitch, length):
@@ -835,6 +842,7 @@ class MelodicSequencerComponent(Component):
         for note in notes:
             note.duration = length * self.step_length
         clip.apply_note_modifications(notes)
+        self._log_action('step %d: %s lasts %d steps', step + 1, note_name(pitch), length)
         self._refresh_notes()
 
     # --- Pads -------------------------------------------------------------
@@ -1805,6 +1813,7 @@ class MelodicSequencerComponent(Component):
             for name, value in self._level_changes(self._view, level).items():
                 setattr(note, name, value)
         self._clip.apply_note_modifications(notes)
+        self._log_action('step %d: %s', step + 1, self._describe_value(self._view, notes[0]))
         self._show_message('Paunchpad: step %d: %s%s' % (step + 1, self._describe_value(self._view, notes[0]),
                                                          '' if len(notes) == 1 else ' (%d notes)' % len(notes)))
         self._refresh_notes()

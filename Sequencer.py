@@ -305,6 +305,14 @@ def drum_tracks(song, but=None):
             and find_if(lambda d: d.can_have_drum_pads, t.devices) is not None]
 
 
+def parameter_display(parameter):
+    """A parameter's value as Live shows it ("312 ms"), for the log."""
+    try:
+        return parameter.str_for_value(parameter.value)
+    except Exception:
+        return '%.2f' % parameter.value
+
+
 class VelocityPlayableControl(PlayableControl):
     """PlayableControl that remembers the velocity of the last press."""
 
@@ -374,6 +382,7 @@ class DrumSequencerComponent(Component):
         self._latched_sends = {}      # latched send parameter -> value to restore when unlatched
         self._clock = clock
         self._ramps = {}
+        self._ramp_starts = {}        # held knob pad -> (sound, value when pressed), for the log
         self._pad_colors = {}
         self._logged_controls = None
         self._ramp_task = self._tasks.add(task.loop(task.sequence(task.wait(RAMP_INTERVAL), task.run(self._tick_ramps))))
@@ -853,12 +862,15 @@ class DrumSequencerComponent(Component):
                 mute=False)
             for pitch in pitches)
         self._clip.add_new_notes(specs)
+        self._log_action('step %d added: %s', step + 1, ', '.join(self._sound_name(p) for p in pitches))
         self._refresh_notes()
 
     def _remove_notes(self, step, pitches=None):
-        ids = [n.note_id for n in self._steps.get(step, []) if pitches is None or n.pitch in pitches]
+        notes = [n for n in self._steps.get(step, []) if pitches is None or n.pitch in pitches]
+        ids = [n.note_id for n in notes]
         if ids and liveobj_valid(self._clip):
             self._clip.remove_notes_by_id(ids)
+            self._log_action('step %d removed: %s', step + 1, ', '.join(sorted(set(self._sound_name(n.pitch) for n in notes))))
             self._refresh_notes()
 
     def _remove_pitch_everywhere(self, pitch):
@@ -888,6 +900,8 @@ class DrumSequencerComponent(Component):
             for name, value in changes.items():
                 setattr(note, name, value)
         clip.apply_note_modifications(notes)
+        self._log_action('step %d: %s (%s)', step + 1, ', '.join('%s %.2f' % c for c in sorted(changes.items())),
+                         self._sound_name(pitch) if pitch is not None else 'all its sounds')
         # Re-read right away rather than waiting for Live's notes notification,
         # so the slider shows the new value immediately.
         self._refresh_notes()
@@ -916,6 +930,7 @@ class DrumSequencerComponent(Component):
             for n in notes)
         self._remove_notes(target)
         self._clip.add_new_notes(specs)
+        self._log_action('step %d copied to step %d', source + 1, target + 1)
         # ...and the automation of every sound over that step.
         copy_range(self._clip, self._all_sound_parameters(), self._step_time(source), self._step_time(target), self.step_length)
         self._refresh_notes()
@@ -1025,6 +1040,9 @@ class DrumSequencerComponent(Component):
         self._end_throw(row, col)
         ramp = self._ramps.pop((row, col), None)
         if ramp is not None:
+            if liveobj_valid(ramp._parameter):
+                sound, value = self._ramp_starts.pop((row, col), ('?', '?'))
+                self._log_action('%s: %s %s -> %s', sound, ramp._parameter.name, value, parameter_display(ramp._parameter))
             self._automation.forget(ramp._parameter)
             self._finish_recording(ramp._parameter)
         if not self._ramps:
@@ -1209,6 +1227,7 @@ class DrumSequencerComponent(Component):
             self._delete_automation_played_by_hand(send)
         self._throws[(row, col)] = (send, send.value)
         send.value = self._throw_level(send, velocity)
+        self._log_action('%s thrown to %s (%s)', self._sound_name(self._selected_note), send.name, parameter_display(send))
         self._record_automation(send)
         if self._automation_record:
             self._ramp_timer.start()          # keeps writing the level while held
@@ -1235,6 +1254,7 @@ class DrumSequencerComponent(Component):
             return
         if send in self._latched_sends:
             send.value = self._latched_sends.pop(send)
+            self._log_action('throw to %s released (%s)', send.name, parameter_display(send))
             self._record_automation(send)
             self._automation.forget(send)
             self._finish_recording(send)
@@ -1245,6 +1265,7 @@ class DrumSequencerComponent(Component):
                 self._delete_automation_played_by_hand(send)
             self._latched_sends[send] = send.value
             send.value = self._throw_level(send, velocity)
+            self._log_action('%s thrown to %s, held (%s)', self._sound_name(self._selected_note), send.name, parameter_display(send))
             self._record_automation(send)
             if self._automation_record:
                 self._ramp_timer.start()
@@ -1519,12 +1540,18 @@ class DrumSequencerComponent(Component):
         pad = rack.drum_pads[note] if rack is not None else None
         return pad.name if liveobj_valid(pad) and pad.name else 'note %d' % note
 
+    def _log_action(self, text, *args):
+        """What was just played, in Live's log (used to caption videos afterwards)."""
+        track = self._track.name if liveobj_valid(self._track) else '?'
+        logger.info('Paunchpad action: "%s": ' + text, track, *args)
+
     def _toggle_mute(self, note):
         # Mutes the Drum Rack pad itself: silent at once, shown in Live, steps kept.
         rack = self._drum_rack
         pad = rack.drum_pads[note] if rack is not None else None
         if liveobj_valid(pad):
             pad.mute = not pad.mute
+            self._log_action('%s %s', self._sound_name(note), 'muted' if pad.mute else 'unmuted')
 
     def _is_muted(self, note):
         rack = self._drum_rack
@@ -1644,6 +1671,7 @@ class DrumSequencerComponent(Component):
             self._begin_recording(parameter)
         else:
             self._delete_automation_played_by_hand(parameter)
+        self._ramp_starts[(row, col)] = (self._sound_name(self._selected_note), parameter_display(parameter))
         self._ramps[(row, col)] = ParameterRamp(parameter, direction, button.velocity, self._clock(),
                                                    SOUND_CONTROL_MAX_SPEED)
         self._record_automation(parameter)
@@ -1803,6 +1831,8 @@ class DrumSequencerComponent(Component):
         clip.add_new_notes((Live.Clip.MidiNoteSpecification(
             pitch=note.pitch, start_time=start, duration=note.duration, velocity=note.velocity,
             mute=note.mute, probability=note.probability, velocity_deviation=note.velocity_deviation),))
+        self._log_action('step %d: micro position %d of %d (%s)', self._selected_step + 1, position, MICRO_POSITIONS,
+                         self._sound_name(note.pitch))
         self._refresh_notes()
 
     def _note_level(self, note):

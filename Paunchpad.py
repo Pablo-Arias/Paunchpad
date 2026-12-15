@@ -19,6 +19,7 @@ from novation.simple_device_navigation import SimpleDeviceNavigationComponent
 from .Session import SessionComponent
 from Launchpad_Pro_MK3.transport import TransportComponent
 
+from .ActionLog import TICK, ActionLog
 from .Elements import Elements, SESSION_HEIGHT, SESSION_WIDTH
 from .Mixer import ChannelStripComponent, MixerComponent, TrackSelectOnlyComponent
 from .Sequencer import ACCENT_MAX, DrumSequencerComponent
@@ -82,7 +83,26 @@ class Paunchpad(ControlSurface):
         self._element_injector = inject(element_container=const(self._elements)).everywhere()
         with self.component_guard():
             self._create_components()
+        if self._config_flag('LOG_ACTIONS', True):
+            self._action_log = ActionLog(self)
+            self._tasks.add(task.loop(task.sequence(task.wait(TICK), task.run(self._action_log.tick))))
         logger.info('Paunchpad: loaded (files modified %s)', _files_modified())
+
+    # --- Live's log (ActionLog.py): what was pressed and what was shown -----
+
+    _action_log = None
+
+    def show_message(self, message):
+        super(Paunchpad, self).show_message(message)
+        if self._action_log is not None:
+            self._action_log.message(message)
+
+    def process_midi_bytes(self, midi_bytes, midi_processor):
+        if self._action_log is not None and len(midi_bytes) == 3 and midi_bytes[0] & 0xF0 in (0x80, 0x90, 0xB0):
+            element = self.get_recipient_for_nonsysex_midi_message(midi_bytes)
+            self._action_log.midi(getattr(element, 'name', None) or 'midi %d %d' % tuple(midi_bytes[:2]), midi_bytes[2],
+                                  midi_bytes[0] & 0xF0 == 0x80)
+        super(Paunchpad, self).process_midi_bytes(midi_bytes, midi_processor)
 
     def _read_config(self):
         """Config.py: which mode each top-row button opens. Mistakes are skipped
@@ -143,6 +163,9 @@ class Paunchpad(ControlSurface):
         self.refresh_state()
 
     def disconnect(self):
+        if self._action_log is not None:
+            self._action_log.disconnect()
+            self._action_log = None
         self._send_midi(SYSEX_LIVE_MODE)
         super(Paunchpad, self).disconnect()
 
